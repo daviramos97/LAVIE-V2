@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.enums import Genero
 from app.erros import RegraNegocioError
+from app.services import config_service
 from app.services import produtos as svc
 from app.services._validacao import LIMITE_PADRAO, extrair_erros_pydantic
 from app.web import (
@@ -74,7 +75,12 @@ def _enriquecer_produtos(itens: list) -> list[dict]:
     ]
 
 
-def _dados_form_produto(produto=None, *, duplicar: bool = False) -> dict[str, object]:
+def _dados_form_produto(
+    produto=None,
+    *,
+    duplicar: bool = False,
+    estoque_minimo_padrao: int = 5,
+) -> dict[str, object]:
     if produto is None:
         return {
             "codigo": "",
@@ -84,7 +90,7 @@ def _dados_form_produto(produto=None, *, duplicar: bool = False) -> dict[str, ob
             "custo_cent": "0,00",
             "preco_cent": "0,00",
             "estoque_inicial": "0",
-            "estoque_minimo": "5",
+            "estoque_minimo": str(estoque_minimo_padrao),
             "ativo": True,
             **svc.DADOS_FISCAIS_PADRAO,
         }
@@ -181,13 +187,14 @@ def linhas_produtos(
 
 
 @router.get("/novo")
-def novo_produto(request: Request) -> Response:
+def novo_produto(request: Request, db: Session = Depends(get_db)) -> Response:
+    est_min = config_service.estoque_minimo_padrao(db)
     ctx = _contexto_form(
         titulo_modal="Novo produto",
         acao="/produtos",
         eh_edicao=False,
         produto=None,
-        form=_dados_form_produto(),
+        form=_dados_form_produto(estoque_minimo_padrao=est_min),
         erros={},
     )
     return render(request, "produtos/_form.html", ctx)

@@ -1,0 +1,108 @@
+{% from "_macros.html" import campo_texto %}
+<div class="card h-100">
+    <div class="card-header d-flex align-items-center justify-content-between">
+        <span class="fw-semibold d-inline-flex align-items-center gap-2">
+            <i class="bi bi-sliders text-primary" aria-hidden="true"></i>
+            <span>Geral</span>
+        </span>
+        <span class="badge badge-neutro">Parâmetros da empresa</span>
+    </div>
+    <div class="card-body">
+        {% if erros_geral.get('_geral') %}
+        <div class="alert alert-danger py-2 small" role="alert">{{ erros_geral._geral }}</div>
+        {% endif %}
+
+        <form hx-post="/config/geral"
+              hx-target="#config-geral-card"
+              hx-swap="innerHTML"
+              novalidate>
+            {{ campo_texto(
+                'empresa_nome',
+                'Nome da empresa',
+                valor=form_geral.empresa_nome,
+                placeholder='La Vie en Parfum',
+                erro=erros_geral.get('empresa_nome', ''),
+                required=True,
+                maxlength='120',
+                ajuda='Exibido nos recibos de venda e cabeçalhos de impressão.'
+            ) }}
+
+            <div class="row g-3">
+                <div class="col-12 col-sm-6">
+                    <div class="mb-3">
+                        <label for="campo-comissao_padrao" class="form-label fw-medium">
+                            Comissão padrão <span class="text-danger" aria-hidden="true">*</span>
+                        </label>
+                        <div class="input-group{% if erros_geral.get('comissao_padrao') %} has-validation{% endif %}">
+                            <input id="campo-comissao_padrao"
+                                   name="comissao_padrao"
+                                   type="text"
+                                   inputmode="decimal"
+                                   value="{{ form_geral.comissao_padrao }}"
+                                   placeholder="31,25"
+                                   class="form-control text-end num{% if erros_geral.get('comissao_padrao') %} is-invalid{% endif %}"
+                                   required>
+                            <span class="input-group-text">%</span>
+                            {% if erros_geral.get('comissao_padrao') %}
+                                <div class="invalid-feedback">{{ erros_geral.comissao_padrao }}</div>
+                            {% endif %}
+                        </div>
+                        {% if not erros_geral.get('comissao_padrao') %}
+                            <div class="form-text">Sugestão automática ao cadastrar novos vendedores.</div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="col-12 col-sm-6">
+                    <div class="mb-3">
+                        <label for="campo-estoque_minimo_padrao" class="form-label fw-medium">
+                            Estoque mínimo padrão <span class="text-danger" aria-hidden="true">*</span>
+                        </label>
+                        <div class="input-group{% if erros_geral.get('estoque_minimo_padrao') %} has-validation{% endif %}">
+                            <input id="campo-estoque_minimo_padrao"
+                                   name="estoque_minimo_padrao"
+                                   type="number"
+                                   min="0"
+                                   step="1"
+                                   value="{{ form_geral.estoque_minimo_padrao }}"
+                                   class="form-control text-end num{% if erros_geral.get('estoque_minimo_padrao') %} is-invalid{% endif %}"
+                                   required>
+                            <span class="input-group-text">un.</span>
+                            {% if erros_geral.get('estoque_minimo_padrao') %}
+                                <div class="invalid-feedback">{{ erros_geral.estoque_minimo_padrao }}</div>
+                            {% endif %}
+                        </div>
+                        {% if not erros_geral.get('estoque_minimo_padrao') %}
+                            <div class="form-text">Valor inicial sugerido para novos produtos.</div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label for="campo-proximo_numero_pedido" class="form-label fw-medium">
+                    Próximo número de pedido
+                </label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-lock" aria-hidden="true"></i></span>
+                    <input id="campo-proximo_numero_pedido"
+                           type="text"
+                           value="{{ geral.proximo_pedido_fmt }} (sequência #{{ geral.proximo_numero_pedido }})"
+                           class="form-control num"
+                           readonly
+                           disabled>
+                </div>
+                <div class="form-text">
+                    Somente leitura — incrementado automaticamente a cada venda e nunca reaproveitado.
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-end">
+                <button type="submit" class="btn btn-primary d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-check2" aria-hidden="true"></i>
+                    <span>Salvar configurações</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

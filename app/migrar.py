@@ -39,8 +39,11 @@ def _banco_tem_dados(conn: sqlite3.Connection) -> bool:
 
 def _fazer_backup(conn: sqlite3.Connection, caminho_db: Path, versao_atual: int) -> Path:
     destino = caminho_db.parent / f"{caminho_db.name}.antes-v{versao_atual}.bak"
-    with sqlite3.connect(destino) as backup_conn:
+    backup_conn = sqlite3.connect(destino)
+    try:
         conn.backup(backup_conn)
+    finally:
+        backup_conn.close()
     logger.info("Backup criado antes da migração: %s", destino)
     return destino
 

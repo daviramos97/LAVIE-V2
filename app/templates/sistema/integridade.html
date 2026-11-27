@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block titulo %}Integridade do Banco — La Vie en Parfum{% endblock %}
+{% block titulo_pagina %}Integridade do Banco{% endblock %}
+
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <p class="text-muted small mb-0">
+        Verificação somente leitura de todas as invariantes estruturais e financeiras do banco de dados.
+    </p>
+    <div class="d-flex align-items-center gap-2">
+        <a href="/config" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1">
+            <i class="bi bi-gear" aria-hidden="true"></i>
+            <span>Configurações e backups</span>
+        </a>
+        <button type="button"
+                class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1"
+                hx-get="/sistema/integridade?executar=1"
+                hx-target="#integridade-conteudo"
+                hx-swap="innerHTML">
+            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+            <span>Executar verificação agora</span>
+        </button>
+    </div>
+</div>
+
+<div id="integridade-conteudo">
+    {% include "sistema/_integridade_conteudo.html" %}
+</div>
+{% endblock %}

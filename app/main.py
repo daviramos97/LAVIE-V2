@@ -27,7 +27,7 @@ from app.routes import (
     categorias,
     clientes,
     comissoes,
-    configuracoes,
+    config,
     contas,
     custos_fixos,
     dashboard,
@@ -254,7 +254,7 @@ for _router in (
     categorias.router,
     financeiro.router,
     comissoes.router,
-    configuracoes.router,
+    config.router,
     sistema.router,
 ):
     app.include_router(_router)

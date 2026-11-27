@@ -10,14 +10,17 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
+from sqlalchemy.orm import Session
 from starlette.background import BackgroundTask
 
 import app.config
+from app.db import get_db
 from app.routes._sistema_demo import demo_router
+from app.services.integridade import ler_logs_recentes, verificar_integridade
 from app.sync import EstadoSync, ler_metadados_sync
-from app.web import render, toast
+from app.web import eh_htmx, render, toast
 
 logger = logging.getLogger(__name__)
 
@@ -85,18 +88,48 @@ def _solicitar_encerramento_servidor(fastapi_app: Any) -> None:
     timer.start()
 
 
+def _resolver_banco_e_log(request: Request, db: Session) -> tuple[Path, Path]:
+    cfg = app.config.settings
+    db_state = getattr(request.app.state, "db_path", None)
+    db_url = getattr(db.get_bind().url, "database", None)
+    db_path = Path(db_state or db_url or cfg.db_path)
+
+    log_state = getattr(request.app.state, "log_path", None)
+    log_path = Path(log_state) if log_state else (cfg.pasta_logs / "lavie.log")
+    return db_path, log_path
+
+
 @router.get("/integridade")
-def integridade(request: Request) -> Response:
-    """Página-esqueleto da verificação de integridade (Parte 11)."""
-    return render(
+def integridade(
+    request: Request,
+    executar: bool = Query(default=False),
+    db: Session = Depends(get_db),
+) -> Response:
+    """Executa a verificação completa de integridade (somente leitura) e exibe logs recentes."""
+    db_path, log_path = _resolver_banco_e_log(request, db)
+    relatorio = verificar_integridade(db_path)
+    logs = ler_logs_recentes(log_path, linhas=50)
+    contexto = {
+        "titulo_pagina": "Integridade do Banco",
+        "rel": relatorio,
+        "logs": logs,
+    }
+    resp = render(
         request,
-        "componentes/em_construcao.html",
-        {
-            "titulo_pagina": "Integridade do Banco",
-            "icone": "bi-shield-check",
-            "descricao": "A verificação completa de invariantes, backup e diagnósticos será entregue na Parte 11.",
-        },
+        "sistema/integridade.html",
+        contexto,
+        parcial="sistema/_integridade_conteudo.html",
     )
+    if executar and eh_htmx(request):
+        if relatorio.ok:
+            toast(resp, "Verificação concluída: todas as invariantes estão válidas.", tipo="sucesso")
+        else:
+            toast(
+                resp,
+                f"Atenção: {relatorio.total_falhas} verificação(ões) de integridade falharam.",
+                tipo="erro",
+            )
+    return resp
 
 
 @router.get("/sync/status")

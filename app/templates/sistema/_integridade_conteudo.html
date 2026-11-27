@@ -1,0 +1,124 @@
+<div class="alert {{ 'alert-success' if rel.ok else 'alert-danger' }} d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3" role="status">
+    <div class="d-flex align-items-center gap-2">
+        <i class="bi {{ 'bi-check-circle-fill' if rel.ok else 'bi-exclamation-octagon-fill' }} fs-4" aria-hidden="true"></i>
+        <div>
+            <div class="fw-bold">
+                {% if rel.ok %}
+                    Banco de dados 100% íntegro ({{ rel.total_ok }}/{{ rel.verificacoes | length }} verificações aprovadas)
+                {% else %}
+                    Atenção: {{ rel.total_falhas }} de {{ rel.verificacoes | length }} verificações falharam
+                {% endif %}
+            </div>
+            <div class="small opacity-75">
+                Última verificação em {{ rel.verificado_em | data_hora }} · modo somente leitura
+            </div>
+        </div>
+    </div>
+    <span class="badge-status {{ 'badge-status-pago' if rel.ok else 'badge-status-atrasado' }}">
+        {{ 'Íntegro' if rel.ok else 'Com falhas' }}
+    </span>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header d-flex align-items-center justify-content-between">
+        <span class="fw-semibold d-inline-flex align-items-center gap-2">
+            <i class="bi bi-shield-check text-primary" aria-hidden="true"></i>
+            <span>Verificações de invariantes</span>
+        </span>
+        <span class="small text-muted">{{ rel.total_ok }} verde(s) · {{ rel.total_falhas }} vermelha(s)</span>
+    </div>
+    <div class="list-group list-group-flush">
+        {% for item in rel.verificacoes %}
+        <div class="list-group-item py-3">
+            <div class="d-flex align-items-start justify-content-between gap-3">
+                <div class="d-flex align-items-start gap-2 min-w-0">
+                    <i class="bi {{ 'bi-check-circle-fill text-success' if item.ok else 'bi-x-circle-fill text-danger' }} fs-5 mt-1 flex-shrink-0" aria-hidden="true"></i>
+                    <div class="min-w-0">
+                        <div class="fw-semibold">{{ item.titulo }}</div>
+                        <div class="small text-muted">{{ item.resumo }}</div>
+                        {% if item.detalhes %}
+                        <ul class="small text-danger mt-2 mb-0 ps-3">
+                            {% for d in item.detalhes %}
+                            <li class="font-monospace">{{ d }}</li>
+                            {% endfor %}
+                        </ul>
+                        {% endif %}
+                    </div>
+                </div>
+                <span class="badge-status {{ 'badge-status-pago' if item.ok else 'badge-status-atrasado' }} flex-shrink-0">
+                    {{ 'OK' if item.ok else 'Falha' }}
+                </span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-12 col-lg-5">
+        <div class="card h-100">
+            <div class="card-header fw-semibold d-inline-flex align-items-center gap-2">
+                <i class="bi bi-cpu text-primary" aria-hidden="true"></i>
+                <span>Resumo técnico</span>
+            </div>
+            <div class="card-body">
+                <dl class="row small mb-0">
+                    <dt class="col-5 text-muted">Versão do schema</dt>
+                    <dd class="col-7 num fw-semibold">v{{ rel.versao_schema }}</dd>
+
+                    <dt class="col-5 text-muted">Python</dt>
+                    <dd class="col-7 num">{{ rel.versao_python }}</dd>
+
+                    <dt class="col-5 text-muted">SQLite</dt>
+                    <dd class="col-7 num">{{ rel.versao_sqlite }} ({{ rel.journal_mode }})</dd>
+
+                    <dt class="col-5 text-muted">Tamanho do banco</dt>
+                    <dd class="col-7 num">{{ rel.tamanho_fmt }}</dd>
+
+                    <dt class="col-5 text-muted">Arquivo do banco</dt>
+                    <dd class="col-7 font-monospace text-break mb-0">{{ rel.caminho_banco }}</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-7">
+        <div class="card h-100">
+            <div class="card-header fw-semibold d-inline-flex align-items-center gap-2">
+                <i class="bi bi-table text-primary" aria-hidden="true"></i>
+                <span>Contagens gerais</span>
+            </div>
+            <div class="card-body">
+                <div class="row g-2">
+                    {% for c in rel.contagens %}
+                    <div class="col-12 col-sm-6">
+                        <div class="p-2 rounded border d-flex align-items-center justify-content-between gap-2">
+                            <span class="small text-muted">{{ c.rotulo }}</span>
+                            <strong class="small num">{{ c.quantidade }}</strong>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <span class="fw-semibold d-inline-flex align-items-center gap-2">
+            <i class="bi bi-terminal text-primary" aria-hidden="true"></i>
+            <span>Logs recentes (últimas 50 linhas)</span>
+        </span>
+        <span class="small text-muted font-monospace text-break">{{ logs.caminho }}</span>
+    </div>
+    <div class="card-body">
+        {% if logs.existe and logs.linhas %}
+        <pre class="small font-monospace mb-0 p-3 rounded border overflow-auto" style="max-height: 320px; white-space: pre-wrap;">{{ logs.texto }}</pre>
+        {% else %}
+        <p class="small text-muted mb-0">
+            Nenhum registro encontrado em <code>lavie.log</code> ainda.
+        </p>
+        {% endif %}
+    </div>
+</div>

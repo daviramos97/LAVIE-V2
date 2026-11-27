@@ -33,6 +33,7 @@ def test_todos_itens_menu_abrem_sem_erro_e_sem_cdn(client_autenticado: TestClien
         assert resp.status_code == 200, f"Falha ao abrir {url}"
         assert 'class="lavie-nav-link ativo"' in resp.text, f"Item ativo ausente em {url}"
         assert 'aria-current="page"' in resp.text, f"aria-current ausente em {url}"
+        assert "Em construção" not in resp.text, f"Tela ainda em construção em {url}"
         assert not _PADRAO_URL_EXTERNA.search(resp.text), f"URL externa encontrada em {url}"
 
 
@@ -151,18 +152,21 @@ def test_helpers_web_render_parcial_fechar_modal_e_opcoes() -> None:
 
 def test_limite_400_linhas_arquivos_projeto() -> None:
     raiz = Path(__file__).resolve().parent.parent
-    pastas = (raiz / "app", raiz / "tests")
-    extensoes = {".py", ".html", ".css", ".js"}
+    pastas = (raiz / "app", raiz / "scripts", raiz / "tests")
+    extensoes = {".py", ".pyw", ".html", ".css", ".js"}
 
     violacoes: list[str] = []
+    alvos = [raiz / "launcher.pyw"]
     for pasta in pastas:
-        for arquivo in pasta.rglob("*"):
-            if not arquivo.is_file() or arquivo.suffix not in extensoes:
-                continue
-            if "vendor" in arquivo.parts or "__pycache__" in arquivo.parts:
-                continue
-            linhas = len(arquivo.read_text(encoding="utf-8").splitlines())
-            if linhas > 400:
-                violacoes.append(f"{arquivo.relative_to(raiz)}: {linhas} linhas")
+        alvos.extend(pasta.rglob("*"))
+
+    for arquivo in alvos:
+        if not arquivo.is_file() or arquivo.suffix not in extensoes:
+            continue
+        if "vendor" in arquivo.parts or "__pycache__" in arquivo.parts:
+            continue
+        linhas = len(arquivo.read_text(encoding="utf-8").splitlines())
+        if linhas > 400:
+            violacoes.append(f"{arquivo.relative_to(raiz)}: {linhas} linhas")
 
     assert not violacoes, f"Arquivos acima de 400 linhas: {violacoes}"

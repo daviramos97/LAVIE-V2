@@ -1,0 +1,62 @@
+{% from "_macros.html" import campo_check, campo_texto %}
+<div class="card h-100">
+    <div class="card-header d-flex align-items-center justify-content-between">
+        <span class="fw-semibold d-inline-flex align-items-center gap-2">
+            <i class="bi bi-shield-lock text-primary" aria-hidden="true"></i>
+            <span>Segurança</span>
+        </span>
+        <span class="badge badge-neutro">Senha de acesso</span>
+    </div>
+    <div class="card-body">
+        {% if erros_senha.get('_geral') %}
+        <div class="alert alert-danger py-2 small" role="alert">{{ erros_senha._geral }}</div>
+        {% endif %}
+
+        <form hx-post="/config/senha"
+              hx-target="#config-seguranca-card"
+              hx-swap="innerHTML"
+              novalidate>
+            {{ campo_texto(
+                'senha_atual',
+                'Senha atual',
+                tipo='password',
+                autocomplete='current-password',
+                erro=erros_senha.get('senha_atual', ''),
+                required=True
+            ) }}
+
+            {{ campo_texto(
+                'nova_senha',
+                'Nova senha',
+                tipo='password',
+                autocomplete='new-password',
+                erro=erros_senha.get('nova_senha', ''),
+                required=True,
+                ajuda='Mínimo de 4 caracteres. Armazenada com hash scrypt seguro.'
+            ) }}
+
+            {{ campo_texto(
+                'confirmacao_senha',
+                'Confirmar nova senha',
+                tipo='password',
+                autocomplete='new-password',
+                erro=erros_senha.get('confirmacao_senha', ''),
+                required=True
+            ) }}
+
+            {{ campo_check(
+                'encerrar_sessao',
+                'Encerrar sessão após alterar a senha',
+                marcado=form_senha.get('encerrar_sessao', False),
+                ajuda='Se marcado, você voltará à tela de login para entrar com a nova senha.'
+            ) }}
+
+            <div class="d-flex justify-content-end">
+                <button type="submit" class="btn btn-primary d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-key" aria-hidden="true"></i>
+                    <span>Alterar senha</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

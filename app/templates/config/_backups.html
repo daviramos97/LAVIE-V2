@@ -1,0 +1,89 @@
+{% from "_macros.html" import estado_vazio %}
+<div class="card">
+    <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <span class="fw-semibold d-inline-flex align-items-center gap-2">
+            <i class="bi bi-database-check text-primary" aria-hidden="true"></i>
+            <span>Dados &amp; Backups</span>
+        </span>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <button type="button"
+                    class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1"
+                    hx-post="/config/backup"
+                    hx-target="#config-backups-card"
+                    hx-swap="innerHTML">
+                <i class="bi bi-hdd-stack" aria-hidden="true"></i>
+                <span>Fazer backup manual agora</span>
+            </button>
+            <a href="/config/baixar-banco"
+               class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1">
+                <i class="bi bi-download" aria-hidden="true"></i>
+                <span>Baixar cópia do banco (.db)</span>
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="row g-3 mb-3">
+            <div class="col-12 col-md-6">
+                <div class="p-3 rounded border h-100">
+                    <div class="small text-muted fw-semibold text-uppercase mb-1">Banco de dados em uso</div>
+                    <div class="small font-monospace text-break mb-1">{{ dados.db_path }}</div>
+                    <div class="small text-muted">
+                        Tamanho atual: <strong class="num">{{ dados.db_tamanho_fmt }}</strong>
+                        · Ambiente: <span class="badge badge-neutro">{{ 'Produção' if dados.modo == 'prod' else 'Desenvolvimento' }}</span>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-md-6">
+                <div class="p-3 rounded border h-100">
+                    <div class="small text-muted fw-semibold text-uppercase mb-1">
+                        {% if dados.modo == 'prod' %}Google Drive &amp; Pasta de backups{% else %}Pasta de backups local{% endif %}
+                    </div>
+                    {% if dados.drive_dir %}
+                    <div class="small mb-1">
+                        <span class="text-muted">Drive:</span>
+                        <span class="font-monospace text-break">{{ dados.drive_dir }}</span>
+                    </div>
+                    {% endif %}
+                    <div class="small">
+                        <span class="text-muted">Backups:</span>
+                        <span class="font-monospace text-break">{{ dados.pasta_backups }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <h3 class="h6 fw-semibold mb-2">
+            Últimos backups disponíveis
+            <span class="badge badge-neutro ms-1">{{ dados.backups | length }}</span>
+        </h3>
+
+        {% if dados.backups %}
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Arquivo</th>
+                        <th style="width: 200px;">Data e hora</th>
+                        <th class="text-end" style="width: 130px;">Tamanho</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for bk in dados.backups %}
+                    <tr>
+                        <td class="font-monospace small">{{ bk.nome }}</td>
+                        <td class="small text-muted num">{{ bk.modificado_em | data_hora }}</td>
+                        <td class="text-end small num">{{ bk.tamanho_fmt }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+            {{ estado_vazio(
+                'Nenhum arquivo de backup encontrado nesta pasta ainda. Clique em "Fazer backup manual agora" para gerar o primeiro snapshot consistente.',
+                icone='bi-archive',
+                titulo='Sem backups registrados'
+            ) }}
+        {% endif %}
+    </div>
+</div>

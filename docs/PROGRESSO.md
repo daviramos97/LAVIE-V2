@@ -14,7 +14,7 @@
 | 8 | Financeiro + comissões | ✅ concluída | 2026-11-27 |
 | 9 | Dashboard | ✅ concluída | 2026-11-27 |
 | 10 | Launcher + sincronização Google Drive | ✅ concluída | 2026-11-27 |
-| 11 | Configurações, integridade e virada | ⏳ | |
+| 11 | Configurações, integridade e virada | ✅ concluída | 2026-11-27 |
 
 ---
 
@@ -72,6 +72,8 @@ Depois, abrir `http://127.0.0.1:8765/saude`.
 - **2026-11-27 (Parte 10):** O motor de sincronização foi dividido em submódulos coesos (`app/_sync_core.py`, `app/_sync_trava.py`, `app/_sync_manager.py` + fachada `app/sync.py`) e os diálogos `tkinter` do launcher em `app/_launcher_dialogos.py`, mantendo todos os arquivos do repositório abaixo de 400 linhas. O Uvicorn é iniciado pelo launcher via `app.main.executar_servidor()` com `log_config=None` e `CREATE_NO_WINDOW` (evitando erro `isatty` sob `pythonw.exe` e garantindo saída limpa via `server.should_exit = True` no `POST /sistema/encerrar` autenticado por `X-Launcher-Token`).
 - **2026-11-27 (Parte 10):** As rotas de vitrine de componentes dev (`/sistema/componentes*`) foram extraídas para `app/routes/_sistema_demo.py` (incluídas em `app/routes/sistema.py`) para manter o módulo Sistema enxuto e pronto para a tela de Integridade da Parte 11.
 - **2026-11-27 (Parte 10):** Ao substituir o banco local com um snapshot baixado do Drive, o motor remove arquivos auxiliares `-wal`/`-shm` antigos antes/após o `os.replace()` e gera previamente um backup local via `sqlite3.Connection.backup()`, eliminando qualquer risco de divergência WAL/DB.
+- **2026-11-27 (Parte 11):** Substituído o router-esqueleto `app/routes/configuracoes.py` por `app/routes/config.py` + `app/services/config_service.py` + `app/templates/config/` (`index.html`, `_geral.html`, `_seguranca.html`, `_backups.html`), conectando também `estoque_minimo_padrao` ao formulário de novo produto (`GET /produtos/novo`).
+- **2026-11-27 (Parte 11):** Corrigido fechamento explícito de conexão em `app/migrar.py` (`_fazer_backup` usava `with sqlite3.connect(...)` sem `.close()`, o que mantinha o handle aberto no Windows até o GC). `dados_dev/lavie.db` foi remigrado de forma limpa do banco legado para o schema v2 e validado 7/7 verde em `scripts/verificar_integridade.py`.
 
 ---
 
@@ -300,4 +302,36 @@ setup.bat
 .venv\Scripts\python -m pytest
 .venv\Scripts\python scripts\criar_atalho.py
 # Em seguida, dar duplo clique no atalho "La Vie en Parfum" na Área de Trabalho
+```
+
+### Parte 11 — Configurações, integridade, revisão final e guia de virada
+
+**O que foi feito:**
+- **Configurações (`/config` — `app/services/config_service.py`, `app/routes/config.py`, `app/templates/config/`):**
+  - **Geral:** edição de nome da empresa, comissão padrão (`%`) e estoque mínimo padrão (conectado também ao formulário de novo produto `/produtos/novo`), além da exibição somente leitura do próximo número de pedido (`PED-XXXX`).
+  - **Segurança:** alteração de senha exigindo senha atual + nova senha + confirmação, com geração de novo hash `scrypt` e opção de encerrar a sessão imediatamente (`HX-Redirect: /login`).
+  - **Dados & Backups:** exibição do caminho e tamanho do banco atual, pasta do Drive (em produção) e pasta `backups/`, listagem dos últimos backups com data e tamanho, botão **Fazer backup manual agora** (usando `gerar_snapshot_consistente` + troca atômica) e botão **Baixar cópia do banco (.db)** (snapshot consistente temporário limpo automaticamente após o download via `BackgroundTask`).
+- **Verificação de integridade (`app/services/integridade.py`, `scripts/verificar_integridade.py`, `GET /sistema/integridade`, `app/templates/sistema/integridade.html` + `_integridade_conteudo.html`):**
+  - Execução estritamente somente leitura (`?mode=ro`) das 7 invariantes de `PROJETO §7`: `PRAGMA integrity_check == "ok"`, `PRAGMA foreign_key_check` vazio, reconciliação de estoque (`produtos.estoque == Σ movimentos`), totais de vendas vs parcelas (`≥ 1` e soma exata), totais de despesas vs parcelas (`≥ 1` e soma exata), consistência de parcelas canceladas vs vendas ativas/canceladas e `config.proximo_numero_pedido > MAX(vendas.numero)`, além de contagens gerais, tamanho do arquivo, versão do schema/Python/SQLite e últimas 50 linhas de `lavie.log`.
+  - Tela `/sistema/integridade` com semáforo verde/vermelho por verificação e botão **Executar verificação agora** via HTMX; CLI `scripts/verificar_integridade.py` retornando exit code `0` (tudo ok) ou `1` (alguma falha).
+- **Auditoria de conformidade contra `PROJETO.md`:**
+  - Zero arquivos `.py`, `.pyw`, `.html`, `.js` ou `.css` (fora `vendor/`) acima de 400 linhas (verificado também por teste automatizado cobrindo `app/`, `scripts/`, `tests/` e `launcher.pyw`).
+  - Zero uso de `float` para dinheiro (apenas percentuais, taxas/gráficos e tempos).
+  - Zero `UPDATE produtos SET estoque` fora dos triggers SQL.
+  - Zero URLs externas (`http://`/`https://`) nos templates (100% offline-first).
+  - Zero itens do menu apontando para "Em construção" (garantido em `tests/test_interface.py`).
+  - Correção em `app/migrar.py` (`_fazer_backup` agora fecha explicitamente `backup_conn`) e validação 7/7 verde de `scripts/verificar_integridade.py` no banco real migrado `dados_dev/lavie.db`.
+- **Testes e validação:**
+  - Criadas suítes `tests/test_config.py`, `tests/test_integridade_servico.py` e `tests/test_fluxo_completo.py` (dia real ponta a ponta: produto → estoque → venda PDV parcelada com desconto e frete → 1ª parcela sem liberar comissão → última parcela → entrega → fechamento de comissão sem frete → despesa no cartão → pagamento da fatura → dashboard Competência/Caixa → `verificar_integridade()` 100% verde).
+  - Toda a suíte `pytest` verde (**178 testes passando**) e telas `/config` e `/sistema/integridade` validadas visualmente no navegador (1366×800, modos claro e escuro, 0 erros de console e 0 requisições externas).
+- **Documentação final:**
+  - Criado `README.md` na raiz do projeto (visão geral, requisitos, instalação em 3 passos, uso diário e atualização via GitHub).
+  - Criado `docs/VIRADA.md` com o checklist passo a passo em português simples para a virada definitiva v1 → v2.
+
+**Como testar:**
+```bat
+.venv\Scripts\python -m pytest
+.venv\Scripts\python scripts\verificar_integridade.py --banco dados_dev\lavie.db
+.venv\Scripts\python -m uvicorn app.main:app --port 8765 --reload
+# abrir http://127.0.0.1:8765/config e http://127.0.0.1:8765/sistema/integridade
 ```
