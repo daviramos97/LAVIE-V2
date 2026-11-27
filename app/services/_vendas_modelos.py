@@ -8,7 +8,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.enums import FormaPagamento
+from app.enums import FormaPagamento, StatusEntrega
 from app.services._validacao import (
     converter_centavos,
     converter_inteiro,
@@ -151,6 +151,52 @@ class VendaEntrada(BaseModel):
             return date.fromisoformat(texto[:10]).isoformat()
         except ValueError as exc:
             raise ValueError("Data do primeiro vencimento inválida.") from exc
+
+
+class VendaEdicaoEntrada(VendaEntrada):
+    """Dados para edição de uma venda existente (itens opcionais em edição só de obs/entrega)."""
+
+    itens: list[ItemVendaEntrada] | None = None
+    status_entrega: StatusEntrega | None = None
+
+    @field_validator("status_entrega", mode="before")
+    @classmethod
+    def _val_status_entrega(cls, v: Any) -> StatusEntrega | None:
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return None
+        if isinstance(v, StatusEntrega):
+            return v
+        texto = str(v).strip().upper()
+        try:
+            return StatusEntrega(texto)
+        except ValueError as exc:
+            raise ValueError(f"Status de entrega inválido: {v!r}.") from exc
+
+
+@dataclass(frozen=True)
+class VendasFiltro:
+    """Filtros aceitos pela listagem da Central de Pedidos."""
+
+    busca: str = ""
+    inicio: str = ""
+    fim: str = ""
+    status_pagamento: str = "TODOS"
+    status_entrega: str = "TODOS"
+    vendedor_id: int | None = None
+
+
+@dataclass(frozen=True)
+class ResumoVendas:
+    """Totais consolidados dos pedidos que atendem aos filtros ativos."""
+
+    total_pedidos: int
+    total_ativos: int
+    total_cancelados: int
+    soma_valor_cent: int
+    soma_comissao_cent: int
+    soma_pago_cent: int
+    soma_aberto_cent: int
+    inclui_canceladas: bool = False
 
 
 @dataclass(frozen=True)

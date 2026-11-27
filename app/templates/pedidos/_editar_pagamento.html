@@ -1,0 +1,94 @@
+{% from "_macros.html" import badge_status %}
+{% set v = detalhe.venda %}
+
+{% if not bloqueado_comissao %}
+<div class="row g-2 mb-3">
+    <div class="col-6">
+        <label class="form-label small fw-medium mb-1" for="editar-pedido-desc">Desconto geral</label>
+        <div class="input-group input-group-sm">
+            <button type="button" class="btn btn-outline-secondary" @click="alternarTipoDescontoGeral()" x-text="descontoGeralTipo === 'PERCENTUAL' ? '%' : 'R$'"></button>
+            <input id="editar-pedido-desc" type="text" class="form-control text-end num" x-model="descontoGeralValor" placeholder="0,00" @input="agendarCalculo(180)">
+        </div>
+    </div>
+    <div class="col-6">
+        <label class="form-label small fw-medium mb-1" for="editar-pedido-frete">Frete (R$)</label>
+        <input id="editar-pedido-frete" type="text" class="form-control form-control-sm text-end num" x-model="frete" placeholder="0,00" @input="agendarCalculo(180)">
+    </div>
+</div>
+{% endif %}
+
+<div class="card p-3 mb-3 bg-body-tertiary">
+    {% if bloqueado_comissao %}
+        <div class="d-flex justify-content-between small mb-1">
+            <span class="text-muted">Subtotal</span>
+            <strong class="num">{{ v.subtotal_cent | brl }}</strong>
+        </div>
+        <div class="d-flex justify-content-between small mb-1">
+            <span class="text-muted">Total do pedido</span>
+            <strong class="num texto-vinho">{{ v.total_cent | brl }}</strong>
+        </div>
+    {% else %}
+        <div x-ref="resumoCalculo" class="small text-muted">Calculando totais...</div>
+    {% endif %}
+</div>
+
+{% if parcelas_pagas %}
+<div class="mb-3">
+    <div class="small fw-semibold text-success mb-1">
+        <i class="bi bi-lock-fill me-1"></i>Parcelas pagas — preservadas ({{ valor_ja_pago_cent | brl }})
+    </div>
+    <div class="d-flex flex-column gap-1">
+        {% for p in parcelas_pagas %}
+            <div class="d-flex justify-content-between align-items-center small px-2 py-1 rounded border bg-body-tertiary">
+                <span>
+                    {{ badge_status('PAGO') }}
+                    <span class="ms-1">{{ p.vencimento | data }} · {{ p.forma_pagamento | rotulo }}</span>
+                </span>
+                <strong class="num">{{ p.valor_cent | brl }}</strong>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% if not bloqueado_comissao %}
+<div x-show="restanteCent > 0 || valorJaPagoCent === 0">
+    <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+        <span class="small fw-semibold">Parcelas pendentes</span>
+        <div class="d-flex align-items-center gap-1">
+            <input type="number" min="1" max="60" class="form-control form-control-sm text-center" style="width: 58px;" x-model.number="qtdNovasParcelas" title="Número de parcelas pendentes">
+            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" @click="redistribuirParcelasPendentes()" title="Dividir saldo em parcelas iguais">
+                Dividir
+            </button>
+            <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" @click="adicionarParcelaPendente()" title="Adicionar parcela">
+                <i class="bi bi-plus"></i>
+            </button>
+        </div>
+    </div>
+
+    <div class="d-flex flex-column gap-1">
+        <template x-for="(p, idx) in parcelasPendentes" :key="idx">
+            <div class="row g-1 align-items-center">
+                <div class="col-4">
+                    <input type="text" class="form-control form-control-sm text-end num" x-model="p.valor" @input="aoEditarParcela()" aria-label="Valor da parcela">
+                </div>
+                <div class="col-4">
+                    <input type="date" class="form-control form-control-sm px-1" x-model="p.vencimento" @change="aoEditarParcela()" aria-label="Vencimento">
+                </div>
+                <div class="col-3">
+                    <select class="form-select form-select-sm px-1" x-model="p.forma_pagamento" aria-label="Forma de pagamento">
+                        <template x-for="opt in formasOpcoes" :key="opt[0]">
+                            <option :value="opt[0]" x-text="opt[1]"></option>
+                        </template>
+                    </select>
+                </div>
+                <div class="col-1 text-end">
+                    <button type="button" class="btn btn-sm btn-link text-danger p-0" :disabled="parcelasPendentes.length <= 1" @click="removerParcelaPendente(idx)">
+                        <i class="bi bi-x"></i>
+                    </button>
+                </div>
+            </div>
+        </template>
+    </div>
+</div>
+{% endif %}

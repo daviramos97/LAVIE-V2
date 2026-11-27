@@ -1,0 +1,204 @@
+{% from "_macros.html" import autocomplete, badge_status %}
+{% set v = detalhe.venda %}
+{% set codigo_ped = v.numero | pedido %}
+
+<div data-modal-tamanho="modal-xl"
+     x-data="pedidoEditarModal({{ cfg_json | forceescape }})"
+     @autocomplete-selecionado="aoSelecionarCliente($event.detail)">
+    <div class="modal-header">
+        <div>
+            <h5 class="modal-title fw-bold texto-vinho mb-0">
+                <i class="bi bi-pencil-square me-1"></i>Editar pedido {{ codigo_ped }}
+            </h5>
+            <div class="small text-muted">Ajuste itens, valores, cliente, vendedor, entrega e parcelas pendentes.</div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+    </div>
+
+    <div class="modal-body">
+        {% if bloqueado_comissao %}
+            <div class="alert alert-warning d-flex align-items-center gap-2 py-2 px-3 small mb-3" role="alert">
+                <i class="bi bi-lock-fill flex-shrink-0"></i>
+                <span>
+                    Esta venda pertence a um fechamento de comissão (#{{ v.fechamento_comissao_id }}).
+                    Apenas <strong>observações</strong> e <strong>entrega</strong> podem ser alteradas. Reabra o fechamento antes de editar valores.
+                </span>
+            </div>
+        {% endif %}
+
+        <div x-ref="erroEdicao"></div>
+
+        <div class="row g-3">
+            <!-- Coluna esquerda: Dados gerais + Itens -->
+            <div class="col-12 col-lg-7">
+                <div class="row g-2 mb-3">
+                    <div class="col-6 col-md-4">
+                        <label class="form-label small fw-medium mb-1" for="editar-pedido-data">Data da venda</label>
+                        <input id="editar-pedido-data"
+                               type="date"
+                               class="form-control form-control-sm"
+                               x-model="dataVenda"
+                               :disabled="bloqueadoComissao"
+                               @change="agendarCalculo(0)">
+                    </div>
+                    <div class="col-6 col-md-4">
+                        <label class="form-label small fw-medium mb-1" for="editar-pedido-entrega">Entrega</label>
+                        <select id="editar-pedido-entrega" class="form-select form-select-sm" x-model="statusEntrega">
+                            {% for val, texto in opcoes_entrega %}
+                                <option value="{{ val }}">{{ texto }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="form-label small fw-medium mb-1" for="editar-pedido-forma">Forma principal</label>
+                        <select id="editar-pedido-forma"
+                                class="form-select form-select-sm"
+                                x-model="formaPagamento"
+                                :disabled="bloqueadoComissao">
+                            {% for val, texto in formas_pagamento %}
+                                <option value="{{ val }}">{{ texto }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                {% if not bloqueado_comissao %}
+                <div class="row g-2 mb-2">
+                    <div class="col-12 col-md-6" @input="aoDigitarCliente($event)">
+                        {{ autocomplete(
+                            'cliente_id',
+                            '/busca/clientes',
+                            permitir_criar=True,
+                            label='Cliente',
+                            valor_id=(v.cliente_id or ''),
+                            valor_texto=(detalhe.cliente_nome if (v.cliente_id or v.cliente_nome_avulso) else ''),
+                            placeholder='Balcão / Avulso ou digite o nome...',
+                            id_campo='editar-pedido-cliente'
+                        ) }}
+                    </div>
+                    <div class="col-8 col-md-4">
+                        <label class="form-label small fw-medium mb-1" for="editar-pedido-vendedor">Vendedor</label>
+                        <select id="editar-pedido-vendedor"
+                                class="form-select form-select-sm"
+                                x-model="vendedorId"
+                                @change="aoSelecionarVendedor($event)">
+                            <option value="">Sem vendedor</option>
+                            {% for vend in vendedores %}
+                                <option value="{{ vend.id }}" data-comissao="{{ vend.percentual_comissao }}">
+                                    {{ vend.nome }}{% if not vend.ativo %} (inativo){% endif %}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-4 col-md-2">
+                        <label class="form-label small fw-medium mb-1" for="editar-pedido-comissao">% Com.</label>
+                        <input id="editar-pedido-comissao"
+                               type="text"
+                               class="form-control form-control-sm text-end num"
+                               x-model="percentualComissao"
+                               placeholder="0">
+                    </div>
+                </div>
+
+                <!-- Busca e adição de produtos -->
+                <div class="mb-2 position-relative" @click.outside="buscaAberta = false">
+                    <label class="form-label small fw-medium mb-1" for="editar-busca-produto">Adicionar produto</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text"><i class="bi bi-search"></i></span>
+                        <input id="editar-busca-produto"
+                               type="text"
+                               class="form-control"
+                               x-model="termoBusca"
+                               @focus="buscaAberta = true"
+                               @input="buscaAberta = true"
+                               placeholder="Digite código, nome ou inspiração para adicionar..."
+                               autocomplete="off">
+                    </div>
+                    <div x-show="buscaAberta && produtosFiltrados.length > 0"
+                         x-cloak
+                         class="lavie-autocomplete-lista">
+                        <template x-for="p in produtosFiltrados" :key="p.id">
+                            <button type="button" class="lavie-autocomplete-item" @click="adicionarProduto(p)">
+                                <span>
+                                    <strong class="me-1" x-text="p.codigo"></strong>
+                                    <span x-text="p.nome"></span>
+                                </span>
+                                <span class="small text-muted" x-text="'Est.: ' + p.estoque"></span>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Tabela de itens -->
+                <div class="table-responsive border rounded mb-3">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Produto</th>
+                                <th class="text-center" style="width: 105px;">Qtd</th>
+                                <th style="width: 105px;">Preço (R$)</th>
+                                <th style="width: 120px;">Desc.</th>
+                                <th class="num" style="width: 92px;">Subtotal</th>
+                                {% if not bloqueado_comissao %}<th style="width: 34px;"></th>{% endif %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template x-for="(it, idx) in itens" :key="it.chave">
+                                <tr>
+                                    <td class="small">
+                                        <div class="fw-medium" x-text="it.nome"></div>
+                                        <span class="text-muted" style="font-size: 0.72rem;" x-text="it.codigo"></span>
+                                    </td>
+                                    <td>
+                                        <div class="input-group input-group-sm">
+                                            <button type="button" class="btn btn-outline-secondary px-1" :disabled="bloqueadoComissao" @click="alterarQuantidade(idx, -1)">-</button>
+                                            <input type="number" min="1" class="form-control text-center px-1" x-model.number="it.quantidade" :disabled="bloqueadoComissao" @input="agendarCalculo(160)">
+                                            <button type="button" class="btn btn-outline-secondary px-1" :disabled="bloqueadoComissao" @click="alterarQuantidade(idx, 1)">+</button>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <input type="text" class="form-control form-control-sm text-end num" x-model="it.preco_unit" :disabled="bloqueadoComissao" @input="agendarCalculo(180)">
+                                    </td>
+                                    <td>
+                                        <div class="input-group input-group-sm">
+                                            <button type="button" class="btn btn-outline-secondary px-1" :disabled="bloqueadoComissao" @click="alternarTipoDescontoItem(idx)" x-text="it.desconto_tipo === 'PERCENTUAL' ? '%' : 'R$'"></button>
+                                            <input type="text" class="form-control text-end num" x-model="it.desconto_valor" :disabled="bloqueadoComissao" placeholder="0" @input="agendarCalculo(180)">
+                                        </div>
+                                    </td>
+                                    <td class="num small fw-semibold" x-text="it.subtotal_fmt || '—'"></td>
+                                    {% if not bloqueado_comissao %}
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-sm btn-link text-danger p-0" title="Remover item" @click="removerItem(idx)">
+                                            <i class="bi bi-x-lg"></i>
+                                        </button>
+                                    </td>
+                                    {% endif %}
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Observações (sempre editáveis) -->
+                <div>
+                    <label class="form-label small fw-medium mb-1" for="editar-pedido-obs">Observações</label>
+                    <textarea id="editar-pedido-obs" rows="2" class="form-control form-control-sm" x-model="observacoes" placeholder="Anotações sobre o pedido..."></textarea>
+                </div>
+            </div>
+
+            <!-- Coluna direita: Desconto/Frete + Totais + Parcelas -->
+            <div class="col-12 col-lg-5">
+                {% include "pedidos/_editar_pagamento.html" %}
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-primary btn-sm" :disabled="salvando" @click="salvar()">
+            <span x-show="salvando" class="spinner-border spinner-border-sm me-1"></span>
+            <i x-show="!salvando" class="bi bi-check-lg me-1"></i>Salvar alterações
+        </button>
+    </div>
+</div>

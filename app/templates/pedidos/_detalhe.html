@@ -1,0 +1,227 @@
+{% from "_macros.html" import badge_status, confirmacao %}
+{% set v = detalhe.venda %}
+{% set sit = detalhe.situacao %}
+{% set cancelada = (v.status == 'CANCELADA') %}
+{% set codigo_ped = v.numero | pedido %}
+
+<div class="d-flex flex-column h-100" data-pedido-detalhe-id="{{ v.id }}">
+    <div class="offcanvas-header border-bottom">
+        <div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <h5 class="offcanvas-title fw-bold texto-vinho mb-0" id="offcanvas-titulo">{{ codigo_ped }}</h5>
+                {{ badge_status(sit.status_exibicao) }}
+                {% if not cancelada %}
+                    {{ badge_status(v.status_entrega) }}
+                {% endif %}
+            </div>
+            <div class="small text-muted mt-1">
+                Registrado em {{ v.data_venda | data_hora }}
+                {% if v.atualizado_em %} · Atualizado {{ v.atualizado_em | data_hora }}{% endif %}
+            </div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"></button>
+    </div>
+
+    <div class="offcanvas-body">
+        {% if cancelada %}
+            <div class="alert alert-danger d-flex flex-column gap-2 mb-3" role="alert">
+                <div class="d-flex align-items-center gap-2 fw-bold">
+                    <i class="bi bi-x-octagon-fill"></i>
+                    <span>Pedido cancelado{% if v.cancelada_em %} em {{ v.cancelada_em | data_hora }}{% endif %}</span>
+                </div>
+                <div class="small">Estoque estornado e parcelas canceladas. Você pode reativar o pedido abaixo.</div>
+                <div>
+                    <button type="button"
+                            class="btn btn-sm btn-danger"
+                            hx-post="/pedidos/{{ v.id }}/reverter"
+                            hx-target="#offcanvas-conteudo"
+                            hx-swap="innerHTML">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i>Reverter cancelamento
+                    </button>
+                </div>
+            </div>
+        {% endif %}
+
+        {% if v.fechamento_comissao_id %}
+            <div class="alert alert-info py-2 px-3 small d-flex align-items-center gap-2 mb-3">
+                <i class="bi bi-lock-fill flex-shrink-0"></i>
+                <span>Incluído no fechamento de comissão #{{ v.fechamento_comissao_id }}. Apenas observações e entrega podem ser editadas.</span>
+            </div>
+        {% endif %}
+
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            <a href="/pedidos/{{ v.id }}/recibo"
+               target="_blank"
+               class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-printer me-1"></i>Recibo / Imprimir
+            </a>
+
+            {% if not cancelada %}
+                <button type="button"
+                        class="btn btn-outline-secondary btn-sm"
+                        hx-get="/pedidos/{{ v.id }}/editar"
+                        hx-target="#modal-conteudo">
+                    <i class="bi bi-pencil me-1"></i>Editar
+                </button>
+
+                <button type="button"
+                        class="btn btn-outline-secondary btn-sm"
+                        hx-post="/pedidos/{{ v.id }}/entrega"
+                        hx-vals='{"origem": "detalhe"}'
+                        hx-target="#offcanvas-conteudo"
+                        hx-swap="innerHTML">
+                    <i class="bi {{ 'bi-box-seam' if v.status_entrega == 'ENTREGUE' else 'bi-truck' }} me-1"></i>
+                    {{ 'Voltar p/ A entregar' if v.status_entrega == 'ENTREGUE' else 'Marcar entregue' }}
+                </button>
+            {% endif %}
+
+            {% if not cancelada and not v.fechamento_comissao_id %}
+                {% set aviso_canc = (
+                    'Atenção: já foram recebidos ' ~ (sit.pago_cent | brl) ~ ' neste pedido, que serão considerados devolvidos. O estoque dos itens será estornado e todas as parcelas serão canceladas.'
+                    if sit.pago_cent > 0
+                    else 'O estoque de todos os itens será estornado e todas as parcelas serão canceladas.'
+                ) %}
+                {{ confirmacao(
+                    'Cancelar',
+                    'Cancelar pedido ' ~ codigo_ped ~ '?',
+                    aviso_canc,
+                    url='/pedidos/' ~ v.id ~ '/cancelar',
+                    texto_botao='Sim, cancelar pedido',
+                    classe='btn btn-outline-warning btn-sm',
+                    icone='bi-x-circle',
+                    alvo='#offcanvas-conteudo',
+                    swap='innerHTML'
+                ) }}
+            {% endif %}
+
+            {% if not v.fechamento_comissao_id %}
+                {% set aviso_exc = (
+                    'Esta ação remove permanentemente o pedido ' ~ codigo_ped ~ ', seus itens e parcelas. Como o pedido está ativo, o estoque será estornado antes da exclusão.'
+                    if not cancelada
+                    else 'Esta ação remove permanentemente o pedido cancelado ' ~ codigo_ped ~ ', seus itens e parcelas. O estoque já foi estornado no cancelamento.'
+                ) %}
+                {{ confirmacao(
+                    'Excluir',
+                    'Excluir pedido ' ~ codigo_ped ~ '?',
+                    aviso_exc,
+                    url='/pedidos/' ~ v.id ~ '/excluir',
+                    texto_botao='Excluir permanentemente',
+                    texto_confirmacao=codigo_ped,
+                    classe='btn btn-outline-danger btn-sm',
+                    icone='bi-trash'
+                ) }}
+            {% endif %}
+        </div>
+
+        <div class="row g-2 mb-3">
+            <div class="col-4">
+                <div class="card p-2">
+                    <span class="text-muted small">Total</span>
+                    <strong class="num text-start">{{ v.total_cent | brl }}</strong>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="card p-2">
+                    <span class="text-muted small">Recebido</span>
+                    <strong class="num text-start text-success">{{ sit.pago_cent | brl }}</strong>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="card p-2">
+                    <span class="text-muted small">Em aberto</span>
+                    <strong class="num text-start {{ 'text-danger' if sit.aberto_cent > 0 else '' }}">{{ sit.aberto_cent | brl }}</strong>
+                </div>
+            </div>
+        </div>
+
+        <dl class="row small mb-3">
+            <dt class="col-4 text-muted">Cliente</dt>
+            <dd class="col-8 mb-1">
+                <strong>{{ detalhe.cliente_nome }}</strong>
+                {% if detalhe.cliente and detalhe.cliente.telefone %}
+                    <div class="text-muted">{{ detalhe.cliente.telefone | telefone }}</div>
+                {% endif %}
+            </dd>
+
+            <dt class="col-4 text-muted">Vendedor</dt>
+            <dd class="col-8 mb-1">
+                {% if detalhe.vendedor_nome %}
+                    {{ detalhe.vendedor_nome }}
+                    <span class="text-muted">({{ '%g' | format(v.percentual_comissao) | replace('.', ',') }}% · {{ detalhe.comissao_cent | brl }})</span>
+                {% else %}
+                    <span class="text-muted">Venda direta (sem vendedor)</span>
+                {% endif %}
+            </dd>
+
+            <dt class="col-4 text-muted">Pagamento</dt>
+            <dd class="col-8 mb-1">{{ v.forma_pagamento | rotulo }}</dd>
+
+            <dt class="col-4 text-muted">Entrega</dt>
+            <dd class="col-8 mb-1">
+                {{ v.status_entrega | rotulo }}
+                {% if v.entregue_em %}
+                    <span class="text-muted">({{ v.entregue_em | data_hora }})</span>
+                {% endif %}
+            </dd>
+
+            <dt class="col-4 text-muted">Valores</dt>
+            <dd class="col-8 mb-0">
+                Subtotal {{ v.subtotal_cent | brl }}
+                {% if v.desconto_cent > 0 %} · <span class="text-success">Desc. -{{ v.desconto_cent | brl }}</span>{% endif %}
+                {% if v.frete_cent > 0 %} · Frete +{{ v.frete_cent | brl }}{% endif %}
+            </dd>
+        </dl>
+
+        {% if v.observacoes %}
+            <div class="p-2 px-3 rounded border bg-body-tertiary mb-3">
+                <div class="small fw-semibold text-muted mb-1"><i class="bi bi-chat-left-text me-1"></i>Observações</div>
+                <div class="small" style="white-space: pre-line;">{{ v.observacoes }}</div>
+            </div>
+        {% endif %}
+
+        <h6 class="fw-bold small text-uppercase text-muted mb-2">
+            Itens do pedido ({{ detalhe.itens | length }})
+        </h6>
+        <div class="table-responsive border rounded mb-3">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Produto</th>
+                        <th class="num">Qtd</th>
+                        <th class="num">Unit.</th>
+                        <th class="num">Subtotal</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for it in detalhe.itens %}
+                        {% set prod = detalhe.produtos_por_id.get(it.produto_id) %}
+                        <tr>
+                            <td class="small">
+                                <div class="fw-medium">{{ it.produto_nome }}</div>
+                                {% if prod %}<span class="text-muted" style="font-size: 0.72rem;">{{ prod.codigo }}</span>{% endif %}
+                                {% if it.desconto_cent > 0 %}
+                                    <span class="text-success ms-1" style="font-size: 0.72rem;">(-{{ it.desconto_cent | brl }})</span>
+                                {% endif %}
+                            </td>
+                            <td class="num small">{{ it.quantidade }}</td>
+                            <td class="num small">{{ it.preco_unit_cent | brl }}</td>
+                            <td class="num small fw-semibold">{{ it.subtotal_cent | brl }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% include "pedidos/_detalhe_parcelas.html" %}
+    </div>
+</div>
+
+{% if linha_oob %}
+<table class="d-none" aria-hidden="true">
+    <tbody>
+        {% with item=linha_oob, oob=True %}
+            {% include "pedidos/_linha.html" %}
+        {% endwith %}
+    </tbody>
+</table>
+{% endif %}

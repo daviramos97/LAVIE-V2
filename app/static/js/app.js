@@ -145,6 +145,11 @@
             wrapper.addEventListener('hidden.bs.modal', () => {
                 const alvo = document.getElementById(idConteudo);
                 if (alvo) alvo.innerHTML = '';
+                const dialog = wrapper.querySelector('.modal-dialog');
+                if (dialog) {
+                    dialog.classList.remove('modal-sm', 'modal-xl');
+                    dialog.classList.add('modal-lg');
+                }
             });
             wrapper.addEventListener('hidden.bs.offcanvas', () => {
                 const alvo = document.getElementById(idConteudo);
@@ -173,7 +178,15 @@
     document.body.addEventListener('htmx:afterSwap', (ev) => {
         const alvo = ev.detail && ev.detail.target;
         if (!alvo) return;
-        if (alvo.id === 'modal-conteudo' && alvo.innerHTML.trim() !== '') abrirModal();
+        if (alvo.id === 'modal-conteudo' && alvo.innerHTML.trim() !== '') {
+            const dialog = document.querySelector('#modal-principal .modal-dialog');
+            if (dialog) {
+                dialog.classList.remove('modal-sm', 'modal-lg', 'modal-xl');
+                const tam = alvo.querySelector('[data-modal-tamanho]')?.getAttribute('data-modal-tamanho') || 'modal-lg';
+                dialog.classList.add(tam);
+            }
+            abrirModal();
+        }
         if (alvo.id === 'offcanvas-conteudo' && alvo.innerHTML.trim() !== '') abrirOffcanvas();
     });
 
@@ -248,7 +261,7 @@
 
             get podeConfirmar() {
                 if (!this.textoConfirmacao) return true;
-                return this.digitado.trim() === this.textoConfirmacao.trim();
+                return this.digitado.trim().toUpperCase() === this.textoConfirmacao.trim().toUpperCase();
             },
 
             abrir(opcoes) {
@@ -275,6 +288,9 @@
                 if (this.url && window.htmx) {
                     const cfg = { swap: this.swap || 'none' };
                     if (this.alvo) cfg.target = this.alvo;
+                    if (this.textoConfirmacao) {
+                        cfg.values = { confirmacao_numero: this.digitado.trim() };
+                    }
                     window.htmx.ajax(this.metodo, this.url, cfg);
                 }
             },

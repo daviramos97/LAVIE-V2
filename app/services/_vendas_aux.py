@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from collections import Counter
+import re
 from typing import Sequence
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.enums import MotivoEstoque, StatusParcela
+from app.enums import MotivoEstoque, StatusEntrega, StatusParcela
 from app.erros import NaoEncontradoError, RegraNegocioError
 from app.models import (
     Cliente,
@@ -24,10 +25,11 @@ from app.models import (
 )
 from app.services._vendas_modelos import ItemCalculado, ItemVendaEntrada, TotaisVenda, VendaEntrada
 from app.services.parcelas import ParcelaItem, gerar_parcelas, status_pagamento_exibicao, validar_parcelas
-from app.util.datas import agora
+from app.util.datas import agora, formatar_pedido
 from app.util.texto import normalizar
 
 _ROTULOS_AVULSO = frozenset({"balcao / avulso", "balcao/avulso"})
+_RE_CONFIRMACAO_PEDIDO = re.compile(r"^(?:PED[-\s]*)?0*(\d+)$")
 
 
 def carregar_venda_completa(db: Session, venda_id: int) -> Venda:
@@ -41,14 +43,38 @@ def carregar_venda_completa(db: Session, venda_id: int) -> Venda:
     return venda
 
 
-def compor_data_venda(valor: str | None) -> tuple[str, str]:
+def compor_data_venda(valor: str | None, *, data_atual: str | None = None) -> tuple[str, str]:
     """Retorna (YYYY-MM-DD HH:MM:SS, YYYY-MM-DD) combinando data escolhida com hora de Brasília."""
     momento_atual = agora()
     if not valor:
+        if data_atual:
+            return data_atual[:19], data_atual[:10]
         return momento_atual, momento_atual[:10]
     if len(valor) == 10:
+        if data_atual and data_atual[:10] == valor and len(data_atual) >= 19:
+            return data_atual[:19], valor
         return f"{valor} {momento_atual[11:]}", valor
     return valor[:19], valor[:10]
+
+
+def validar_confirmacao_exclusao(venda_numero: int, confirmacao_numero: str) -> None:
+    """Exige confirmação explícita igual ao número do pedido (ex.: 'PED-0910' ou '910')."""
+    texto = (confirmacao_numero or "").strip().upper()
+    match = _RE_CONFIRMACAO_PEDIDO.match(texto)
+    if not match or int(match.group(1)) != venda_numero:
+        codigo = formatar_pedido(venda_numero)
+        raise RegraNegocioError(
+            f"Confirmação inválida. Digite {codigo} (ou {venda_numero}) para excluir este pedido.",
+            campo="confirmacao_numero",
+        )
+
+
+def aplicar_entrega_edicao(venda: Venda, status_entrega: StatusEntrega | None) -> None:
+    """Atualiza status_entrega e entregue_em apenas quando solicitado na edição."""
+    if status_entrega is None or status_entrega.value == venda.status_entrega:
+        return
+    venda.status_entrega = status_entrega.value
+    venda.entregue_em = agora() if status_entrega == StatusEntrega.ENTREGUE else None
 
 
 def resolver_cliente(
@@ -202,7 +228,7 @@ def validar_bloqueio_comissao_edicao(
         or abs(venda.percentual_comissao - pct_comissao) > 1e-6
     ):
         raise RegraNegocioError(
-            "Reabra o fechamento de comissão antes de alterar itens, valores ou vendedor desta venda."
+            "Esta venda pertence a um fechamento de comissão. Reabra o fechamento antes de editar valores."
         )
 
 

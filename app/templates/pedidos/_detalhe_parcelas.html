@@ -1,0 +1,130 @@
+{% from "_macros.html" import badge_status %}
+{% set v = detalhe.venda %}
+{% set cancelada = (v.status == 'CANCELADA') %}
+{% set tem_pendentes = (detalhe.situacao.aberto_cent > 0 or (detalhe.parcelas | selectattr('status', 'equalto', 'PENDENTE') | list | length) > 0) %}
+
+<div class="d-flex align-items-center justify-content-between mb-2">
+    <h6 class="fw-bold small text-uppercase text-muted mb-0">
+        Parcelas ({{ detalhe.parcelas | length }})
+    </h6>
+</div>
+
+{% if not cancelada and tem_pendentes %}
+<div class="card p-2 mb-3 bg-body-tertiary" x-data="{ aberto: false }">
+    <div class="d-flex align-items-center justify-content-between gap-2">
+        <span class="small fw-semibold">
+            <i class="bi bi-check2-all text-success me-1"></i>Quitar todas as pendentes
+        </span>
+        <button type="button" class="btn btn-success btn-sm py-0 px-2" @click="aberto = !aberto">
+            <span x-text="aberto ? 'Fechar' : 'Pagar tudo'"></span>
+        </button>
+    </div>
+    <form x-show="aberto"
+          x-cloak
+          class="row g-2 mt-1 pt-2 border-top align-items-end"
+          hx-post="/pedidos/{{ v.id }}/pagar-tudo"
+          hx-target="#offcanvas-conteudo"
+          hx-swap="innerHTML">
+        <div class="col-5">
+            <label class="form-label small text-muted mb-1" for="pagar-tudo-data-{{ v.id }}">Data</label>
+            <input id="pagar-tudo-data-{{ v.id }}"
+                   type="date"
+                   name="pago_em"
+                   value="{{ data_hoje }}"
+                   class="form-control form-control-sm"
+                   required>
+        </div>
+        <div class="col-7">
+            <label class="form-label small text-muted mb-1" for="pagar-tudo-conta-{{ v.id }}">Conta</label>
+            <select id="pagar-tudo-conta-{{ v.id }}" name="conta_id" class="form-select form-select-sm">
+                <option value="">Sem conta</option>
+                {% for conta in contas %}
+                    <option value="{{ conta.id }}">{{ conta.nome }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-12 d-flex justify-content-end">
+            <button type="submit" class="btn btn-success btn-sm">
+                <i class="bi bi-check-lg me-1"></i>Confirmar quitação total
+            </button>
+        </div>
+    </form>
+</div>
+{% endif %}
+
+<div class="d-flex flex-column gap-2">
+    {% for p in detalhe.parcelas %}
+        {% set atrasada = (p.status == 'PENDENTE' and p.vencimento < data_hoje) %}
+        {% set st_badge = 'ATRASADO' if atrasada else p.status %}
+        {% set conta = detalhe.contas_por_id.get(p.conta_id) if p.conta_id else None %}
+        <div class="card p-2" x-data="{ pagando: false }">
+            <div class="d-flex align-items-center justify-content-between gap-2">
+                <div>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <strong class="small">{{ p.numero }}/{{ p.total_parcelas }}</strong>
+                        {{ badge_status(st_badge) }}
+                        <span class="small text-muted">{{ p.forma_pagamento | rotulo }}</span>
+                    </div>
+                    <div class="small text-muted mt-1">
+                        Venc.: <span class="{{ 'text-danger fw-semibold' if atrasada else '' }}">{{ p.vencimento | data }}</span>
+                        {% if p.status == 'PAGO' and p.pago_em %}
+                            · Pago em {{ p.pago_em | data }}{% if conta %} ({{ conta.nome }}){% endif %}
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="text-end d-flex flex-column align-items-end gap-1">
+                    <strong class="num small">{{ p.valor_cent | brl }}</strong>
+                    {% if not cancelada %}
+                        {% if p.status == 'PENDENTE' %}
+                            <button type="button"
+                                    class="btn btn-outline-success btn-sm py-0 px-2"
+                                    @click="pagando = !pagando">
+                                <i class="bi bi-check-circle me-1"></i>Pagar
+                            </button>
+                        {% elif p.status == 'PAGO' and not v.fechamento_comissao_id %}
+                            <button type="button"
+                                    class="btn btn-outline-secondary btn-sm py-0 px-2"
+                                    hx-post="/pedidos/{{ v.id }}/parcelas/{{ p.id }}/estornar"
+                                    hx-target="#offcanvas-conteudo"
+                                    hx-swap="innerHTML">
+                                <i class="bi bi-arrow-counterclockwise me-1"></i>Estornar
+                            </button>
+                        {% endif %}
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if not cancelada and p.status == 'PENDENTE' %}
+            <form x-show="pagando"
+                  x-cloak
+                  class="row g-2 mt-2 pt-2 border-top align-items-end"
+                  hx-post="/pedidos/{{ v.id }}/parcelas/{{ p.id }}/pagar"
+                  hx-target="#offcanvas-conteudo"
+                  hx-swap="innerHTML">
+                <div class="col-5">
+                    <label class="form-label small text-muted mb-1" for="pago-em-{{ p.id }}">Data pagto.</label>
+                    <input id="pago-em-{{ p.id }}"
+                           type="date"
+                           name="pago_em"
+                           value="{{ data_hoje }}"
+                           class="form-control form-control-sm"
+                           required>
+                </div>
+                <div class="col-7">
+                    <label class="form-label small text-muted mb-1" for="conta-pagto-{{ p.id }}">Conta</label>
+                    <select id="conta-pagto-{{ p.id }}" name="conta_id" class="form-select form-select-sm">
+                        <option value="">Sem conta</option>
+                        {% for c in contas %}
+                            <option value="{{ c.id }}">{{ c.nome }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 d-flex justify-content-end gap-1">
+                    <button type="button" class="btn btn-outline-secondary btn-sm py-0" @click="pagando = false">Cancelar</button>
+                    <button type="submit" class="btn btn-success btn-sm py-0 px-2">Confirmar pagamento</button>
+                </div>
+            </form>
+            {% endif %}
+        </div>
+    {% endfor %}
+</div>

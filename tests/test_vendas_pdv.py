@@ -114,7 +114,7 @@ def test_criar_venda_numeracao_monotonica_estoque_trigger_e_snapshots(db: Sessio
     }
 
     # Exclui v1 e garante que o próximo número continua monotônico (não reaproveita 1)
-    excluir_venda(db, v1.id)
+    excluir_venda(db, v1.id, "PED-0001")
     assert db.get(Produto, p1.id).estoque == 10  # type: ignore[union-attr]
     assert db.get(Produto, p2.id).estoque == 2  # type: ignore[union-attr]
 

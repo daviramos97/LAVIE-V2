@@ -12,7 +12,7 @@ from app.enums import FormaPagamento
 from app.erros import RegraNegocioError
 from app.services._validacao import converter_centavos, extrair_erros_pydantic
 from app.services.parcelas import ParcelaItem
-from app.services.vendas import ItemVendaEntrada, VendaEntrada
+from app.services.vendas import ItemVendaEntrada, VendaEdicaoEntrada, VendaEntrada
 
 
 async def ler_payload_pdv(request: Request) -> dict[str, Any]:
@@ -149,6 +149,25 @@ def montar_venda_entrada(payload: dict[str, Any]) -> VendaEntrada:
         conta_id=payload.get("conta_id"),
         observacoes=payload.get("observacoes"),
     )
+
+
+def montar_venda_edicao_entrada(payload: dict[str, Any]) -> VendaEdicaoEntrada:
+    """Converte payload de edição de pedido em VendaEdicaoEntrada (reutilizando o parser do PDV)."""
+    if "itens" not in payload and set(payload.keys()).issubset({"observacoes", "status_entrega"}):
+        campos: dict[str, Any] = {}
+        if "observacoes" in payload:
+            campos["observacoes"] = payload.get("observacoes")
+        if "status_entrega" in payload and str(payload.get("status_entrega") or "").strip():
+            campos["status_entrega"] = payload.get("status_entrega")
+        return VendaEdicaoEntrada.model_validate(campos)
+
+    base = montar_venda_entrada(payload)
+    dados = base.model_dump()
+    if "itens" not in payload:
+        dados["itens"] = None
+    if "status_entrega" in payload and str(payload.get("status_entrega") or "").strip():
+        dados["status_entrega"] = payload.get("status_entrega")
+    return VendaEdicaoEntrada.model_validate(dados)
 
 
 def mensagem_erro_validacao(exc: ValidationError) -> str:

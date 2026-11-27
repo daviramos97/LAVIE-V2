@@ -9,7 +9,7 @@
 | 3 | Interface base + login | ✅ concluída | 2026-11-26 |
 | 4 | Cadastros | ✅ concluída | 2026-11-26 |
 | 5 | Vendas: núcleo + PDV | ✅ concluída | 2026-11-27 |
-| 6 | Central de pedidos | ⏳ | |
+| 6 | Central de pedidos | ✅ concluída | 2026-11-27 |
 | 7 | Despesas + custos fixos | ⏳ | |
 | 8 | Financeiro + comissões | ⏳ | |
 | 9 | Dashboard | ⏳ | |
@@ -54,6 +54,9 @@ Depois, abrir `http://127.0.0.1:8765/saude`.
 - **2026-11-27 (Parte 5):** Criada migração `migrations/0002_trigger_mov_update_fk_set_null.sql` refinando `trg_mov_update` para permitir exclusivamente o `ON DELETE SET NULL` de `movimentos_estoque.venda_id` ao excluir uma venda (mantendo todos os demais campos imutáveis e preservando o histórico completo do estoque com o `ESTORNO`).
 - **2026-11-27 (Parte 5):** Todo o ciclo de vida de vendas (`calcular_totais`, `criar_venda`, `obter_venda_detalhada`, `editar_venda`, `alternar_entrega`, `cancelar_venda`, `reverter_cancelamento`, `excluir_venda`) foi consolidado em `app/services/vendas.py` (< 350 linhas), com modelos Pydantic em `_vendas_modelos.py` e helpers internos em `_vendas_aux.py`, pronto para a Central de Pedidos (Parte 6).
 - **2026-11-27 (Parte 5):** No PDV, o JavaScript não faz nenhum cálculo monetário final: subtotais por item, desconto geral (R$ ou %), frete, total, rateio de parcelas sugeridas e diferença em tempo real de parcelas customizadas são todos calculados no servidor via `POST /pdv/calcular`.
+- **2026-11-27 (Parte 6):** A rota `POST /pdv/calcular` passou a aceitar opcionalmente `valor_ja_pago_cent`, permitindo que o modal de edição de pedidos reutilize integralmente a mesma fonte da verdade de cálculo do PDV (validando parcelas pendentes contra o saldo restante e alertando imediatamente se o novo total ficar abaixo do valor já pago).
+- **2026-11-27 (Parte 6):** O modal global de confirmação forte (`app.js` / `confirmacaoModal`) agora envia automaticamente `confirmacao_numero` no `htmx.ajax`, integrando-se diretamente à validação server-side de `excluir_venda(db, venda_id, confirmacao_numero)`.
+- **2026-11-27 (Parte 6):** Na listagem filtrada de pedidos (`listar_vendas`), as somas financeiras (valor total, comissões sobre `subtotal_cent - desconto_cent` excluindo frete `[DECISÃO 1]`, recebido e em aberto) desconsideram vendas canceladas por padrão e as contabilizam explicitamente quando o usuário filtra `status_pagamento = CANCELADO`, sempre com indicação clara nos cartões de totais.
 
 ---
 
@@ -162,4 +165,19 @@ setup.bat
 .venv\Scripts\python -m pytest
 .venv\Scripts\python -m uvicorn app.main:app --port 8765 --reload
 # abrir http://127.0.0.1:8765/pdv, usar F4 para buscar produto, testar pagamento flexível, finalizar com F2 e imprimir o recibo
+```
+
+### Parte 6 — Central de pedidos
+
+**O que foi feito:**
+- **Serviço de vendas (`app/services/vendas.py`, `_vendas_consulta.py`, `_vendas_aux.py`, `_vendas_modelos.py`):** implementados `listar_vendas` (filtros combinados sem acentos via `norm()` por nº `PED-xxxx`/dígitos, cliente cadastrado/avulso, vendedor, nome/código de produto, período, `status_pagamento` incluindo `ATRASADO`, `status_entrega` e vendedor; sem N+1 usando carga em lote dos itens da página; resumo consolidado com comissões excluindo frete `[DECISÃO 1]` e tratamento transparente de canceladas), `obter_linha_venda`, `atualizar_venda` (`VendaEdicaoEntrada`, com bloqueio claro em fechamento de comissão permitindo apenas observações e entrega, ajuste de estoque por diferença e preservação de parcelas pagas), `cancelar_venda` (estorna estoque, volta entrega para `A_ENTREGAR` e cancela parcelas), `reverter_cancelamento`, `excluir_venda(db, venda_id, confirmacao_numero)` (confirmação obrigatória do número e estorno apenas se ativa) e `pagar_parcela_venda` / `estornar_parcela_venda` / `pagar_todas_parcelas_venda`.
+- **Rotas da Central de Pedidos (`app/routes/pedidos.py`, `_pedidos_aux.py`, `_pdv_parse.py`, `app/routes/pdv.py`):** `GET /pedidos`, `GET /pedidos/linhas` (rolagem infinita), `GET /pedidos/{id}` (offcanvas), `POST /pedidos/{id}/entrega`, `POST /pedidos/{id}/parcelas/{parcela_id}/pagar` e `.../estornar` (atualizando offcanvas + linha na tabela via HTMX OOB sem recarregar a página), `POST /pedidos/{id}/pagar-tudo`, `GET/POST /pedidos/{id}/editar`, `POST /pedidos/{id}/cancelar`, `POST /pedidos/{id}/reverter` e `POST /pedidos/{id}/excluir`.
+- **Templates parciais (< 230 linhas cada) e JS (`app/templates/pedidos/`, `app/static/js/componentes/pedido_editar.js`, `app/static/js/app.js`, `app/static/css/app.css`):** `lista.html`, `_tabela.html` (cartões de totais filtrados + tabela compacta), `_linhas.html`, `_linha.html`, `_detalhe.html`, `_detalhe_parcelas.html`, `_editar_modal.html` e `_editar_pagamento.html` (reutilizando `POST /pdv/calcular`, com parcelas pagas travadas em modo leitura e edição de pendentes).
+- **Testes e validação:** criada suíte `tests/test_pedidos.py` cobrindo filtros combinados, totais sem frete e canceladas, edição (diferença de estoque, parcelas pagas/pendentes, bloqueio de comissão), cancelamento/reversão, exclusão com confirmação, fluxo derivado de status e todas as rotas HTTP/HTMX (128 testes passando; todos os arquivos do projeto abaixo de 400 linhas; validado visualmente e interativamente no navegador com os 844 pedidos migrados em modo claro/escuro, rolagem infinita, filtros, offcanvas, parcelas, edição, cancelamento/reversão e confirmação de exclusão, com 0 erros de console e 0 requisições externas).
+
+**Como testar:**
+```bat
+.venv\Scripts\python -m pytest
+.venv\Scripts\python -m uvicorn app.main:app --port 8765 --reload
+# abrir http://127.0.0.1:8765/pedidos, testar busca/filtros, rolagem infinita, entrega, offcanvas, parcelas, edição, cancelamento/reversão e exclusão
 ```

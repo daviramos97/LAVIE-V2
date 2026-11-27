@@ -4,22 +4,28 @@ from __future__ import annotations
 
 from typing import Any, Sequence
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.db import transacao
 from app.enums import FormaPagamento, MotivoEstoque, StatusEntrega, StatusParcela, StatusVenda
 from app.erros import NaoEncontradoError, RegraNegocioError
-from app.models import Cliente, Config, ContaBancaria, Produto, Venda, Vendedor
+from app.models import Config, Parcela, Venda
 from app.services._vendas_aux import (
-    ajustar_estoque_edicao, carregar_produtos_itens, carregar_situacao_venda,
+    ajustar_estoque_edicao, aplicar_entrega_edicao, carregar_produtos_itens,
     carregar_venda_completa, compor_data_venda, consumir_proximo_numero,
     lancar_movimentos_itens, persistir_itens_parcelas_criacao, preparar_parcelas,
     reconciliar_parcelas_edicao, resolver_cliente, resolver_vendedor,
-    substituir_itens_venda, validar_bloqueio_comissao_edicao, validar_conta,
+    substituir_itens_venda, validar_bloqueio_comissao_edicao, validar_confirmacao_exclusao,
+    validar_conta,
 )
-from app.services._vendas_modelos import ItemCalculado, ItemVendaEntrada, TotaisVenda, VendaEntrada
-from app.util.datas import agora
+from app.services._vendas_consulta import listar_vendas, obter_linha_venda, obter_venda_detalhada
+from app.services._vendas_modelos import (
+    ItemCalculado, ItemVendaEntrada, ResumoVendas, TotaisVenda, VendaEdicaoEntrada,
+    VendaEntrada, VendasFiltro,
+)
+from app.services.parcelas import estornar_pagamento, marcar_paga, pagar_em_lote
+from app.util.datas import agora, formatar_pedido
 from app.util.dinheiro import aplicar_percentual, brl
 
 FORMAS_RECEBIDO_PADRAO: frozenset[str] = frozenset(
@@ -143,43 +149,6 @@ def criar_venda(db: Session, dados: VendaEntrada) -> Venda:
     return venda
 
 
-def obter_venda_detalhada(db: Session, venda_id: int) -> dict[str, Any]:
-    """Carrega venda com cliente, vendedor, itens, parcelas e linha de vw_situacao_venda."""
-    venda = carregar_venda_completa(db, venda_id)
-    cliente = db.get(Cliente, venda.cliente_id) if venda.cliente_id else None
-    vendedor = db.get(Vendedor, venda.vendedor_id) if venda.vendedor_id else None
-    itens = sorted(venda.itens, key=lambda i: i.id)
-    parcelas = sorted(venda.parcelas, key=lambda p: p.numero)
-
-    prod_ids = {i.produto_id for i in itens}
-    produtos_por_id = (
-        {p.id: p for p in db.execute(select(Produto).where(Produto.id.in_(prod_ids))).scalars()}
-        if prod_ids else {}
-    )
-    conta_ids = {p.conta_id for p in parcelas if p.conta_id is not None}
-    contas_por_id = (
-        {c.id: c for c in db.execute(select(ContaBancaria).where(ContaBancaria.id.in_(conta_ids))).scalars()}
-        if conta_ids else {}
-    )
-
-    situacao = carregar_situacao_venda(db, venda, len(parcelas))
-    cfg_empresa = db.get(Config, "empresa_nome")
-
-    return {
-        "venda": venda,
-        "cliente": cliente,
-        "cliente_nome": cliente.nome if cliente else (venda.cliente_nome_avulso or "Balcão / Avulso"),
-        "vendedor": vendedor,
-        "vendedor_nome": vendedor.nome if vendedor else None,
-        "itens": itens,
-        "parcelas": parcelas,
-        "produtos_por_id": produtos_por_id,
-        "contas_por_id": contas_por_id,
-        "situacao": situacao,
-        "empresa_nome": cfg_empresa.valor if cfg_empresa else "La Vie en Parfum",
-    }
-
-
 def alternar_entrega(db: Session, venda_id: int) -> Venda:
     """Alterna status de entrega (A_ENTREGAR <-> ENTREGUE) em uma venda ativa."""
     venda = db.get(Venda, venda_id)
@@ -209,6 +178,8 @@ def cancelar_venda(db: Session, venda_id: int) -> Venda:
         momento = agora()
         venda.status = StatusVenda.CANCELADA.value
         venda.cancelada_em = momento
+        venda.status_entrega = StatusEntrega.A_ENTREGAR.value
+        venda.entregue_em = None
         venda.atualizado_em = momento
         lancar_movimentos_itens(
             db, venda.itens, motivo=MotivoEstoque.ESTORNO, sinal=1,
@@ -249,9 +220,10 @@ def reverter_cancelamento(db: Session, venda_id: int) -> Venda:
     return venda
 
 
-def excluir_venda(db: Session, venda_id: int) -> None:
-    """Exclui venda; se ativa, lança ESTORNO antes da exclusão em cascata."""
+def excluir_venda(db: Session, venda_id: int, confirmacao_numero: str) -> None:
+    """Exclui venda após confirmação do número; se ativa, lança ESTORNO antes da cascata."""
     venda = carregar_venda_completa(db, venda_id)
+    validar_confirmacao_exclusao(venda.numero, confirmacao_numero)
     if venda.fechamento_comissao_id is not None:
         raise RegraNegocioError("Reabra o fechamento de comissão antes de excluir esta venda.")
 
@@ -259,7 +231,7 @@ def excluir_venda(db: Session, venda_id: int) -> None:
         if venda.status == StatusVenda.ATIVA.value:
             lancar_movimentos_itens(
                 db, venda.itens, motivo=MotivoEstoque.ESTORNO, sinal=1,
-                venda_id=None, observacao=f"Estorno por exclusão do pedido #{venda.numero:04d}",
+                venda_id=None, observacao=f"Estorno por exclusão do pedido {formatar_pedido(venda.numero)}",
             )
         db.execute(delete(Venda).where(Venda.id == venda.id))
         db.flush()
@@ -267,17 +239,49 @@ def excluir_venda(db: Session, venda_id: int) -> None:
     db.expire_all()
 
 
-def editar_venda(db: Session, venda_id: int, dados: VendaEntrada) -> Venda:
+_CAMPOS_NAO_FINANCEIROS_EDICAO = frozenset({"observacoes", "status_entrega"})
+
+
+def atualizar_venda(db: Session, venda_id: int, dados: VendaEdicaoEntrada | VendaEntrada) -> Venda:
     """Edita venda ativa preservando parcelas pagas e ajustando estoque por diferença."""
     venda = carregar_venda_completa(db, venda_id)
     if venda.status == StatusVenda.CANCELADA.value:
         raise RegraNegocioError("Venda cancelada não pode ser editada. Reverta o cancelamento antes.")
 
-    data_venda_str, data_venda_dia = compor_data_venda(dados.data_venda or venda.data_venda)
+    status_entrega_novo = dados.status_entrega if isinstance(dados, VendaEdicaoEntrada) else None
+    somente_obs_entrega = (
+        isinstance(dados, VendaEdicaoEntrada)
+        and dados.itens is None
+        and dados.model_fields_set.issubset(_CAMPOS_NAO_FINANCEIROS_EDICAO)
+    )
+    if somente_obs_entrega:
+        with transacao(db):
+            if "observacoes" in dados.model_fields_set:
+                venda.observacoes = dados.observacoes
+            aplicar_entrega_edicao(venda, status_entrega_novo)
+            venda.atualizado_em = agora()
+            db.flush()
+        db.expire_all()
+        db.refresh(venda)
+        return venda
+
+    itens_entrada = dados.itens
+    if itens_entrada is None:
+        itens_entrada = [
+            ItemVendaEntrada(
+                produto_id=i.produto_id,
+                quantidade=i.quantidade,
+                preco_unit_cent=i.preco_unit_cent,
+                desconto_cent=i.desconto_cent,
+            )
+            for i in sorted(venda.itens, key=lambda x: x.id)
+        ]
+
+    data_venda_str, data_venda_dia = compor_data_venda(dados.data_venda, data_atual=venda.data_venda)
     ids_existentes = {i.produto_id for i in venda.itens}
 
     with transacao(db):
-        produtos, itens_resolvidos = carregar_produtos_itens(db, dados.itens, permitir_inativos_ids=ids_existentes)
+        produtos, itens_resolvidos = carregar_produtos_itens(db, itens_entrada, permitir_inativos_ids=ids_existentes)
         totais = calcular_totais(
             itens_resolvidos,
             desconto_geral_cent=dados.desconto_geral_cent,
@@ -288,28 +292,89 @@ def editar_venda(db: Session, venda_id: int, dados: VendaEntrada) -> Venda:
             db, dados.vendedor_id, dados.percentual_comissao, exigir_ativo=False
         )
         validar_bloqueio_comissao_edicao(venda, totais, vendedor_id, pct_comissao)
-        ajustar_estoque_edicao(db, venda, totais.itens)
-        reconciliar_parcelas_edicao(db, venda, dados, totais.total_cent, data_venda_dia)
-        substituir_itens_venda(db, venda, totais.itens, produtos)
 
-        cliente_id, cliente_avulso = resolver_cliente(db, dados.cliente_id, dados.cliente_nome)
-        venda.data_venda = data_venda_str
-        venda.cliente_id = cliente_id
-        venda.cliente_nome_avulso = cliente_avulso
-        venda.vendedor_id = vendedor_id
-        venda.percentual_comissao = pct_comissao
-        venda.subtotal_cent = totais.subtotal_cent
-        venda.desconto_cent = totais.desconto_cent
-        venda.frete_cent = totais.frete_cent
-        venda.total_cent = totais.total_cent
-        venda.forma_pagamento = dados.forma_pagamento.value
-        venda.observacoes = dados.observacoes
-        venda.atualizado_em = agora()
-        db.flush()
+        if venda.fechamento_comissao_id is not None:
+            venda.observacoes = dados.observacoes
+            aplicar_entrega_edicao(venda, status_entrega_novo)
+            venda.atualizado_em = agora()
+            db.flush()
+        else:
+            ajustar_estoque_edicao(db, venda, totais.itens)
+            reconciliar_parcelas_edicao(db, venda, dados, totais.total_cent, data_venda_dia)
+            substituir_itens_venda(db, venda, totais.itens, produtos)
+
+            cliente_id, cliente_avulso = resolver_cliente(db, dados.cliente_id, dados.cliente_nome)
+            venda.data_venda = data_venda_str
+            venda.cliente_id = cliente_id
+            venda.cliente_nome_avulso = cliente_avulso
+            venda.vendedor_id = vendedor_id
+            venda.percentual_comissao = pct_comissao
+            venda.subtotal_cent = totais.subtotal_cent
+            venda.desconto_cent = totais.desconto_cent
+            venda.frete_cent = totais.frete_cent
+            venda.total_cent = totais.total_cent
+            venda.forma_pagamento = dados.forma_pagamento.value
+            venda.observacoes = dados.observacoes
+            aplicar_entrega_edicao(venda, status_entrega_novo)
+            venda.atualizado_em = agora()
+            db.flush()
 
     db.expire_all()
     db.refresh(venda)
     return venda
+
+
+editar_venda = atualizar_venda
+
+
+def pagar_parcela_venda(
+    db: Session,
+    venda_id: int,
+    parcela_id: int,
+    pago_em: str | None = None,
+    conta_id: int | None = None,
+) -> Parcela:
+    """Marca uma parcela específica de uma venda ativa como paga."""
+    venda = db.get(Venda, venda_id)
+    if venda is None:
+        raise NaoEncontradoError("Pedido não encontrado.")
+    if venda.status == StatusVenda.CANCELADA.value:
+        raise RegraNegocioError("Não é possível pagar parcelas de uma venda cancelada.")
+    parcela = db.get(Parcela, parcela_id)
+    if parcela is None or parcela.venda_id != venda_id:
+        raise NaoEncontradoError("Parcela não encontrada para este pedido.")
+    return marcar_paga(db, parcela_id, pago_em=pago_em, conta_id=conta_id)
+
+
+def estornar_parcela_venda(db: Session, venda_id: int, parcela_id: int) -> Parcela:
+    """Estorna o pagamento de uma parcela da venda (bloqueado se em fechamento de comissão)."""
+    venda = db.get(Venda, venda_id)
+    if venda is None:
+        raise NaoEncontradoError("Pedido não encontrado.")
+    if venda.fechamento_comissao_id is not None:
+        raise RegraNegocioError(
+            "Esta venda pertence a um fechamento de comissão. Reabra o fechamento antes de estornar pagamentos."
+        )
+    parcela = db.get(Parcela, parcela_id)
+    if parcela is None or parcela.venda_id != venda_id:
+        raise NaoEncontradoError("Parcela não encontrada para este pedido.")
+    return estornar_pagamento(db, parcela_id)
+
+
+def pagar_todas_parcelas_venda(
+    db: Session,
+    venda_id: int,
+    pago_em: str | None = None,
+    conta_id: int | None = None,
+) -> list[Parcela]:
+    """Quita todas as parcelas pendentes da venda em uma única transação atômica."""
+    venda = carregar_venda_completa(db, venda_id)
+    if venda.status == StatusVenda.CANCELADA.value:
+        raise RegraNegocioError("Não é possível quitar uma venda cancelada.")
+    pendentes = [p.id for p in venda.parcelas if p.status == StatusParcela.PENDENTE.value]
+    if not pendentes:
+        raise RegraNegocioError("Este pedido não possui parcelas pendentes.")
+    return pagar_em_lote(db, pendentes, pago_em=pago_em, conta_id=conta_id)
 
 
 def proximo_numero_pedido_previa(db: Session) -> int:
@@ -319,8 +384,11 @@ def proximo_numero_pedido_previa(db: Session) -> int:
 
 
 __all__ = [
-    "FORMAS_RECEBIDO_PADRAO", "ItemCalculado", "ItemVendaEntrada", "TotaisVenda",
-    "VendaEntrada", "alternar_entrega", "calcular_totais", "cancelar_venda",
-    "criar_venda", "editar_venda", "excluir_venda", "obter_venda_detalhada",
+    "FORMAS_RECEBIDO_PADRAO", "ItemCalculado", "ItemVendaEntrada", "ResumoVendas",
+    "TotaisVenda", "VendaEdicaoEntrada", "VendaEntrada", "VendasFiltro",
+    "alternar_entrega", "atualizar_venda", "calcular_totais", "cancelar_venda",
+    "criar_venda", "editar_venda", "estornar_parcela_venda", "excluir_venda",
+    "listar_vendas", "obter_linha_venda", "obter_venda_detalhada",
+    "pagar_parcela_venda", "pagar_todas_parcelas_venda",
     "proximo_numero_pedido_previa", "reverter_cancelamento",
 ]

@@ -1,0 +1,114 @@
+{% from "_macros.html" import badge_status %}
+{% set v = item.venda %}
+{% set sit = item.situacao %}
+{% set cancelada = (v.status == 'CANCELADA') %}
+
+<tr id="pedido-row-{{ v.id }}"
+    {% if oob %}hx-swap-oob="outerHTML"{% endif %}
+    class="{% if cancelada %}linha-inativa{% endif %}">
+    <td class="text-nowrap">
+        <a href="#"
+           class="fw-bold text-decoration-none texto-vinho{% if cancelada %} text-decoration-line-through{% endif %}"
+           hx-get="/pedidos/{{ v.id }}"
+           hx-target="#offcanvas-conteudo">
+            {{ v.numero | pedido }}
+        </a>
+        {% if v.fechamento_comissao_id %}
+            <i class="bi bi-lock-fill text-muted small ms-1" title="Incluído em fechamento de comissão"></i>
+        {% endif %}
+    </td>
+
+    <td class="text-nowrap small">
+        <div>{{ v.data_venda | data }}</div>
+        {% if v.data_venda | length >= 16 %}
+            <div class="text-muted" style="font-size: 0.72rem;">{{ v.data_venda[11:16] }}</div>
+        {% endif %}
+    </td>
+
+    <td>
+        <a href="#"
+           class="text-decoration-none text-body fw-medium d-block text-truncate"
+           style="max-width: 145px;"
+           title="{{ item.cliente_nome }}"
+           hx-get="/pedidos/{{ v.id }}"
+           hx-target="#offcanvas-conteudo">
+            {{ item.cliente_nome }}
+        </a>
+        {% if item.cliente_telefone %}
+            <div class="small text-muted">{{ item.cliente_telefone | telefone }}</div>
+        {% endif %}
+    </td>
+
+    <td>
+        <span class="small d-inline-block text-truncate"
+              style="max-width: 170px;"
+              title="{{ item.produtos_completo }}">
+            {{ item.produtos_resumo }}
+        </span>
+    </td>
+
+    <td class="small text-nowrap">
+        {% if item.vendedor_nome %}
+            <div>{{ item.vendedor_nome }}</div>
+            <div class="text-muted" style="font-size: 0.72rem;">{{ '%g' | format(v.percentual_comissao) | replace('.', ',') }}%</div>
+        {% else %}
+            <span class="text-muted">—</span>
+        {% endif %}
+    </td>
+
+    <td class="num fw-semibold{% if cancelada %} text-decoration-line-through text-muted{% endif %}">
+        {{ v.total_cent | brl }}
+    </td>
+
+    <td class="text-nowrap">
+        {{ badge_status(sit.status_exibicao) }}
+        {% if sit.qtd_parcelas > 1 and not cancelada %}
+            <div class="text-muted mt-1" style="font-size: 0.72rem;">
+                {{ sit.qtd_pagas }}/{{ sit.qtd_parcelas }} pagas
+            </div>
+        {% endif %}
+    </td>
+
+    <td class="text-nowrap">
+        {% if not cancelada %}
+            <button type="button"
+                    class="btn p-0 border-0 bg-transparent"
+                    title="Clique para alternar entrega"
+                    hx-post="/pedidos/{{ v.id }}/entrega"
+                    hx-vals='{"origem": "linha"}'
+                    hx-target="#pedido-row-{{ v.id }}"
+                    hx-swap="outerHTML">
+                {{ badge_status(v.status_entrega) }}
+            </button>
+        {% else %}
+            <span class="small text-muted">—</span>
+        {% endif %}
+    </td>
+
+    <td class="text-end text-nowrap">
+        <div class="btn-group btn-group-sm" role="group" aria-label="Ações do pedido {{ v.numero | pedido }}">
+            <button type="button"
+                    class="btn btn-outline-secondary"
+                    title="Ver detalhes e parcelas"
+                    hx-get="/pedidos/{{ v.id }}"
+                    hx-target="#offcanvas-conteudo">
+                <i class="bi bi-eye"></i>
+            </button>
+            <a href="/pedidos/{{ v.id }}/recibo"
+               target="_blank"
+               class="btn btn-outline-secondary"
+               title="Abrir recibo para impressão">
+                <i class="bi bi-printer"></i>
+            </a>
+            {% if not cancelada %}
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        title="Editar pedido"
+                        hx-get="/pedidos/{{ v.id }}/editar"
+                        hx-target="#modal-conteudo">
+                    <i class="bi bi-pencil"></i>
+                </button>
+            {% endif %}
+        </div>
+    </td>
+</tr>

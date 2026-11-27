@@ -1,0 +1,79 @@
+{% from "_macros.html" import cartao_kpi, estado_vazio %}
+
+{% set sub_qtd = (
+    'Somente cancelados no filtro' if resumo.inclui_canceladas
+    else (resumo.total_ativos ~ ' ativos · ' ~ resumo.total_cancelados ~ ' cancelado(s)' if resumo.total_cancelados > 0 else 'Todos ativos')
+) %}
+{% set sub_valor = (
+    'Valores estornados (cancelados)' if resumo.inclui_canceladas
+    else ('Desconsiderando ' ~ resumo.total_cancelados ~ ' cancelado(s)' if resumo.total_cancelados > 0 else 'Total dos pedidos ativos')
+) %}
+{% set sub_comissao = (
+    'Referência (pedidos cancelados)' if resumo.inclui_canceladas
+    else 'Base: subtotal − desconto (sem frete)'
+) %}
+{% set sub_recebido = (
+    'Parcelas canceladas' if resumo.inclui_canceladas
+    else 'Em aberto: ' ~ (resumo.soma_aberto_cent | brl)
+) %}
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-xl-3">
+        {{ cartao_kpi('Pedidos no filtro', resumo.total_pedidos, icone='bi-receipt', subtitulo=sub_qtd) }}
+    </div>
+    <div class="col-6 col-xl-3">
+        {{ cartao_kpi('Valor filtrado', resumo.soma_valor_cent | brl, icone='bi-cash-coin', subtitulo=sub_valor) }}
+    </div>
+    <div class="col-6 col-xl-3">
+        {{ cartao_kpi('Comissões', resumo.soma_comissao_cent | brl, icone='bi-percent', subtitulo=sub_comissao) }}
+    </div>
+    <div class="col-6 col-xl-3">
+        {{ cartao_kpi('Recebido', resumo.soma_pago_cent | brl, icone='bi-wallet2', subtitulo=sub_recebido) }}
+    </div>
+</div>
+
+<div class="card overflow-hidden">
+    <div class="card-header bg-transparent d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 px-3">
+        <span class="small text-muted">
+            Exibindo <strong class="text-body">{{ resumo.total_pedidos }}</strong>
+            {{ 'pedido' if resumo.total_pedidos == 1 else 'pedidos' }}
+            {% if resumo.total_cancelados > 0 and not resumo.inclui_canceladas %}
+                <span class="ms-1">(cancelados não entram nas somas financeiras)</span>
+            {% elif resumo.inclui_canceladas %}
+                <span class="badge text-bg-secondary ms-1">Filtro: Cancelados</span>
+            {% endif %}
+        </span>
+        <span class="small text-muted">Clique no pedido para abrir detalhes ou na entrega para alternar.</span>
+    </div>
+
+    {% if itens %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle table-pedidos">
+                <thead>
+                    <tr>
+                        <th>Pedido</th>
+                        <th>Data</th>
+                        <th>Cliente</th>
+                        <th>Produtos</th>
+                        <th>Vendedor</th>
+                        <th class="num">Total</th>
+                        <th>Pagamento</th>
+                        <th>Entrega</th>
+                        <th class="text-end">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-pedidos">
+                    {% include "pedidos/_linhas.html" %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        {{ estado_vazio(
+            'Nenhum pedido encontrado para os filtros selecionados.',
+            icone='bi-receipt-cutoff',
+            titulo='Nenhum pedido localizado',
+            acao_texto='Nova venda no PDV',
+            acao_url='/pdv'
+        ) }}
+    {% endif %}
+</div>

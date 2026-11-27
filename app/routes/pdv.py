@@ -127,24 +127,56 @@ async def calcular_pdv(request: Request, db: Session = Depends(get_db)) -> Respo
             entrada.primeiro_vencimento
             or (entrada.data_venda[:10] if entrada.data_venda else hoje().isoformat())
         )
-        sugeridas = gerar_parcelas(totais.total_cent, entrada.qtd_parcelas, data_base, entrada.forma_pagamento)
+        valor_ja_pago_cent = max(0, int(payload.get("valor_ja_pago_cent") or 0))
+        if valor_ja_pago_cent > totais.total_cent:
+            msg_pago = (
+                f"O total ({brl(totais.total_cent)}) é menor que o valor já pago ({brl(valor_ja_pago_cent)}). "
+                "Estorne um pagamento antes de reduzir o valor."
+            )
+            calculo_err = {
+                "subtotal_cent": totais.subtotal_cent, "desconto_cent": totais.desconto_cent,
+                "frete_cent": totais.frete_cent, "total_cent": totais.total_cent,
+                "valor_ja_pago_cent": valor_ja_pago_cent, "restante_cent": 0,
+                "itens_subtotais": [brl(it.subtotal_cent) for it in totais.itens],
+                "parcelas_sugeridas": [], "custom_ok": False, "erro": msg_pago,
+            }
+            return render(
+                request,
+                "pdv/_resumo_pagamento.html",
+                {
+                    "totais": totais, "parcelas_sugeridas": [], "erro_calculo": msg_pago,
+                    "custom_info": None, "valor_ja_pago_cent": valor_ja_pago_cent, "restante_cent": 0,
+                    "calculo_json": json.dumps(calculo_err, ensure_ascii=False),
+                },
+            )
+
+        alvo_parcelas_cent = totais.total_cent - valor_ja_pago_cent
+        if valor_ja_pago_cent > 0 and alvo_parcelas_cent == 0:
+            sugeridas = []
+        else:
+            sugeridas = gerar_parcelas(alvo_parcelas_cent, entrada.qtd_parcelas, data_base, entrada.forma_pagamento)
 
         custom_info: dict[str, Any] | None = None
         custom_ok, custom_diff, custom_msg = True, 0, ""
         mostrar_status = bool(payload.get("mostrar_status_parcelas"))
+        rotulo_alvo = "o saldo restante" if valor_ja_pago_cent > 0 else "o total"
         if entrada.parcelas_customizadas is not None:
             soma_custom = sum(p.valor_cent for p in entrada.parcelas_customizadas)
-            custom_diff = totais.total_cent - soma_custom
+            custom_diff = alvo_parcelas_cent - soma_custom
             custom_ok = custom_diff == 0
             if custom_diff > 0:
-                custom_msg = f"Faltam {brl(custom_diff)} para fechar o total."
+                custom_msg = f"Faltam {brl(custom_diff)} para fechar {rotulo_alvo}."
             elif custom_diff < 0:
-                custom_msg = f"Excede o total em {brl(abs(custom_diff))}."
+                custom_msg = f"Excede {rotulo_alvo} em {brl(abs(custom_diff))}."
             else:
-                custom_msg = "Soma das parcelas confere com o total."
+                custom_msg = f"Soma das parcelas confere com {rotulo_alvo}."
             custom_info = {"ok": custom_ok, "diff_cent": custom_diff, "mensagem": custom_msg}
         elif mostrar_status:
-            custom_msg = "Soma das parcelas confere com o total."
+            custom_msg = (
+                "Pedido integralmente coberto pelas parcelas pagas."
+                if valor_ja_pago_cent > 0 and alvo_parcelas_cent == 0
+                else f"Soma das parcelas confere com {rotulo_alvo}."
+            )
             custom_info = {"ok": True, "diff_cent": 0, "mensagem": custom_msg}
 
         calculo_json = {
@@ -152,6 +184,8 @@ async def calcular_pdv(request: Request, db: Session = Depends(get_db)) -> Respo
             "desconto_cent": totais.desconto_cent,
             "frete_cent": totais.frete_cent,
             "total_cent": totais.total_cent,
+            "valor_ja_pago_cent": valor_ja_pago_cent,
+            "restante_cent": alvo_parcelas_cent,
             "itens_subtotais": [brl(it.subtotal_cent) for it in totais.itens],
             "parcelas_sugeridas": [
                 {
@@ -176,6 +210,8 @@ async def calcular_pdv(request: Request, db: Session = Depends(get_db)) -> Respo
                 "parcelas_sugeridas": sugeridas,
                 "erro_calculo": None,
                 "custom_info": custom_info,
+                "valor_ja_pago_cent": valor_ja_pago_cent,
+                "restante_cent": alvo_parcelas_cent,
                 "calculo_json": json.dumps(calculo_json, ensure_ascii=False),
             },
         )

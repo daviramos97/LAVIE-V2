@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% from "_macros.html" import barra_filtros %}
+
+{% block titulo %}Central de Pedidos — La Vie en Parfum{% endblock %}
+{% block titulo_pagina %}Central de Pedidos{% endblock %}
+
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+        <h2 class="h4 fw-bold mb-0 texto-vinho">
+            <i class="bi bi-receipt-cutoff me-2"></i>Central de Pedidos
+        </h2>
+        <p class="text-muted small mb-0">Acompanhamento completo de vendas, parcelas, entregas e comissões.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="/pdv" class="btn btn-primary btn-sm">
+            <i class="bi bi-cart-plus me-1"></i>Nova venda (PDV)
+        </a>
+    </div>
+</div>
+
+{% call barra_filtros('/pedidos', '#lista-pedidos-container', busca=filtros.busca, placeholder='Nº PED, cliente, vendedor ou produto...') %}
+    <div class="col-6 col-md-2">
+        <label class="form-label small text-muted mb-1" for="filtro-inicio">Início</label>
+        <input id="filtro-inicio"
+               name="inicio"
+               type="date"
+               value="{{ filtros.inicio }}"
+               class="form-control form-control-sm">
+    </div>
+    <div class="col-6 col-md-2">
+        <label class="form-label small text-muted mb-1" for="filtro-fim">Fim</label>
+        <input id="filtro-fim"
+               name="fim"
+               type="date"
+               value="{{ filtros.fim }}"
+               class="form-control form-control-sm">
+    </div>
+    <div class="col-6 col-md-2">
+        <label class="form-label small text-muted mb-1" for="filtro-pagamento">Pagamento</label>
+        <select id="filtro-pagamento" name="status_pagamento" class="form-select form-select-sm">
+            {% for val, texto in opcoes_pagamento %}
+                <option value="{{ val }}"{% if filtros.status_pagamento == val %} selected{% endif %}>{{ texto }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-6 col-md-2">
+        <label class="form-label small text-muted mb-1" for="filtro-entrega">Entrega</label>
+        <select id="filtro-entrega" name="status_entrega" class="form-select form-select-sm">
+            {% for val, texto in opcoes_entrega %}
+                <option value="{{ val }}"{% if filtros.status_entrega == val %} selected{% endif %}>{{ texto }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-8 col-md-3">
+        <label class="form-label small text-muted mb-1" for="filtro-vendedor">Vendedor</label>
+        <select id="filtro-vendedor" name="vendedor_id" class="form-select form-select-sm">
+            <option value="">Todos os vendedores</option>
+            <option value="0"{% if filtros.vendedor_id == 0 %} selected{% endif %}>Sem vendedor (venda direta)</option>
+            {% for vend in vendedores %}
+                <option value="{{ vend.id }}"{% if filtros.vendedor_id == vend.id %} selected{% endif %}>
+                    {{ vend.nome }}{% if not vend.ativo %} (inativo){% endif %}
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-4 col-md-auto ms-auto d-flex align-items-end">
+        <a href="/pedidos" class="btn btn-outline-secondary btn-sm w-100" title="Limpar todos os filtros">
+            <i class="bi bi-eraser me-1"></i>Limpar
+        </a>
+    </div>
+{% endcall %}
+
+<div id="lista-pedidos-container">
+    {% include "pedidos/_tabela.html" %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/componentes/pedido_editar.js"></script>
+{% endblock %}
