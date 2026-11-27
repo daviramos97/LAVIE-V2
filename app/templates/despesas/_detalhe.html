@@ -1,0 +1,206 @@
+{% from "_macros.html" import badge_status, confirmacao %}
+{% set d = detalhe.despesa %}
+{% set sit = detalhe.situacao %}
+{% set eh_comissao = (d.tipo == 'COMISSAO') %}
+{% set parcelas_pendentes = detalhe.parcelas | selectattr('status', 'equalto', 'PENDENTE') | list %}
+
+<div class="d-flex flex-column h-100" data-despesa-detalhe-id="{{ d.id }}">
+    <div class="offcanvas-header border-bottom">
+        <div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <h5 class="offcanvas-title fw-bold texto-vinho mb-0" id="offcanvas-titulo">{{ detalhe.favorecido_nome }}</h5>
+                {{ badge_status(sit.status_exibicao) }}
+                <span class="badge text-bg-light border">{{ d.tipo | rotulo }}</span>
+            </div>
+            <div class="small text-muted mt-1">
+                Despesa #{{ d.id }} · Compra em {{ d.data_compra | data }}
+                {% if d.competencia %} · Comp. {{ d.competencia }}{% endif %}
+            </div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"></button>
+    </div>
+
+    <div class="offcanvas-body">
+        {% if eh_comissao %}
+            <div class="alert alert-info py-2 px-3 small d-flex align-items-center gap-2 mb-3">
+                <i class="bi bi-percent flex-shrink-0"></i>
+                <span>
+                    Gerada pelo fechamento de comissão
+                    {% if detalhe.fechamento_comissao %}#{{ detalhe.fechamento_comissao.id }}{% endif %}
+                    {% if d.competencia %}({{ d.competencia }}){% endif %}.
+                </span>
+            </div>
+        {% endif %}
+
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            <button type="button"
+                    class="btn btn-outline-secondary btn-sm"
+                    hx-get="/despesas/{{ d.id }}/editar"
+                    hx-target="#modal-conteudo">
+                <i class="bi bi-pencil me-1"></i>Editar
+            </button>
+
+            {% set aviso_exc = (
+                'ATENÇÃO: esta é uma despesa de COMISSÃO. Excluí-la também excluirá o fechamento de comissão vinculado e liberará todas as vendas daquele fechamento para novo fechamento.' ~
+                (' Além disso, já constam ' ~ (sit.pago_cent | brl) ~ ' pagos.' if sit.pago_cent > 0 else '')
+                if eh_comissao
+                else (
+                    'Atenção: já constam ' ~ (sit.pago_cent | brl) ~ ' pagos nesta despesa. A exclusão removerá permanentemente a despesa e todas as suas parcelas.'
+                    if sit.pago_cent > 0
+                    else 'A exclusão removerá permanentemente esta despesa e todas as suas parcelas.'
+                )
+            ) %}
+            {{ confirmacao(
+                'Excluir',
+                'Excluir despesa #' ~ d.id ~ '?',
+                aviso_exc,
+                url='/despesas/' ~ d.id ~ '/excluir',
+                texto_botao='Excluir permanentemente',
+                classe='btn btn-outline-danger btn-sm',
+                icone='bi-trash'
+            ) }}
+        </div>
+
+        <div class="row g-2 mb-3">
+            <div class="col-4">
+                <div class="card p-2">
+                    <span class="text-muted small">Total</span>
+                    <strong class="num text-start">{{ d.valor_cent | brl }}</strong>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="card p-2">
+                    <span class="text-muted small">Pago</span>
+                    <strong class="num text-start text-success">{{ sit.pago_cent | brl }}</strong>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="card p-2">
+                    <span class="text-muted small">Em aberto</span>
+                    <strong class="num text-start {{ 'text-danger' if sit.aberto_cent > 0 else '' }}">{{ sit.aberto_cent | brl }}</strong>
+                </div>
+            </div>
+        </div>
+
+        <dl class="row small mb-3">
+            <dt class="col-4 text-muted">Categoria</dt>
+            <dd class="col-8 mb-1">{{ detalhe.categoria.nome if detalhe.categoria else '—' }}</dd>
+
+            <dt class="col-4 text-muted">Pagamento</dt>
+            <dd class="col-8 mb-1">{{ d.forma_pagamento | rotulo }}</dd>
+
+            {% if detalhe.cartao %}
+            <dt class="col-4 text-muted">Cartão</dt>
+            <dd class="col-8 mb-1">{{ detalhe.cartao.nome }}</dd>
+            {% endif %}
+
+            {% if detalhe.conta %}
+            <dt class="col-4 text-muted">Conta padrão</dt>
+            <dd class="col-8 mb-1">{{ detalhe.conta.nome }}</dd>
+            {% endif %}
+
+            {% if detalhe.custo_fixo %}
+            <dt class="col-4 text-muted">Custo fixo</dt>
+            <dd class="col-8 mb-1">
+                <a href="/custos-fixos" class="text-decoration-none">
+                    Contrato #{{ detalhe.custo_fixo.id }} (dia {{ detalhe.custo_fixo.dia_vencimento }})
+                </a>
+            </dd>
+            {% endif %}
+        </dl>
+
+        {% if d.descricao %}
+            <div class="p-2 px-3 rounded border bg-body-tertiary mb-3">
+                <div class="small fw-semibold text-muted mb-1"><i class="bi bi-chat-left-text me-1"></i>Descrição</div>
+                <div class="small" style="white-space: pre-line;">{{ d.descricao }}</div>
+            </div>
+        {% endif %}
+
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+            <h6 class="fw-bold small text-uppercase text-muted mb-0">
+                Parcelas ({{ sit.qtd_pagas }}/{{ sit.qtd_parcelas }} pagas)
+            </h6>
+            {% if parcelas_pendentes | length > 1 %}
+                <form hx-post="/despesas/{{ d.id }}/pagar-tudo"
+                      hx-target="#offcanvas-conteudo"
+                      hx-swap="innerHTML">
+                    <input type="hidden" name="pago_em" value="{{ hoje_iso }}">
+                    <input type="hidden" name="conta_id" value="{{ d.conta_id or '' }}">
+                    <button type="submit" class="btn btn-success btn-sm py-0 px-2">
+                        <i class="bi bi-check2-all me-1"></i>Pagar todas
+                    </button>
+                </form>
+            {% endif %}
+        </div>
+
+        <div class="d-flex flex-column gap-2">
+            {% for p in detalhe.parcelas %}
+                {% set atrasada = (p.status == 'PENDENTE' and p.vencimento < hoje_iso) %}
+                {% set conta_parc = detalhe.contas_por_id.get(p.conta_id) if p.conta_id else None %}
+                <div class="card p-2">
+                    <div class="d-flex align-items-center justify-content-between gap-2">
+                        <div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="fw-semibold small">{{ p.numero }}/{{ p.total_parcelas }}</span>
+                                <span class="num fw-bold">{{ p.valor_cent | brl }}</span>
+                                {{ badge_status('ATRASADO' if atrasada else p.status) }}
+                            </div>
+                            <div class="small text-muted">
+                                Venc. {{ p.vencimento | data }} · {{ p.forma_pagamento | rotulo }}
+                                {% if p.status == 'PAGO' and p.pago_em %}
+                                    · Pago em {{ p.pago_em | data }}
+                                    {% if conta_parc %} ({{ conta_parc.nome }}){% endif %}
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div>
+                            {% if p.status == 'PAGO' %}
+                                <button type="button"
+                                        class="btn btn-outline-warning btn-sm"
+                                        hx-post="/despesas/{{ d.id }}/parcelas/{{ p.id }}/estornar"
+                                        hx-target="#offcanvas-conteudo"
+                                        hx-swap="innerHTML">
+                                    <i class="bi bi-arrow-counterclockwise me-1"></i>Estornar
+                                </button>
+                            {% else %}
+                                <form class="d-flex align-items-center gap-1 flex-wrap justify-content-end"
+                                      hx-post="/despesas/{{ d.id }}/parcelas/{{ p.id }}/pagar"
+                                      hx-target="#offcanvas-conteudo"
+                                      hx-swap="innerHTML">
+                                    <input type="date"
+                                           name="pago_em"
+                                           value="{{ hoje_iso }}"
+                                           aria-label="Data de pagamento da parcela {{ p.numero }}"
+                                           class="form-control form-control-sm"
+                                           style="width: 130px;">
+                                    <select name="conta_id"
+                                            aria-label="Conta da parcela {{ p.numero }}"
+                                            class="form-select form-select-sm"
+                                            style="width: 130px;">
+                                        <option value="">Sem conta</option>
+                                        {% for c in detalhe.contas_ativas %}
+                                            <option value="{{ c.id }}"{% if d.conta_id == c.id %} selected{% endif %}>{{ c.nome }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <button type="submit" class="btn btn-success btn-sm">
+                                        <i class="bi bi-check2 me-1"></i>Pagar
+                                    </button>
+                                </form>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+{% if linha_oob %}
+<table class="d-none" aria-hidden="true">
+    <tbody>
+        {% with item=linha_oob, oob=True %}
+            {% include "despesas/_linha.html" %}
+        {% endwith %}
+    </tbody>
+</table>
+{% endif %}

@@ -52,7 +52,7 @@ MENU_GRUPOS: list[dict[str, Any]] = [
             {"titulo": "Fluxo de caixa", "url": "/financeiro/fluxo", "icone": "bi-cash-stack"},
             {"titulo": "Contas bancárias", "url": "/financeiro/contas", "icone": "bi-bank"},
             {"titulo": "Cartões", "url": "/financeiro/cartoes", "icone": "bi-credit-card"},
-            {"titulo": "Custos fixos", "url": "/custos-fixos", "icone": "bi-calendar-repeat"},
+            {"titulo": "Custos fixos", "url": "/custos-fixos", "icone": "bi-arrow-repeat"},
             {"titulo": "Comissões", "url": "/comissoes", "icone": "bi-percent"},
         ],
     },

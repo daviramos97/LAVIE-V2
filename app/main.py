@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from contextlib import asynccontextmanager
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -41,6 +42,7 @@ from app.routes import (
     vendedores,
 )
 from app.services.auth import garantir_config_auth
+from app.services.custos_fixos import gerar_custos_fixos
 from app.web import eh_htmx, toast
 
 logger = logging.getLogger(__name__)
@@ -146,12 +148,12 @@ def configurar_logging() -> None:
     raiz._lavie_configurado = True  # type: ignore[attr-defined]
 
 
-def _inicializar_config_auth(db_path: Path) -> str:
-    """Garante secret_key e senha_hash no banco ativo (inclusive bancos de teste)."""
+def _executar_no_banco_ativo(db_path: Path, fn):
+    """Executa uma função recebendo uma sessão conectada ao banco ativo (prod, dev ou teste)."""
     if Path(db_path).resolve() == Path(settings.db_path).resolve():
         sessao = SessionLocal()
         try:
-            return garantir_config_auth(sessao)
+            return fn(sessao)
         finally:
             sessao.close()
 
@@ -159,10 +161,24 @@ def _inicializar_config_auth(db_path: Path) -> str:
     SessaoTemp = sessionmaker(bind=eng_temp, autoflush=False, autocommit=False, expire_on_commit=False)
     sessao = SessaoTemp()
     try:
-        return garantir_config_auth(sessao)
+        return fn(sessao)
     finally:
         sessao.close()
         eng_temp.dispose()
+
+
+def _inicializar_config_auth(db_path: Path) -> str:
+    """Garante secret_key e senha_hash no banco ativo (inclusive bancos de teste)."""
+    return _executar_no_banco_ativo(db_path, garantir_config_auth)
+
+
+def _deve_gerar_custos_fixos_startup(fastapi_app: FastAPI) -> bool:
+    flag_state = getattr(fastapi_app.state, "gerar_custos_fixos_no_startup", None)
+    if flag_state is not None:
+        return bool(flag_state)
+    if "PYTEST_CURRENT_TEST" in os.environ:
+        return False
+    return settings.gerar_custos_fixos_inicio
 
 
 @asynccontextmanager
@@ -172,6 +188,12 @@ async def lifespan(fastapi_app: FastAPI):
     versao = aplicar_migracoes(db_path)
     fastapi_app.state.versao_schema = versao
     fastapi_app.state.secret_key = _inicializar_config_auth(db_path)
+    geradas = 0
+    if _deve_gerar_custos_fixos_startup(fastapi_app):
+        geradas = int(_executar_no_banco_ativo(db_path, gerar_custos_fixos))
+        if geradas:
+            logger.info("Custos fixos gerados no startup: %d despesa(s).", geradas)
+    fastapi_app.state.custos_fixos_gerados_startup = geradas
     logger.info("Aplicação iniciada (modo=%s, schema=v%d, banco=%s)", settings.modo, versao, db_path)
     yield
 

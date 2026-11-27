@@ -10,7 +10,7 @@
 | 4 | Cadastros | ✅ concluída | 2026-11-26 |
 | 5 | Vendas: núcleo + PDV | ✅ concluída | 2026-11-27 |
 | 6 | Central de pedidos | ✅ concluída | 2026-11-27 |
-| 7 | Despesas + custos fixos | ⏳ | |
+| 7 | Despesas + custos fixos | ✅ concluída | 2026-11-27 |
 | 8 | Financeiro + comissões | ⏳ | |
 | 9 | Dashboard | ⏳ | |
 | 10 | Launcher + sincronização Google Drive | ⏳ | |
@@ -57,6 +57,12 @@ Depois, abrir `http://127.0.0.1:8765/saude`.
 - **2026-11-27 (Parte 6):** A rota `POST /pdv/calcular` passou a aceitar opcionalmente `valor_ja_pago_cent`, permitindo que o modal de edição de pedidos reutilize integralmente a mesma fonte da verdade de cálculo do PDV (validando parcelas pendentes contra o saldo restante e alertando imediatamente se o novo total ficar abaixo do valor já pago).
 - **2026-11-27 (Parte 6):** O modal global de confirmação forte (`app.js` / `confirmacaoModal`) agora envia automaticamente `confirmacao_numero` no `htmx.ajax`, integrando-se diretamente à validação server-side de `excluir_venda(db, venda_id, confirmacao_numero)`.
 - **2026-11-27 (Parte 6):** Na listagem filtrada de pedidos (`listar_vendas`), as somas financeiras (valor total, comissões sobre `subtotal_cent - desconto_cent` excluindo frete `[DECISÃO 1]`, recebido e em aberto) desconsideram vendas canceladas por padrão e as contabilizam explicitamente quando o usuário filtra `status_pagamento = CANCELADO`, sempre com indicação clara nos cartões de totais.
+- **2026-11-27 (Parte 7):** `primeiro_vencimento_cartao` considera que, quando `dia_fechamento` e `dia_vencimento` caem no mesmo dia após o ajuste de fim de mês (ex.: fecha 28 / vence 31 em fevereiro), o vencimento vai para o mês seguinte, pois deve ser **estritamente posterior** ao fechamento (PROJETO §8.7).
+- **2026-11-27 (Parte 7):** Geração de custos fixos no `lifespan` controlada por `GERAR_CUSTOS_FIXOS_INICIO` no `.env` (padrão `1`); desligada automaticamente durante o `pytest` (`PYTEST_CURRENT_TEST`) e sobrescrevível por `app.state.gerar_custos_fixos_no_startup` (usado nos testes do próprio lifespan).
+- **2026-11-27 (Parte 7):** Despesas `FIXA` geradas usam `data_compra = vencimento da competência` (dia ajustado ao último dia do mês) e descrição `"<descrição do custo> (Ref. MM/AAAA)"` (ou `"[Custo Fixo] Ref. MM/AAAA"` sem descrição), mantendo o padrão do legado. Excluir um custo fixo preserva as despesas já geradas (`ON DELETE SET NULL`).
+- **2026-11-27 (Parte 7):** Ao editar uma despesa `UNICA`/`PARCELADA`, o tipo é reajustado automaticamente conforme o nº final de parcelas (1 → `UNICA`, >1 → `PARCELADA`). Despesas `FIXA` e `COMISSAO` mantêm o tipo.
+- **2026-11-27 (Parte 7):** Fornecedor criado na hora (`fornecedores.resolver_fornecedor`) reaproveita nome igual por `norm()` (sem acento/caixa), mesma lógica da [DECISÃO 7] para clientes.
+- **2026-11-27 (Parte 7):** Ícone de "Custos fixos" na sidebar trocado para `bi-arrow-repeat` (o `bi-calendar-repeat` não existe no Bootstrap Icons 1.11.3), resolvendo a pendência registrada na Parte 5.
 
 ---
 
@@ -64,7 +70,10 @@ Depois, abrir `http://127.0.0.1:8765/saude`.
 
 - Na execução do `pytest`, o Starlette 1.10 emite `StarletteDeprecationWarning` sugerindo `httpx2` em vez de `httpx`; mantido `httpx` conforme a Stack definida em `PROJETO.md §3` (avaliar apenas se o usuário aprovar troca futura).
 - `cartoes_credito.dia_fechamento` e `dia_vencimento` foram migrados como `NULL` e deverão ser configurados pelo usuário após a Parte 4.
-- Ajustes visuais menores fora do escopo da Parte 5 observados na validação no navegador: trocar ícone `bi-calendar-repeat` do item "Custos fixos" na sidebar (não existe no Bootstrap Icons 1.11.3) e melhorar contraste do texto do logo na tela `/login` em modo escuro.
+- Ajustes visuais menores fora do escopo da Parte 5 observados na validação no navegador: melhorar contraste do texto do logo na tela `/login` em modo escuro. (O ícone de "Custos fixos" foi corrigido na Parte 7.)
+- **Parte 7:** a validação visual no navegador de `/despesas` e `/custos-fixos` não foi concluída (o agente de navegador atingiu o limite de cota). As telas foram verificadas via `TestClient` contra uma cópia do banco migrado (todas as rotas 200, KPIs e conteúdo conferidos). Recomenda-se uma passada visual manual: barra flutuante de lote, editor de parcelas, recálculo do 1º vencimento ao escolher cartão e modo escuro.
+- O cartão `ITAÚ - Larissa Ramos` ainda está sem dias de fechamento/vencimento; configure em `/financeiro/cartoes` para o 1º vencimento automático funcionar.
+- `projetar_custos_fixos()` está pronto para ser consumido pela Previsão Mensal (Parte 8); a tela de faturas de cartão também fica para a Parte 8.
 
 ---
 
@@ -180,4 +189,23 @@ setup.bat
 .venv\Scripts\python -m pytest
 .venv\Scripts\python -m uvicorn app.main:app --port 8765 --reload
 # abrir http://127.0.0.1:8765/pedidos, testar busca/filtros, rolagem infinita, entrega, offcanvas, parcelas, edição, cancelamento/reversão e exclusão
+```
+
+### Parte 7 — Despesas e custos fixos
+
+**O que foi feito:**
+- **Cartões (`app/services/cartoes.py`):** `primeiro_vencimento_cartao(data_compra, dia_fechamento, dia_vencimento)` (função pura, PROJETO §8.7: antes do fechamento → fatura do mês; no dia ou depois → mês seguinte; vencimento estritamente posterior ao fechamento; dias 29/30/31 ajustados) e `sugerir_primeiro_vencimento(db, data_compra, cartao_id)` para o formulário.
+- **Fornecedores:** `resolver_fornecedor(db, id, nome)` cria o fornecedor na hora, reaproveitando nome igual por `norm()`.
+- **Custos fixos (`app/services/custos_fixos.py` + `_custos_fixos_modelos.py`):** CRUD (`listar` com total mensal ativo e última competência gerada, `criar`, `atualizar`, `alternar_ativo`, `excluir`), `gerar_custos_fixos(db, ate_competencia)` idempotente (cria todas as competências faltantes respeitando `inicio`, `fim` e `ativo`, 1 parcela `PENDENTE` com dia ajustado ao fim do mês) e `projetar_custos_fixos(db, competencia)` (ocorrências virtuais para a Previsão da Parte 8). Conectado ao `lifespan` de `app/main.py` após as migrações (flag `GERAR_CUSTOS_FIXOS_INICIO`, desligado no pytest).
+- **Despesas (`app/services/despesas.py`, `_despesas_aux.py`, `_despesas_consulta.py`, `_despesas_modelos.py`):** `listar_despesas` (filtros busca/período/status incluindo `ATRASADO`/categoria/tipo/fornecedor/cartão + resumo total/pago/aberto/atrasado a partir de `vw_situacao_despesa`), `criar_despesa` (Única, Parcelada com rateio ou parcelas customizadas validadas, Fixa = custo fixo + competência atual sem duplicar, 1º vencimento automático pelo cartão, "Já paga"), `atualizar_despesa` (preserva PAGAS, regenera PENDENTES para o saldo, bloqueia redução abaixo do pago, bloqueia valor/vendedor em `COMISSAO`), `excluir_despesa` (em `COMISSAO` exclui o fechamento e solta as vendas), pagamento/estorno por parcela, `pagar_todas_parcelas_despesa`, `pagar_despesas_em_lote` e `excluir_despesas_em_lote` (recusa `COMISSAO`), cada um em uma transação.
+- **Rotas e telas:** `/despesas` (`app/routes/despesas.py`, `_despesas_aux.py`, `_despesas_form.py`; templates `lista.html`, `_tabela.html`, `_linhas.html`, `_linha.html`, `_form.html`, `_detalhe.html`, `_parcelas_editor.html`, `_vencimento_campo.html`; JS `componentes/despesas.js`) com filtros, cartões de resumo, rolagem infinita, seleção múltipla com barra flutuante (pagar com data/conta e excluir), modal com toggle Única/Parcelada/Fixa, autocomplete de fornecedor com "+ Criar", recálculo HTMX do 1º vencimento ao escolher cartão (`GET /despesas/sugerir-vencimento`), editor de parcelas calculado no servidor (`POST /despesas/calcular-parcelas`) e painel lateral com Pagar/Estornar por parcela. `/custos-fixos` (`app/routes/custos_fixos.py`; templates `lista.html`, `_tabela.html`, `_form.html`) com total mensal ativo, ativo/inativo, CRUD e botão "Gerar pendências do mês".
+- **Testes:** `tests/test_cartoes.py`, `tests/test_custos_fixos.py` e `tests/test_despesas.py` (146 testes passando no total; nenhum arquivo acima de 400 linhas).
+
+**Verificação no banco migrado (cópia de `dados_dev/lavie.db`):** 489 despesas (428 únicas, 8 parceladas, 16 fixas, 37 comissões), A pagar `R$ 2.687,47` (igual ao relatório da migração); 4 custos fixos ativos (MEI, CAPCUT, Recarga Vivo, NuvemShop) somando `R$ 242,90`/mês; `gerar_custos_fixos()` executado duas vezes gerou 0 (nada duplicado); todas as rotas da parte responderam 200.
+
+**Como testar:**
+```bat
+.venv\Scripts\python -m pytest
+.venv\Scripts\python -m uvicorn app.main:app --port 8765 --reload
+# abrir http://127.0.0.1:8765/despesas e /custos-fixos
 ```

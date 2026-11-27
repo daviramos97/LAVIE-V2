@@ -1,0 +1,11 @@
+{% from "_macros.html" import linha_rolagem_infinita %}
+
+{% for item in itens %}
+    {% with item=item, oob=False %}
+        {% include "despesas/_linha.html" %}
+    {% endwith %}
+{% endfor %}
+
+{% if url_proxima %}
+    {{ linha_rolagem_infinita(url_proxima, colunas=9, texto='Carregando mais despesas...') }}
+{% endif %}

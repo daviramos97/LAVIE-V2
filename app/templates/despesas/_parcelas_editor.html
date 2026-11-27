@@ -1,0 +1,70 @@
+{% if previa %}
+<div class="border rounded p-2 bg-body-tertiary">
+    <input type="hidden" name="usar_parcelas_customizadas" value="1">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+        <span class="small fw-semibold text-uppercase text-muted">
+            <i class="bi bi-list-ol me-1"></i>Parcelas ({{ previa.parcelas | length }})
+        </span>
+        <div class="small">
+            Soma: <strong class="num">{{ previa.soma_cent | brl }}</strong>
+            {% if previa.diferenca_cent != 0 %}
+                · <span class="text-danger fw-semibold">
+                    Diferença: {{ previa.diferenca_cent | brl }}
+                </span>
+            {% else %}
+                · <span class="text-success fw-semibold">
+                    <i class="bi bi-check-circle me-1"></i>Confere com o saldo
+                </span>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if previa.erro_parcelas %}
+        <div class="alert alert-danger py-1 px-2 small mb-2">{{ previa.erro_parcelas }}</div>
+    {% endif %}
+
+    {% if previa.parcelas %}
+    <div class="table-responsive" style="max-height: 230px; overflow-y: auto;">
+        <table class="table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th style="width: 48px;">#</th>
+                    <th>Vencimento</th>
+                    <th>Forma</th>
+                    <th style="width: 145px;">Valor (R$)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in previa.parcelas %}
+                <tr>
+                    <td class="small text-muted fw-semibold">{{ p.numero }}/{{ previa.parcelas | length }}</td>
+                    <td>
+                        <input type="date"
+                               name="parcela_vencimento"
+                               value="{{ p.vencimento }}"
+                               class="form-control form-control-sm"
+                               required>
+                    </td>
+                    <td>
+                        <select name="parcela_forma" class="form-select form-select-sm">
+                            {% for val, texto in previa.opcoes_formas %}
+                                <option value="{{ val }}"{% if val == p.forma_pagamento %} selected{% endif %}>{{ texto }}</option>
+                            {% endfor %}
+                        </select>
+                    </td>
+                    <td>
+                        <input type="text"
+                               name="parcela_valor"
+                               value="{{ p.valor }}"
+                               @change="recalcularParcelas('validar')"
+                               class="form-control form-control-sm text-end num"
+                               required>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</div>
+{% endif %}

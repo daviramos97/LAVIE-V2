@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "_macros.html" import barra_filtros %}
+
+{% block titulo %}Custos Fixos — La Vie en Parfum{% endblock %}
+{% block titulo_pagina %}Custos Fixos{% endblock %}
+
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+        <h2 class="h4 fw-bold mb-0 texto-vinho">
+            <i class="bi bi-arrow-repeat me-2"></i>Custos Fixos Mensais
+        </h2>
+        <p class="text-muted small mb-0">
+            Contratos recorrentes que geram despesas automaticamente todo mês (competência atual: <strong>{{ competencia_atual }}</strong>).
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button"
+                class="btn btn-outline-primary btn-sm"
+                hx-post="/custos-fixos/gerar"
+                hx-swap="none">
+            <i class="bi bi-lightning-charge me-1"></i>Gerar pendências do mês
+        </button>
+        <button type="button"
+                class="btn btn-primary btn-sm"
+                hx-get="/custos-fixos/novo"
+                hx-target="#modal-conteudo">
+            <i class="bi bi-plus-lg me-1"></i>Novo custo fixo
+        </button>
+    </div>
+</div>
+
+{% call barra_filtros('/custos-fixos', '#lista-custos-fixos-container', busca=filtros.q, placeholder='Fornecedor, descrição ou categoria...') %}
+    <div class="col-6 col-md-2">
+        <label class="form-label small text-muted mb-1" for="filtro-ativo">Situação</label>
+        <select id="filtro-ativo" name="ativo" class="form-select form-select-sm">
+            <option value="ativos"{% if filtros.ativo == 'ativos' %} selected{% endif %}>Somente ativos</option>
+            <option value="inativos"{% if filtros.ativo == 'inativos' %} selected{% endif %}>Somente inativos</option>
+            <option value="todos"{% if filtros.ativo == 'todos' %} selected{% endif %}>Todos</option>
+        </select>
+    </div>
+    <div class="col-6 col-md-auto ms-auto d-flex align-items-end">
+        <a href="/despesas?tipo=FIXA" class="btn btn-outline-secondary btn-sm w-100">
+            <i class="bi bi-wallet2 me-1"></i>Ver despesas fixas geradas
+        </a>
+    </div>
+{% endcall %}
+
+<div id="lista-custos-fixos-container">
+    {% include "custos_fixos/_tabela.html" %}
+</div>
+{% endblock %}

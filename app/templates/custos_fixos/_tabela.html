@@ -1,0 +1,131 @@
+{% from "_macros.html" import cartao_kpi, confirmacao, estado_vazio %}
+
+<div class="row g-3 mb-3">
+    <div class="col-12 col-md-4">
+        {{ cartao_kpi(
+            'Total mensal ativo',
+            resumo.total_mensal_ativo_cent | brl,
+            icone='bi-arrow-repeat',
+            subtitulo=resumo.total_ativos ~ ' contrato(s) ativo(s)'
+        ) }}
+    </div>
+    <div class="col-6 col-md-4">
+        {{ cartao_kpi(
+            'Ativos',
+            resumo.total_ativos,
+            icone='bi-check-circle',
+            subtitulo='Geram despesas todo mês'
+        ) }}
+    </div>
+    <div class="col-6 col-md-4">
+        {{ cartao_kpi(
+            'Inativos / encerrados',
+            resumo.total_inativos,
+            icone='bi-pause-circle',
+            subtitulo='Não geram novas despesas'
+        ) }}
+    </div>
+</div>
+
+{% if itens %}
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Fornecedor / Descrição</th>
+                    <th>Categoria</th>
+                    <th class="text-center">Dia venc.</th>
+                    <th>Forma / Conta</th>
+                    <th>Vigência</th>
+                    <th class="num">Valor mensal</th>
+                    <th class="text-center">Status</th>
+                    <th class="text-end" style="width: 150px;">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for it in itens %}
+                {% set cf = it.custo_fixo %}
+                <tr{% if not cf.ativo %} class="opacity-75"{% endif %}>
+                    <td>
+                        <div class="fw-semibold">{{ it.fornecedor_nome }}</div>
+                        {% if cf.descricao %}
+                            <div class="small text-muted">{{ cf.descricao }}</div>
+                        {% endif %}
+                    </td>
+                    <td class="small">{{ it.categoria_nome or '—' }}</td>
+                    <td class="text-center">
+                        <span class="badge text-bg-light border">Dia {{ '%02d' | format(cf.dia_vencimento) }}</span>
+                    </td>
+                    <td class="small">
+                        <div>{{ cf.forma_pagamento | rotulo }}</div>
+                        {% if it.cartao_nome %}
+                            <div class="text-muted"><i class="bi bi-credit-card me-1"></i>{{ it.cartao_nome }}</div>
+                        {% elif it.conta_nome %}
+                            <div class="text-muted"><i class="bi bi-bank me-1"></i>{{ it.conta_nome }}</div>
+                        {% endif %}
+                    </td>
+                    <td class="small">
+                        <div>{{ cf.inicio }}{% if cf.fim %} até {{ cf.fim }}{% else %} · contínuo{% endif %}</div>
+                        <div class="text-muted">
+                            {% if it.ultima_competencia %}
+                                Última: {{ it.ultima_competencia }} ({{ it.qtd_geradas }}×)
+                            {% else %}
+                                Ainda não gerado
+                            {% endif %}
+                        </div>
+                    </td>
+                    <td class="num fw-semibold">{{ cf.valor_cent | brl }}</td>
+                    <td class="text-center">
+                        {% if cf.ativo %}
+                            <span class="badge-status badge-status-pago">Ativo</span>
+                        {% else %}
+                            <span class="badge-status badge-status-cancelado">Inativo</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <div class="btn-group btn-group-sm">
+                            <button type="button"
+                                    class="btn btn-outline-secondary"
+                                    title="Editar custo fixo"
+                                    hx-get="/custos-fixos/{{ cf.id }}/editar"
+                                    hx-target="#modal-conteudo">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <button type="button"
+                                    class="btn btn-outline-secondary"
+                                    title="{{ 'Desativar' if cf.ativo else 'Reativar' }}"
+                                    hx-post="/custos-fixos/{{ cf.id }}/alternar-ativo"
+                                    hx-swap="none">
+                                <i class="bi {{ 'bi-pause-fill' if cf.ativo else 'bi-play-fill' }}"></i>
+                            </button>
+                            {{ confirmacao(
+                                '',
+                                'Excluir custo fixo?',
+                                'O modelo de custo fixo de ' ~ it.fornecedor_nome ~ ' será removido. As despesas já geradas nos meses anteriores permanecem no histórico.',
+                                url='/custos-fixos/' ~ cf.id ~ '/excluir',
+                                texto_botao='Excluir',
+                                classe='btn btn-outline-danger btn-sm',
+                                icone='bi-trash'
+                            ) }}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card">
+    <div class="card-body">
+        {{ estado_vazio(
+            'Nenhum custo fixo encontrado para os filtros aplicados.',
+            icone='bi-arrow-repeat',
+            titulo='Sem custos fixos',
+            acao_texto='Cadastrar primeiro custo fixo',
+            acao_hx_get='/custos-fixos/novo'
+        ) }}
+    </div>
+</div>
+{% endif %}

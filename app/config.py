@@ -23,6 +23,7 @@ class Settings:
     db_path: Path
     pasta_local: Path
     pasta_logs: Path
+    gerar_custos_fixos_inicio: bool = True
 
 
 def carregar_settings() -> Settings:
@@ -34,6 +35,8 @@ def carregar_settings() -> Settings:
     legado_db = Path(os.getenv("LEGADO_DB", r"G:\Meu Drive\SISTEMA LAVIE\sistema.db"))
     porta = int(os.getenv("PORTA", "8765"))
     janela = os.getenv("JANELA", "tela_cheia").strip()
+    gerar_fixos_env = os.getenv("GERAR_CUSTOS_FIXOS_INICIO", "1").strip().lower()
+    gerar_custos_fixos_inicio = gerar_fixos_env not in ("0", "false", "nao", "não", "no")
 
     db_env = os.getenv("LAVIE_DB_PATH", "").strip()
     db_path = Path(db_env) if db_env else data_dir / "lavie.db"
@@ -55,6 +58,7 @@ def carregar_settings() -> Settings:
         db_path=db_path,
         pasta_local=pasta_local,
         pasta_logs=pasta_logs,
+        gerar_custos_fixos_inicio=gerar_custos_fixos_inicio,
     )
 
 

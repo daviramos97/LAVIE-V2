@@ -1,0 +1,304 @@
+{% from "_macros.html" import autocomplete, campo_check, campo_dinheiro, campo_select, campo_texto %}
+
+<form hx-post="{{ acao }}"
+      hx-target="#modal-conteudo"
+      hx-swap="innerHTML"
+      data-modal-tamanho="modal-lg"
+      x-data="despesaForm({
+          tipo: {{ (form.tipo or 'UNICA') | tojson | forceescape }},
+          forma: {{ (form.forma_pagamento or 'PIX') | tojson | forceescape }},
+          ehEdicao: {{ 'true' if eh_edicao else 'false' }},
+          usarCustom: {{ 'true' if previa_parcelas else 'false' }}
+      })">
+    <div class="modal-header">
+        <div class="d-flex align-items-center gap-2">
+            <h5 class="modal-title fw-bold mb-0">{{ titulo_modal }}</h5>
+            {% if eh_edicao %}
+                <span class="badge text-bg-light border">{{ form.tipo | rotulo }}</span>
+            {% endif %}
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+    </div>
+
+    <div class="modal-body">
+        <input type="hidden" name="valor_ja_pago_cent" value="{{ valor_ja_pago_cent }}">
+        {% if eh_edicao %}
+            <input type="hidden" name="tipo" value="{{ form.tipo }}">
+        {% endif %}
+
+        {% if erros.get('_geral') %}
+            <div class="alert alert-danger py-2 small">{{ erros.get('_geral') }}</div>
+        {% endif %}
+
+        {% if eh_comissao %}
+            <div class="alert alert-info py-2 px-3 small mb-3">
+                <i class="bi bi-lock-fill me-1"></i>
+                Despesa de comissão vinculada a fechamento. Valor e vendedor não podem ser alterados aqui — para recalcular, reabra o fechamento excluindo esta despesa.
+            </div>
+        {% endif %}
+
+        {% if not eh_edicao %}
+        <div class="mb-3">
+            <label class="form-label fw-medium d-block">Tipo de despesa</label>
+            <div class="btn-group w-100" role="group" aria-label="Tipo de despesa">
+                <input type="radio" class="btn-check" name="tipo" id="tipo-unica" value="UNICA" x-model="tipo">
+                <label class="btn btn-outline-primary btn-sm" for="tipo-unica">
+                    <i class="bi bi-receipt me-1"></i>Única
+                </label>
+
+                <input type="radio" class="btn-check" name="tipo" id="tipo-parcelada" value="PARCELADA" x-model="tipo" @change="recalcularParcelas('gerar')">
+                <label class="btn btn-outline-primary btn-sm" for="tipo-parcelada">
+                    <i class="bi bi-layers me-1"></i>Parcelada
+                </label>
+
+                <input type="radio" class="btn-check" name="tipo" id="tipo-fixa" value="FIXA" x-model="tipo">
+                <label class="btn btn-outline-primary btn-sm" for="tipo-fixa">
+                    <i class="bi bi-arrow-repeat me-1"></i>Fixa (mensal)
+                </label>
+            </div>
+            <div class="form-text" x-show="tipo === 'FIXA'" x-cloak>
+                Cria um Custo Fixo mensal a partir da competência da compra e já gera a despesa deste mês.
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="row g-2">
+            <div class="col-12 col-md-7">
+                {% if eh_comissao %}
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">Vendedor (comissão)</label>
+                        <input type="text" class="form-control" value="{{ form.vendedor_nome or '—' }}" disabled>
+                    </div>
+                {% else %}
+                    {{ autocomplete(
+                        'fornecedor_id',
+                        '/busca/fornecedores',
+                        permitir_criar=True,
+                        label='Fornecedor',
+                        valor_id=form.fornecedor_id,
+                        valor_texto=form.fornecedor_texto,
+                        placeholder='Digite para buscar ou criar fornecedor...',
+                        erro=erros.get('fornecedor_id', ''),
+                        required=True,
+                        id_campo='desp-fornecedor'
+                    ) }}
+                {% endif %}
+            </div>
+
+            <div class="col-12 col-md-5">
+                {{ campo_select(
+                    'categoria_id',
+                    'Categoria',
+                    opcoes_categorias,
+                    valor=form.categoria_id,
+                    erro=erros.get('categoria_id', ''),
+                    placeholder='Sem categoria',
+                    id_campo='desp-categoria'
+                ) }}
+            </div>
+
+            <div class="col-12">
+                {{ campo_texto(
+                    'descricao',
+                    'Descrição / observação',
+                    valor=form.descricao,
+                    placeholder='Ex.: Frascos 100ml, essências, frete...',
+                    erro=erros.get('descricao', ''),
+                    id_campo='desp-descricao'
+                ) }}
+            </div>
+
+            <div class="col-6 col-md-4">
+                {% if eh_comissao %}
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">Valor</label>
+                        <div class="input-group">
+                            <span class="input-group-text">R$</span>
+                            <input type="text" class="form-control text-end num" value="{{ form.valor }}" disabled>
+                        </div>
+                    </div>
+                {% else %}
+                    <div @change="if (tipo === 'PARCELADA') recalcularParcelas('gerar')">
+                        {{ campo_dinheiro(
+                            'valor',
+                            'Valor total',
+                            valor=form.valor,
+                            erro=erros.get('valor', ''),
+                            required=True,
+                            id_campo='desp-valor'
+                        ) }}
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="col-6 col-md-4">
+                <div class="mb-3">
+                    <label for="desp-data-compra" class="form-label fw-medium">
+                        Data da compra <span class="text-danger">*</span>
+                    </label>
+                    <input id="desp-data-compra"
+                           name="data_compra"
+                           type="date"
+                           value="{{ form.data_compra }}"
+                           @change="atualizarVencimentoCartao()"
+                           class="form-control{% if erros.get('data_compra') %} is-invalid{% endif %}"
+                           required>
+                    {% if erros.get('data_compra') %}
+                        <div class="invalid-feedback">{{ erros.get('data_compra') }}</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="col-12 col-md-4">
+                <div class="mb-3">
+                    <label for="desp-forma" class="form-label fw-medium">
+                        Forma de pagamento <span class="text-danger">*</span>
+                    </label>
+                    <select id="desp-forma"
+                            name="forma_pagamento"
+                            x-model="forma"
+                            @change="if (forma === 'CARTAO_CREDITO') atualizarVencimentoCartao(); if (tipo === 'PARCELADA') recalcularParcelas('gerar')"
+                            class="form-select{% if erros.get('forma_pagamento') %} is-invalid{% endif %}"
+                            required>
+                        {% for val, texto in opcoes_formas %}
+                            <option value="{{ val }}"{% if val == form.forma_pagamento %} selected{% endif %}>{{ texto }}</option>
+                        {% endfor %}
+                    </select>
+                    {% if erros.get('forma_pagamento') %}
+                        <div class="invalid-feedback">{{ erros.get('forma_pagamento') }}</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="col-12 col-md-6" x-show="forma === 'CARTAO_CREDITO'" x-cloak>
+                <div class="mb-3">
+                    <label for="desp-cartao" class="form-label fw-medium">Cartão de crédito</label>
+                    <select id="desp-cartao"
+                            name="cartao_id"
+                            hx-get="/despesas/sugerir-vencimento"
+                            hx-trigger="change"
+                            hx-include="[name='data_compra'], [name='cartao_id']"
+                            hx-target="#bloco-primeiro-vencimento"
+                            hx-swap="innerHTML"
+                            class="form-select{% if erros.get('cartao_id') %} is-invalid{% endif %}">
+                        <option value="">Selecione o cartão...</option>
+                        {% for val, texto in opcoes_cartoes %}
+                            <option value="{{ val }}"{% if val == form.cartao_id %} selected{% endif %}>{{ texto }}</option>
+                        {% endfor %}
+                    </select>
+                    {% if erros.get('cartao_id') %}
+                        <div class="invalid-feedback">{{ erros.get('cartao_id') }}</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="col-12 col-md-6" x-show="forma !== 'CARTAO_CREDITO'">
+                {{ campo_select(
+                    'conta_id',
+                    'Conta bancária',
+                    opcoes_contas,
+                    valor=form.conta_id,
+                    erro=erros.get('conta_id', ''),
+                    placeholder='Sem conta específica',
+                    id_campo='desp-conta'
+                ) }}
+            </div>
+
+            <div class="col-12 col-md-6" id="bloco-primeiro-vencimento" x-show="tipo !== 'FIXA'">
+                {% with valor_vencimento=form.primeiro_vencimento, info_cartao=info_cartao, erro=erros.get('primeiro_vencimento', '') %}
+                    {% include "despesas/_vencimento_campo.html" %}
+                {% endwith %}
+            </div>
+
+            {# Campos extras quando tipo == FIXA (somente na criação) #}
+            {% if not eh_edicao %}
+            <div class="col-6 col-md-3" x-show="tipo === 'FIXA'" x-cloak>
+                {{ campo_texto(
+                    'dia_vencimento',
+                    'Dia de vencimento',
+                    valor=form.dia_vencimento,
+                    tipo='number',
+                    placeholder='1 a 31',
+                    erro=erros.get('dia_vencimento', ''),
+                    id_campo='desp-dia-vencimento'
+                ) }}
+            </div>
+            <div class="col-6 col-md-3" x-show="tipo === 'FIXA'" x-cloak>
+                <div class="mb-3">
+                    <label for="desp-fim-comp" class="form-label fw-medium">Mês término (opcional)</label>
+                    <input id="desp-fim-comp"
+                           name="fim_competencia"
+                           type="month"
+                           value="{{ form.fim_competencia }}"
+                           class="form-control{% if erros.get('fim_competencia') %} is-invalid{% endif %}">
+                    {% if erros.get('fim_competencia') %}
+                        <div class="invalid-feedback">{{ erros.get('fim_competencia') }}</div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        {# Parcelas já pagas preservadas em modo leitura na edição #}
+        {% if eh_edicao and parcelas_pagas %}
+        <div class="alert alert-success py-2 px-3 small mb-3">
+            <strong><i class="bi bi-check2-circle me-1"></i>{{ parcelas_pagas | length }} parcela(s) já paga(s) ({{ valor_ja_pago_cent | brl }})</strong>
+            serão preservadas intactas. As parcelas pendentes abaixo cobrem apenas o saldo restante.
+        </div>
+        {% endif %}
+
+        {# Seção de parcelas quando Parcelada (ou edição com parcelamento) #}
+        <div class="mb-3" x-show="tipo === 'PARCELADA' || (ehEdicao && usarCustom)" x-cloak>
+            <div class="row g-2 align-items-end mb-2">
+                <div class="col-6 col-md-4">
+                    <label for="desp-qtd-parcelas" class="form-label fw-medium small">
+                        {{ 'Parcelas pendentes' if (eh_edicao and parcelas_pagas) else 'Quantidade de parcelas' }}
+                    </label>
+                    <input id="desp-qtd-parcelas"
+                           name="qtd_parcelas"
+                           type="number"
+                           min="1"
+                           max="120"
+                           value="{{ form.qtd_parcelas }}"
+                           @change="recalcularParcelas('gerar')"
+                           class="form-control form-control-sm{% if erros.get('qtd_parcelas') %} is-invalid{% endif %}">
+                    {% if erros.get('qtd_parcelas') %}
+                        <div class="invalid-feedback">{{ erros.get('qtd_parcelas') }}</div>
+                    {% endif %}
+                </div>
+                <div class="col-6 col-md-auto">
+                    <button type="button"
+                            class="btn btn-outline-secondary btn-sm"
+                            @click="recalcularParcelas('gerar')">
+                        <i class="bi bi-calculator me-1"></i>Gerar / ratear parcelas
+                    </button>
+                </div>
+            </div>
+            {% if erros.get('parcelas') %}
+                <div class="alert alert-danger py-2 small mb-2">{{ erros.get('parcelas') }}</div>
+            {% endif %}
+            <div id="editor-parcelas-despesa">
+                {% with previa=previa_parcelas %}
+                    {% include "despesas/_parcelas_editor.html" %}
+                {% endwith %}
+            </div>
+        </div>
+
+        {% if not eh_edicao %}
+            {{ campo_check(
+                'ja_paga',
+                'Já paga (marcar parcelas com vencimento até hoje como pagas)',
+                marcado=form.ja_paga,
+                switch=True,
+                id_campo='desp-ja-paga'
+            ) }}
+        {% endif %}
+    </div>
+
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary btn-sm">
+            <i class="bi bi-check2 me-1"></i>{{ 'Salvar alterações' if eh_edicao else 'Lançar despesa' }}
+        </button>
+    </div>
+</form>

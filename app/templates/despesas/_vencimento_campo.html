@@ -1,0 +1,20 @@
+<div class="mb-3">
+    <label for="desp-primeiro-vencimento" class="form-label fw-medium">
+        1º vencimento
+    </label>
+    <input id="desp-primeiro-vencimento"
+           name="primeiro_vencimento"
+           type="date"
+           value="{{ valor_vencimento or '' }}"
+           @change="recalcularParcelas('gerar')"
+           class="form-control{% if erro %} is-invalid{% endif %}">
+    {% if erro %}
+        <div class="invalid-feedback">{{ erro }}</div>
+    {% elif info_cartao %}
+        <div class="form-text text-primary">
+            <i class="bi bi-credit-card me-1"></i>{{ info_cartao }}
+        </div>
+    {% else %}
+        <div class="form-text">Padrão = data da compra (ou fatura do cartão).</div>
+    {% endif %}
+</div>

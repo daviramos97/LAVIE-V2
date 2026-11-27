@@ -1,0 +1,67 @@
+{% from "_macros.html" import badge_status %}
+{% set d = item.despesa %}
+{% set sit = item.situacao %}
+
+<tr id="despesa-linha-{{ d.id }}"{% if oob %} hx-swap-oob="outerHTML:#despesa-linha-{{ d.id }}"{% endif %}>
+    <td>
+        <input type="checkbox"
+               class="form-check-input chk-despesa"
+               value="{{ d.id }}"
+               data-tipo="{{ d.tipo }}"
+               aria-label="Selecionar despesa #{{ d.id }}">
+    </td>
+    <td class="small text-nowrap">{{ d.data_compra | data }}</td>
+    <td>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <button type="button"
+                    class="btn btn-link p-0 text-start fw-semibold text-decoration-none link-body-emphasis"
+                    hx-get="/despesas/{{ d.id }}"
+                    hx-target="#offcanvas-conteudo">
+                {{ item.favorecido_nome }}
+            </button>
+            <span class="badge text-bg-light border fw-normal" style="font-size: 0.7rem;">{{ d.tipo | rotulo }}</span>
+        </div>
+        {% if d.descricao %}
+            <div class="small text-muted text-truncate" style="max-width: 280px;" title="{{ d.descricao }}">
+                {{ d.descricao }}
+            </div>
+        {% endif %}
+    </td>
+    <td class="small">{{ item.categoria_nome or '—' }}</td>
+    <td class="small">
+        <div>{{ d.forma_pagamento | rotulo }}</div>
+        {% if item.cartao_nome %}
+            <div class="text-muted"><i class="bi bi-credit-card me-1"></i>{{ item.cartao_nome }}</div>
+        {% elif item.conta_nome %}
+            <div class="text-muted"><i class="bi bi-bank me-1"></i>{{ item.conta_nome }}</div>
+        {% endif %}
+    </td>
+    <td class="small text-nowrap">
+        <div>{{ sit.qtd_pagas }}/{{ sit.qtd_parcelas }} paga(s)</div>
+        {% if sit.proximo_vencimento %}
+            <div class="{{ 'text-danger fw-semibold' if sit.status_exibicao == 'ATRASADO' else 'text-muted' }}">
+                Venc. {{ sit.proximo_vencimento | data }}
+            </div>
+        {% endif %}
+    </td>
+    <td class="num fw-semibold text-nowrap">{{ d.valor_cent | brl }}</td>
+    <td class="text-center">{{ badge_status(sit.status_exibicao) }}</td>
+    <td class="text-end text-nowrap">
+        <div class="btn-group btn-group-sm">
+            <button type="button"
+                    class="btn btn-outline-secondary"
+                    title="Ver detalhes e parcelas"
+                    hx-get="/despesas/{{ d.id }}"
+                    hx-target="#offcanvas-conteudo">
+                <i class="bi bi-eye"></i>
+            </button>
+            <button type="button"
+                    class="btn btn-outline-secondary"
+                    title="Editar despesa"
+                    hx-get="/despesas/{{ d.id }}/editar"
+                    hx-target="#modal-conteudo">
+                <i class="bi bi-pencil"></i>
+            </button>
+        </div>
+    </td>
+</tr>

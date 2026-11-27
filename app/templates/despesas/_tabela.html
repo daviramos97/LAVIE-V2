@@ -1,0 +1,76 @@
+{% from "_macros.html" import cartao_kpi, estado_vazio %}
+
+<div class="row g-3 mb-3">
+    <div class="col-12 col-md-4">
+        {{ cartao_kpi(
+            'Total filtrado',
+            resumo.soma_valor_cent | brl,
+            icone='bi-wallet2',
+            subtitulo=resumo.total_despesas ~ ' despesa(s)'
+        ) }}
+    </div>
+    <div class="col-6 col-md-4">
+        {{ cartao_kpi(
+            'Pago',
+            resumo.soma_pago_cent | brl,
+            icone='bi-check2-circle',
+            subtitulo='Parcelas quitadas'
+        ) }}
+    </div>
+    <div class="col-6 col-md-4">
+        {% set sub_aberto = (
+            resumo.qtd_atrasadas ~ ' atrasada(s) · ' ~ (resumo.soma_atrasado_cent | brl)
+            if resumo.qtd_atrasadas > 0
+            else 'Nenhuma em atraso'
+        ) %}
+        {{ cartao_kpi(
+            'Pendente / Atrasado',
+            resumo.soma_aberto_cent | brl,
+            icone='bi-exclamation-circle',
+            subtitulo=sub_aberto
+        ) }}
+    </div>
+</div>
+
+{% if itens %}
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th style="width: 36px;">
+                        <input id="chk-selecionar-todas-despesas"
+                               type="checkbox"
+                               class="form-check-input"
+                               aria-label="Selecionar todas as despesas visíveis"
+                               @change="alternarTodos($event.target.checked)">
+                    </th>
+                    <th style="width: 105px;">Compra</th>
+                    <th>Fornecedor / Descrição</th>
+                    <th>Categoria</th>
+                    <th>Forma / Conta</th>
+                    <th>Parcelas / Próx. venc.</th>
+                    <th class="num">Valor</th>
+                    <th class="text-center">Status</th>
+                    <th class="text-end" style="width: 96px;">Ações</th>
+                </tr>
+            </thead>
+            <tbody id="tbody-despesas">
+                {% include "despesas/_linhas.html" %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card">
+    <div class="card-body">
+        {{ estado_vazio(
+            'Nenhuma despesa encontrada para os filtros selecionados.',
+            icone='bi-wallet2',
+            titulo='Sem despesas',
+            acao_texto='Lançar nova despesa',
+            acao_hx_get='/despesas/nova'
+        ) }}
+    </div>
+</div>
+{% endif %}

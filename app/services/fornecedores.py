@@ -267,3 +267,34 @@ def obter_detalhe(db: Session, fornecedor_id: int) -> dict[str, Any]:
         "despesas": despesas,
         "url_proxima": url_proxima,
     }
+
+
+def resolver_fornecedor(
+    db: Session,
+    fornecedor_id: int | None,
+    fornecedor_nome: str | None,
+) -> Fornecedor:
+    """Resolve um fornecedor existente por ID ou nome normalizado; cria na hora se não existir.
+
+    Deve ser chamada dentro de uma transação (ou faz flush na sessão atual).
+    """
+    if fornecedor_id is not None:
+        fornecedor = db.get(Fornecedor, fornecedor_id)
+        if fornecedor is None:
+            raise RegraNegocioError("Fornecedor selecionado não existe.", campo="fornecedor_id")
+        return fornecedor
+
+    nome = limpar_texto(fornecedor_nome)
+    if not nome:
+        raise RegraNegocioError("Informe o fornecedor.", campo="fornecedor_id")
+
+    existente = db.execute(
+        select(Fornecedor).where(func.norm(Fornecedor.nome) == func.norm(nome))
+    ).scalar_one_or_none()
+    if existente is not None:
+        return existente
+
+    novo = Fornecedor(nome=nome, ativo=1)
+    db.add(novo)
+    db.flush()
+    return novo

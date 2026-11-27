@@ -1,0 +1,172 @@
+{% from "_macros.html" import autocomplete, campo_check, campo_dinheiro, campo_select, campo_texto %}
+
+<form hx-post="{{ acao }}"
+      hx-target="#modal-conteudo"
+      hx-swap="innerHTML"
+      x-data="{ forma: {{ (form.forma_pagamento or 'PIX') | tojson | forceescape }} }">
+    <div class="modal-header">
+        <h5 class="modal-title fw-bold">{{ titulo_modal }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+    </div>
+
+    <div class="modal-body">
+        {% if erros.get('_geral') %}
+            <div class="alert alert-danger py-2 small">{{ erros.get('_geral') }}</div>
+        {% endif %}
+
+        {% if eh_edicao %}
+            <div class="alert alert-info py-2 px-3 small mb-3">
+                <i class="bi bi-info-circle me-1"></i>
+                Alterações de valor ou dia de vencimento afetam apenas competências futuras ainda não geradas.
+            </div>
+        {% endif %}
+
+        <div class="row g-2">
+            <div class="col-12 col-md-7">
+                {{ autocomplete(
+                    'fornecedor_id',
+                    '/busca/fornecedores',
+                    permitir_criar=True,
+                    label='Fornecedor',
+                    valor_id=form.fornecedor_id,
+                    valor_texto=form.fornecedor_texto,
+                    placeholder='Digite para buscar ou criar fornecedor...',
+                    erro=erros.get('fornecedor_id', ''),
+                    required=True,
+                    id_campo='cf-fornecedor'
+                ) }}
+            </div>
+            <div class="col-12 col-md-5">
+                {{ campo_select(
+                    'categoria_id',
+                    'Categoria',
+                    opcoes_categorias,
+                    valor=form.categoria_id,
+                    erro=erros.get('categoria_id', ''),
+                    placeholder='Sem categoria',
+                    id_campo='cf-categoria'
+                ) }}
+            </div>
+
+            <div class="col-12">
+                {{ campo_texto(
+                    'descricao',
+                    'Descrição',
+                    valor=form.descricao,
+                    placeholder='Ex.: MEI, Internet, Aluguel, NuvemShop...',
+                    erro=erros.get('descricao', ''),
+                    id_campo='cf-descricao'
+                ) }}
+            </div>
+
+            <div class="col-6 col-md-4">
+                {{ campo_dinheiro(
+                    'valor',
+                    'Valor mensal',
+                    valor=form.valor,
+                    erro=erros.get('valor_cent', ''),
+                    required=True,
+                    id_campo='cf-valor'
+                ) }}
+            </div>
+            <div class="col-6 col-md-4">
+                {{ campo_texto(
+                    'dia_vencimento',
+                    'Dia de vencimento',
+                    valor=form.dia_vencimento,
+                    tipo='number',
+                    placeholder='1 a 31',
+                    erro=erros.get('dia_vencimento', ''),
+                    required=True,
+                    ajuda='Dias 29-31 ajustam ao último dia do mês.',
+                    id_campo='cf-dia-vencimento'
+                ) }}
+            </div>
+            <div class="col-12 col-md-4">
+                <div class="mb-3">
+                    <label for="cf-forma" class="form-label fw-medium">
+                        Forma de pagamento <span class="text-danger">*</span>
+                    </label>
+                    <select id="cf-forma"
+                            name="forma_pagamento"
+                            x-model="forma"
+                            class="form-select{% if erros.get('forma_pagamento') %} is-invalid{% endif %}"
+                            required>
+                        {% for val, texto in opcoes_formas %}
+                            <option value="{{ val }}"{% if val == form.forma_pagamento %} selected{% endif %}>{{ texto }}</option>
+                        {% endfor %}
+                    </select>
+                    {% if erros.get('forma_pagamento') %}
+                        <div class="invalid-feedback">{{ erros.get('forma_pagamento') }}</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="col-12 col-md-6" x-show="forma === 'CARTAO_CREDITO'" x-cloak>
+                {{ campo_select(
+                    'cartao_id',
+                    'Cartão de crédito',
+                    opcoes_cartoes,
+                    valor=form.cartao_id,
+                    erro=erros.get('cartao_id', ''),
+                    placeholder='Nenhum cartão',
+                    id_campo='cf-cartao'
+                ) }}
+            </div>
+            <div class="col-12 col-md-6" x-show="forma !== 'CARTAO_CREDITO'">
+                {{ campo_select(
+                    'conta_id',
+                    'Conta bancária padrão',
+                    opcoes_contas,
+                    valor=form.conta_id,
+                    erro=erros.get('conta_id', ''),
+                    placeholder='Nenhuma conta',
+                    id_campo='cf-conta'
+                ) }}
+            </div>
+
+            <div class="col-6 col-md-3">
+                <div class="mb-3">
+                    <label for="cf-inicio" class="form-label fw-medium">
+                        Mês início <span class="text-danger">*</span>
+                    </label>
+                    <input id="cf-inicio"
+                           name="inicio"
+                           type="month"
+                           value="{{ form.inicio }}"
+                           class="form-control{% if erros.get('inicio') %} is-invalid{% endif %}"
+                           required>
+                    {% if erros.get('inicio') %}
+                        <div class="invalid-feedback">{{ erros.get('inicio') }}</div>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="mb-3">
+                    <label for="cf-fim" class="form-label fw-medium">Mês término</label>
+                    <input id="cf-fim"
+                           name="fim"
+                           type="month"
+                           value="{{ form.fim }}"
+                           class="form-control{% if erros.get('fim') %} is-invalid{% endif %}">
+                    {% if erros.get('fim') %}
+                        <div class="invalid-feedback">{{ erros.get('fim') }}</div>
+                    {% else %}
+                        <div class="form-text">Opcional (vazio = contínuo).</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="col-12">
+                {{ campo_check('ativo', 'Custo fixo ativo (gera despesas automaticamente)', marcado=form.ativo, switch=True, id_campo='cf-ativo') }}
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary btn-sm">
+            <i class="bi bi-check2 me-1"></i>{{ 'Salvar alterações' if eh_edicao else 'Cadastrar custo fixo' }}
+        </button>
+    </div>
+</form>
