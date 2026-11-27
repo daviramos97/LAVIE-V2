@@ -1,0 +1,275 @@
+{% macro seta_variacao(valor, inverter_cor=False, sufixo='%') %}
+{% if valor is not none %}
+    {% set subiu = valor >= 0 %}
+    {% set bom = (not subiu) if inverter_cor else subiu %}
+    <span class="small fw-semibold {{ 'text-success' if bom else 'text-danger' }}"
+          title="Comparação com o período anterior equivalente">
+        <i class="bi {{ 'bi-caret-up-fill' if subiu else 'bi-caret-down-fill' }}" aria-hidden="true"></i>
+        {{ ('%+.1f' | format(valor) | replace('.', ',')) ~ sufixo }}
+    </span>
+{% else %}
+    <span class="small text-muted" title="Sem base no período anterior">—</span>
+{% endif %}
+{% endmacro %}
+
+{# ==================== BARRA DE TOPO (PERÍODO + REGIME) ==================== #}
+<section class="dash-barra-filtros p-3 mb-3 no-print"
+         x-data="{ mostrarCustom: {{ 'true' if preset == 'personalizado' else 'false' }} }">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <div class="dash-presets" role="group" aria-label="Filtros rápidos de período">
+                {% for chave, rotulo_p in presets_opcoes %}
+                    {% if chave == 'personalizado' %}
+                        <button type="button"
+                                class="btn btn-sm dash-preset-btn {{ 'btn-primary' if preset == 'personalizado' else 'btn-outline-secondary' }}"
+                                @click="mostrarCustom = !mostrarCustom"
+                                :aria-expanded="String(mostrarCustom)">
+                            <i class="bi bi-calendar-range me-1" aria-hidden="true"></i>{{ rotulo_p }}
+                        </button>
+                    {% else %}
+                        <button type="button"
+                                class="btn btn-sm dash-preset-btn {{ 'btn-primary' if preset == chave else 'btn-outline-secondary' }}"
+                                hx-get="{{ url_conteudo(chave, '', '', regime, aba) }}"
+                                hx-target="#dashboard-conteudo"
+                                hx-swap="innerHTML">
+                            {{ rotulo_p }}
+                        </button>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+            <div class="btn-group btn-group-sm dash-regime-grupo" role="group" aria-label="Regime contábil">
+                {% for reg_chave, reg_rotulo in regimes_opcoes %}
+                    <button type="button"
+                            class="btn {{ 'btn-primary' if regime == reg_chave else 'btn-outline-secondary' }}"
+                            hx-get="{{ url_conteudo(preset, periodo.inicio, periodo.fim, reg_chave, aba) }}"
+                            hx-target="#dashboard-conteudo"
+                            hx-swap="innerHTML">
+                        {{ reg_rotulo }}
+                    </button>
+                {% endfor %}
+            </div>
+            <button type="button"
+                    class="btn btn-sm btn-outline-secondary border-0 px-1"
+                    data-bs-toggle="tooltip"
+                    data-bs-placement="left"
+                    title="Competência: considera vendas pela data do pedido e despesas pela data da compra. Caixa: considera somente parcelas efetivamente pagas ou recebidas pela data de pagamento."
+                    aria-label="Explicação sobre Competência e Caixa">
+                <i class="bi bi-info-circle"></i>
+            </button>
+        </div>
+    </div>
+
+    <form class="row g-2 align-items-end mt-2 pt-2 border-top"
+          x-show="mostrarCustom"
+          {% if preset != 'personalizado' %}x-cloak{% endif %}
+          hx-get="/dashboard/conteudo"
+          hx-target="#dashboard-conteudo"
+          hx-swap="innerHTML">
+        <input type="hidden" name="preset" value="personalizado">
+        <input type="hidden" name="regime" value="{{ regime }}">
+        <input type="hidden" name="aba" value="{{ aba }}">
+        <div class="col-auto">
+            <label for="dash-inicio" class="form-label small text-muted mb-1">Início</label>
+            <input id="dash-inicio" type="date" name="inicio" value="{{ periodo.inicio }}" class="form-control form-control-sm" required>
+        </div>
+        <div class="col-auto">
+            <label for="dash-fim" class="form-label small text-muted mb-1">Fim</label>
+            <input id="dash-fim" type="date" name="fim" value="{{ periodo.fim }}" class="form-control form-control-sm" required>
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-sm btn-primary">
+                <i class="bi bi-check2 me-1" aria-hidden="true"></i>Aplicar
+            </button>
+        </div>
+    </form>
+
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2 pt-2 border-top small text-muted">
+        <span>
+            <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>
+            Período: <strong class="text-body">{{ periodo.rotulo_atual }}</strong>
+            <span class="ms-1">({{ periodo.dias }} {{ 'dia' if periodo.dias == 1 else 'dias' }})</span>
+        </span>
+        <span>
+            Comparado a: <strong>{{ periodo.rotulo_anterior }}</strong>
+            · Regime: <strong class="text-body">{{ 'Competência' if regime == 'competencia' else 'Caixa' }}</strong>
+        </span>
+    </div>
+</section>
+
+{# ==================== 4 CARTÕES KPI PRINCIPAIS ==================== #}
+<section class="row g-3 mb-3" aria-label="Indicadores principais">
+    {# KPI 1: Vendas / Entradas #}
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card dash-kpi dash-kpi-clicavel h-100 {{ 'ativo-vendas' if aba == 'vendas' else '' }}"
+             role="button"
+             tabindex="0"
+             hx-get="{{ url_conteudo(preset, periodo.inicio, periodo.fim, regime, 'vendas') }}"
+             hx-target="#dashboard-conteudo"
+             hx-swap="innerHTML">
+            <div class="card-body d-flex flex-column justify-content-between gap-2">
+                <div class="d-flex align-items-start justify-content-between gap-2">
+                    <span class="text-muted small fw-semibold text-uppercase">
+                        {{ 'Faturamento' if regime == 'competencia' else 'Entradas (Caixa)' }}
+                    </span>
+                    <span class="dash-kpi-icone dash-kpi-icone-vendas" aria-hidden="true">
+                        <i class="bi bi-bag-check"></i>
+                    </span>
+                </div>
+                <div class="d-flex align-items-baseline justify-content-between gap-2 flex-wrap">
+                    <div class="dash-kpi-valor text-success">{{ kpis.receitas_cent | brl }}</div>
+                    {{ seta_variacao(kpis.receitas_var_pct) }}
+                </div>
+                <div class="dash-kpi-detalhe d-flex justify-content-between gap-2 pt-1 border-top">
+                    {% if regime == 'competencia' %}
+                        <span>{{ kpis.qtd_pedidos }} {{ 'pedido' if kpis.qtd_pedidos == 1 else 'pedidos' }}</span>
+                        <span>Receb.: <strong>{{ kpis.receitas_pagas_cent | brl }}</strong></span>
+                    {% else %}
+                        <span>{{ kpis.qtd_pedidos }} {{ 'venda paga' if kpis.qtd_pedidos == 1 else 'vendas pagas' }}</span>
+                        <span>Efetivado</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {# KPI 2: Despesas / Saídas #}
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card dash-kpi dash-kpi-clicavel h-100 {{ 'ativo-despesas' if aba == 'despesas' else '' }}"
+             role="button"
+             tabindex="0"
+             hx-get="{{ url_conteudo(preset, periodo.inicio, periodo.fim, regime, 'despesas') }}"
+             hx-target="#dashboard-conteudo"
+             hx-swap="innerHTML">
+            <div class="card-body d-flex flex-column justify-content-between gap-2">
+                <div class="d-flex align-items-start justify-content-between gap-2">
+                    <span class="text-muted small fw-semibold text-uppercase">
+                        {{ 'Despesas' if regime == 'competencia' else 'Saídas (Caixa)' }}
+                    </span>
+                    <span class="dash-kpi-icone dash-kpi-icone-despesas" aria-hidden="true">
+                        <i class="bi bi-wallet2"></i>
+                    </span>
+                </div>
+                <div class="d-flex align-items-baseline justify-content-between gap-2 flex-wrap">
+                    <div class="dash-kpi-valor texto-vinho">{{ kpis.despesas_cent | brl }}</div>
+                    {{ seta_variacao(kpis.despesas_var_pct, inverter_cor=True) }}
+                </div>
+                <div class="dash-kpi-detalhe d-flex justify-content-between gap-2 pt-1 border-top">
+                    {% if regime == 'competencia' %}
+                        <span>Pagas: <strong>{{ kpis.despesas_pagas_cent | brl }}</strong></span>
+                        <span>Abertas: <strong>{{ kpis.despesas_pendentes_cent | brl }}</strong></span>
+                    {% else %}
+                        <span>Parcelas quitadas</span>
+                        <span>Efetivado</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {# KPI 3: Resultado (Lucro & Margem) #}
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card dash-kpi dash-kpi-clicavel h-100 {{ 'ativo-resultado' if aba == 'resultado' else '' }}"
+             role="button"
+             tabindex="0"
+             hx-get="{{ url_conteudo(preset, periodo.inicio, periodo.fim, regime, 'resultado') }}"
+             hx-target="#dashboard-conteudo"
+             hx-swap="innerHTML">
+            <div class="card-body d-flex flex-column justify-content-between gap-2">
+                <div class="d-flex align-items-start justify-content-between gap-2">
+                    <span class="text-muted small fw-semibold text-uppercase">Resultado Líquido</span>
+                    <span class="dash-kpi-icone dash-kpi-icone-resultado" aria-hidden="true">
+                        <i class="bi bi-graph-up-arrow"></i>
+                    </span>
+                </div>
+                <div class="d-flex align-items-baseline justify-content-between gap-2 flex-wrap">
+                    <div class="dash-kpi-valor {{ 'texto-resultado-pos' if kpis.lucro_liquido_cent >= 0 else 'text-danger' }}">
+                        {{ kpis.lucro_liquido_cent | brl }}
+                    </div>
+                    {{ seta_variacao(kpis.lucro_var_pct) }}
+                </div>
+                <div class="dash-kpi-detalhe d-flex justify-content-between gap-2 pt-1 border-top">
+                    <span>Margem: <strong>{{ '%.1f%%' | format(kpis.margem_pct) | replace('.', ',') }}</strong></span>
+                    {% if kpis.lucro_bruto_cent is not none %}
+                        <span title="Lucro bruto = (subtotal − desconto) − CMV">Bruto: <strong>{{ kpis.lucro_bruto_cent | brl }}</strong></span>
+                    {% else %}
+                        <span>Fluxo líquido</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {# KPI 4: Pendências (A Receber / A Pagar / Estoque) #}
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card dash-kpi h-100">
+            <div class="card-body d-flex flex-column justify-content-between gap-1 py-2 px-3">
+                <div class="d-flex align-items-center justify-content-between mb-1">
+                    <span class="text-muted small fw-semibold text-uppercase">Pendências &amp; Estoque</span>
+                    <span class="dash-kpi-icone dash-kpi-icone-pendencias" style="width:30px;height:30px;font-size:0.95rem;" aria-hidden="true">
+                        <i class="bi bi-bell"></i>
+                    </span>
+                </div>
+                <a href="/financeiro/receber" class="dash-pendencia-linha">
+                    <span class="text-nowrap"><i class="bi bi-arrow-down-left-circle text-success me-1"></i>A receber</span>
+                    <span class="dash-pendencia-valor num fw-semibold">
+                        <span>{{ kpis.a_receber.total_cent | brl }}</span>
+                        {% if kpis.a_receber.vencido_cent > 0 %}
+                            <span class="badge text-bg-danger dash-pendencia-badge" title="Valor vencido">{{ kpis.a_receber.vencido_cent | brl }} venc.</span>
+                        {% endif %}
+                    </span>
+                </a>
+                <a href="/financeiro/pagar" class="dash-pendencia-linha">
+                    <span class="text-nowrap"><i class="bi bi-arrow-up-right-circle texto-vinho me-1"></i>A pagar</span>
+                    <span class="dash-pendencia-valor num fw-semibold">
+                        <span>{{ kpis.a_pagar.total_cent | brl }}</span>
+                        {% if kpis.a_pagar.vencido_cent > 0 %}
+                            <span class="badge text-bg-danger dash-pendencia-badge" title="Valor vencido">{{ kpis.a_pagar.vencido_cent | brl }} venc.</span>
+                        {% endif %}
+                    </span>
+                </a>
+                <a href="/estoque" class="dash-pendencia-linha">
+                    <span class="text-nowrap"><i class="bi bi-boxes text-secondary me-1"></i>Estoque</span>
+                    <span class="dash-pendencia-valor num fw-semibold">
+                        <span>{{ kpis.estoque.total_itens }} un.</span>
+                        {% if kpis.estoque.alertas > 0 %}
+                            <span class="badge text-bg-warning text-dark dash-pendencia-badge" title="Produtos com estoque ≤ mínimo">{{ kpis.estoque.alertas }} alerta{{ '' if kpis.estoque.alertas == 1 else 's' }}</span>
+                        {% endif %}
+                    </span>
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+
+{# ==================== 3 ABAS ==================== #}
+<ul class="nav nav-tabs dash-abas mb-3 no-print" role="tablist">
+    {% for aba_chave, aba_rotulo in abas_opcoes %}
+        <li class="nav-item" role="presentation">
+            <button type="button"
+                    class="nav-link {{ 'active' if aba == aba_chave else '' }}"
+                    role="tab"
+                    aria-selected="{{ 'true' if aba == aba_chave else 'false' }}"
+                    hx-get="{{ url_conteudo(preset, periodo.inicio, periodo.fim, regime, aba_chave) }}"
+                    hx-target="#dashboard-conteudo"
+                    hx-swap="innerHTML">
+                {% if aba_chave == 'vendas' %}<i class="bi bi-bag-check me-1"></i>{% endif %}
+                {% if aba_chave == 'despesas' %}<i class="bi bi-wallet2 me-1"></i>{% endif %}
+                {% if aba_chave == 'resultado' %}<i class="bi bi-bar-chart-line me-1"></i>{% endif %}
+                {{ aba_rotulo }}
+            </button>
+        </li>
+    {% endfor %}
+</ul>
+
+{% if aba == 'despesas' %}
+    {% include "dashboard/_aba_despesas.html" %}
+{% elif aba == 'resultado' %}
+    {% include "dashboard/_aba_resultado.html" %}
+{% else %}
+    {% include "dashboard/_aba_vendas.html" %}
+{% endif %}
+
+<script id="dashboard-graficos-dados" type="application/json">{{ graficos | tojson | safe }}</script>

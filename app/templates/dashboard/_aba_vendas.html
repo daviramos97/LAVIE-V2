@@ -1,0 +1,267 @@
+{% from "_macros.html" import estado_vazio %}
+
+{# ==================== INDICADORES DE VENDAS ==================== #}
+<div class="row g-3 mb-3">
+    <div class="col-12 col-md-4">
+        <div class="card h-100">
+            <div class="card-body py-3 d-flex align-items-center justify-content-between gap-2">
+                <div>
+                    <div class="text-muted small fw-semibold text-uppercase">Ticket Médio</div>
+                    <div class="fs-4 fw-bold num">{{ dados_aba.ticket_medio_cent | brl }}</div>
+                </div>
+                <div class="text-end">
+                    {{ seta_variacao(dados_aba.ticket_medio_var_pct) }}
+                    <div class="small text-muted">por pedido</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-md-4">
+        <div class="card h-100">
+            <div class="card-body py-3 d-flex align-items-center justify-content-between gap-2">
+                <div>
+                    <div class="text-muted small fw-semibold text-uppercase">Total de Pedidos</div>
+                    <div class="fs-4 fw-bold num">{{ dados_aba.total_pedidos }}</div>
+                </div>
+                <div class="text-end">
+                    {{ seta_variacao(dados_aba.total_pedidos_var_pct) }}
+                    <div class="small text-muted">vendas ativas</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-md-4">
+        <div class="card h-100">
+            <div class="card-body py-3 d-flex align-items-center justify-content-between gap-2">
+                <div>
+                    <div class="text-muted small fw-semibold text-uppercase">Taxa de Recompra</div>
+                    <div class="fs-4 fw-bold num">
+                        {{ '%.1f%%' | format(dados_aba.recompra.taxa_recompra_pct) | replace('.', ',') }}
+                    </div>
+                </div>
+                <div class="text-end small text-muted">
+                    <div><strong class="text-body">{{ dados_aba.recompra.clientes_recorrentes }}</strong> recorrente{{ '' if dados_aba.recompra.clientes_recorrentes == 1 else 's' }}</div>
+                    <div>de {{ dados_aba.recompra.clientes_unicos }} cliente{{ '' if dados_aba.recompra.clientes_unicos == 1 else 's' }} único{{ '' if dados_aba.recompra.clientes_unicos == 1 else 's' }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ==================== GRÁFICO PRINCIPAL + GÊNERO ==================== #}
+<div class="row g-3 mb-3">
+    <div class="col-12 col-lg-8">
+        <div class="card h-100">
+            <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2">
+                <h2 class="h6 fw-bold mb-0">
+                    {{ 'Evolução do Faturamento' if regime == 'competencia' else 'Evolução das Entradas (Caixa)' }}
+                </h2>
+                <span class="badge badge-neutro">
+                    {{ 'Diário' if serie.granularidade == 'diario' else ('Semanal' if serie.granularidade == 'semanal' else 'Mensal') }}
+                </span>
+            </div>
+            <div class="card-body">
+                <div class="dash-chart-lg">
+                    <canvas id="grafico-vendas-evolucao"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-4">
+        <div class="card h-100">
+            <div class="card-header bg-transparent py-2">
+                <h2 class="h6 fw-bold mb-0">Distribuição por Gênero</h2>
+            </div>
+            <div class="card-body d-flex flex-column justify-content-between">
+                {% if graficos.generos.rotulos %}
+                    <div class="dash-chart-sm mb-2">
+                        <canvas id="grafico-vendas-genero"></canvas>
+                    </div>
+                    <div class="small border-top pt-2">
+                        {% for g in dados_aba.generos %}
+                            {% if g.quantidade > 0 %}
+                                <div class="d-flex justify-content-between py-1">
+                                    <span>{{ g.rotulo }}</span>
+                                    <span class="num">
+                                        <strong>{{ g.quantidade }}</strong> un.
+                                        <span class="text-muted">({{ '%.1f%%' | format(g.percentual) | replace('.', ',') }})</span>
+                                    </span>
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    {{ estado_vazio('Sem itens vendidos no período.', icone='bi-pie-chart') }}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ==================== TOP 10 PRODUTOS (QTD E RECEITA) ==================== #}
+<div class="row g-3 mb-3">
+    <div class="col-12 col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2">
+                <h2 class="h6 fw-bold mb-0">Top 10 Produtos por Quantidade</h2>
+                <a href="/produtos" class="small text-decoration-none">Ver produtos</a>
+            </div>
+            <div class="card-body p-0">
+                {% if dados_aba.top_produtos_qtd %}
+                    <div class="p-3 pb-2 border-bottom">
+                        <div class="dash-chart-sm">
+                            <canvas id="grafico-vendas-top-produtos"></canvas>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover dash-lista-ranking">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Produto</th>
+                                    <th class="num">Qtd</th>
+                                    <th class="num">Receita</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for p in dados_aba.top_produtos_qtd %}
+                                    <tr>
+                                        <td class="text-muted">{{ loop.index }}</td>
+                                        <td>
+                                            <span class="fw-medium">{{ p.nome }}</span>
+                                            {% if p.codigo %}<span class="text-muted small ms-1">({{ p.codigo }})</span>{% endif %}
+                                        </td>
+                                        <td class="num fw-semibold">{{ p.quantidade }}</td>
+                                        <td class="num">{{ p.receita_cent | brl }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    {{ estado_vazio('Nenhuma venda ativa no período.', icone='bi-box-seam') }}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2">
+                <h2 class="h6 fw-bold mb-0">Top 10 Produtos por Receita</h2>
+                <a href="/pedidos" class="small text-decoration-none">Ver pedidos</a>
+            </div>
+            <div class="card-body p-0">
+                {% if dados_aba.top_produtos_receita %}
+                    <div class="table-responsive">
+                        <table class="table table-hover dash-lista-ranking">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Produto</th>
+                                    <th class="num">Qtd</th>
+                                    <th class="num">Receita</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for p in dados_aba.top_produtos_receita %}
+                                    <tr>
+                                        <td class="text-muted">{{ loop.index }}</td>
+                                        <td>
+                                            <span class="fw-medium">{{ p.nome }}</span>
+                                            {% if p.codigo %}<span class="text-muted small ms-1">({{ p.codigo }})</span>{% endif %}
+                                        </td>
+                                        <td class="num">{{ p.quantidade }}</td>
+                                        <td class="num fw-semibold text-success">{{ p.receita_cent | brl }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    {{ estado_vazio('Nenhuma venda ativa no período.', icone='bi-currency-dollar') }}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ==================== TOP 5 VENDEDORES + TOP 5 CLIENTES ==================== #}
+<div class="row g-3">
+    <div class="col-12 col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2">
+                <h2 class="h6 fw-bold mb-0">Top 5 Vendedores</h2>
+                <a href="/vendedores" class="small text-decoration-none">Ver vendedores</a>
+            </div>
+            <div class="card-body p-0">
+                {% if dados_aba.top_vendedores %}
+                    <div class="table-responsive">
+                        <table class="table table-hover dash-lista-ranking">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Vendedor</th>
+                                    <th class="num">Pedidos</th>
+                                    <th class="num">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for v in dados_aba.top_vendedores %}
+                                    <tr>
+                                        <td class="text-muted">{{ loop.index }}</td>
+                                        <td class="fw-medium">{{ v.nome }}</td>
+                                        <td class="num">{{ v.qtd_pedidos }}</td>
+                                        <td class="num fw-semibold">{{ v.total_cent | brl }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    {{ estado_vazio('Sem vendas no período.', icone='bi-person-badge') }}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2">
+                <h2 class="h6 fw-bold mb-0">Top 5 Clientes</h2>
+                <a href="/clientes" class="small text-decoration-none">Ver clientes</a>
+            </div>
+            <div class="card-body p-0">
+                {% if dados_aba.top_clientes %}
+                    <div class="table-responsive">
+                        <table class="table table-hover dash-lista-ranking">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Cliente</th>
+                                    <th class="num">Pedidos</th>
+                                    <th class="num">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for c in dados_aba.top_clientes %}
+                                    <tr>
+                                        <td class="text-muted">{{ loop.index }}</td>
+                                        <td class="fw-medium">{{ c.nome }}</td>
+                                        <td class="num">{{ c.qtd_pedidos }}</td>
+                                        <td class="num fw-semibold">{{ c.total_cent | brl }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    {{ estado_vazio('Sem clientes com compra no período.', icone='bi-people') }}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>

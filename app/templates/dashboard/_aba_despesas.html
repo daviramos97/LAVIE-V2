@@ -1,0 +1,283 @@
+{% from "_macros.html" import badge_status, estado_vazio %}
+
+{# ==================== INDICADORES DE DESPESAS ==================== #}
+<div class="row g-3 mb-3">
+    <div class="col-12 col-md-4">
+        <div class="card h-100">
+            <div class="card-body py-3 d-flex align-items-center justify-content-between gap-2">
+                <div>
+                    <div class="text-muted small fw-semibold text-uppercase">Total no Período</div>
+                    <div class="fs-4 fw-bold num texto-vinho">{{ dados_aba.total_cent | brl }}</div>
+                </div>
+                <div class="text-end">
+                    {{ seta_variacao(dados_aba.total_var_pct, inverter_cor=True) }}
+                    <div class="small text-muted">{{ dados_aba.qtd_despesas }} lançamento{{ '' if dados_aba.qtd_despesas == 1 else 's' }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-md-4">
+        <div class="card h-100">
+            <div class="card-body py-3 d-flex align-items-center justify-content-between gap-2">
+                <div>
+                    <div class="text-muted small fw-semibold text-uppercase">Pagas</div>
+                    <div class="fs-4 fw-bold num text-success">{{ dados_aba.pagas_cent | brl }}</div>
+                </div>
+                <div class="text-end">
+                    {{ seta_variacao(dados_aba.pagas_var_pct, inverter_cor=True) }}
+                    <div class="small text-muted">já quitadas</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-md-4">
+        <div class="card h-100">
+            <div class="card-body py-3 d-flex align-items-center justify-content-between gap-2">
+                <div>
+                    <div class="text-muted small fw-semibold text-uppercase">Pendentes</div>
+                    <div class="fs-4 fw-bold num text-warning">{{ dados_aba.pendentes_cent | brl }}</div>
+                </div>
+                <div class="text-end">
+                    {{ seta_variacao(dados_aba.pendentes_var_pct, inverter_cor=True) }}
+                    <div class="small text-muted">em aberto</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ==================== EVOLUÇÃO + CATEGORIAS ==================== #}
+<div class="row g-3 mb-3">
+    <div class="col-12 col-lg-8">
+        <div class="card h-100">
+            <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2">
+                <h2 class="h6 fw-bold mb-0">
+                    {{ 'Evolução de Despesas' if regime == 'competencia' else 'Evolução das Saídas (Caixa)' }}
+                </h2>
+                <span class="badge badge-neutro">
+                    {{ 'Diário' if serie.granularidade == 'diario' else ('Semanal' if serie.granularidade == 'semanal' else 'Mensal') }}
+                </span>
+            </div>
+            <div class="card-body">
+                <div class="dash-chart-lg">
+                    <canvas id="grafico-despesas-evolucao"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-4">
+        <div class="card h-100">
+            <div class="card-header bg-transparent py-2">
+                <h2 class="h6 fw-bold mb-0">Gastos por Categoria</h2>
+            </div>
+            <div class="card-body">
+                {% if graficos.categorias.rotulos %}
+                    <div class="dash-chart-md">
+                        <canvas id="grafico-despesas-categorias"></canvas>
+                    </div>
+                {% else %}
+                    {{ estado_vazio('Sem despesas no período.', icone='bi-pie-chart') }}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ==================== TOP FORNECEDORES + CATEGORIAS + COMISSÕES ==================== #}
+<div class="row g-3 mb-3">
+    <div class="col-12 col-lg-4">
+        <div class="card h-100">
+            <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2">
+                <h2 class="h6 fw-bold mb-0">Top 5 Fornecedores</h2>
+                <a href="/fornecedores" class="small text-decoration-none">Ver todos</a>
+            </div>
+            <div class="card-body p-0">
+                {% if dados_aba.top_fornecedores %}
+                    <div class="p-3 pb-2 border-bottom">
+                        <div class="dash-chart-sm">
+                            <canvas id="grafico-despesas-fornecedores"></canvas>
+                        </div>
+                    </div>
+                    <table class="table table-hover dash-lista-ranking">
+                        <tbody>
+                            {% for f in dados_aba.top_fornecedores %}
+                                <tr>
+                                    <td class="text-muted">{{ loop.index }}</td>
+                                    <td class="fw-medium">{{ f.nome }}</td>
+                                    <td class="num fw-semibold">{{ f.total_cent | brl }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% else %}
+                    {{ estado_vazio('Sem gastos com fornecedores no período.', icone='bi-truck') }}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-4">
+        <div class="card h-100">
+            <div class="card-header bg-transparent py-2">
+                <h2 class="h6 fw-bold mb-0">Detalhamento por Categoria</h2>
+            </div>
+            <div class="card-body p-0">
+                {% if dados_aba.por_categoria %}
+                    <table class="table table-hover dash-lista-ranking">
+                        <thead>
+                            <tr>
+                                <th>Categoria</th>
+                                <th class="num">%</th>
+                                <th class="num">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for cat in dados_aba.por_categoria %}
+                                <tr>
+                                    <td>
+                                        <div class="fw-medium">{{ cat.nome }}</div>
+                                        <div class="progress dash-barra-progresso mt-1">
+                                            <div class="progress-bar" style="width: {{ cat.percentual }}%"></div>
+                                        </div>
+                                    </td>
+                                    <td class="num text-muted">{{ '%.1f%%' | format(cat.percentual) | replace('.', ',') }}</td>
+                                    <td class="num fw-semibold">{{ cat.total_cent | brl }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% else %}
+                    {{ estado_vazio('Sem categorias no período.', icone='bi-tags') }}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-4">
+        <div class="card h-100">
+            <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2">
+                <h2 class="h6 fw-bold mb-0">Top 5 Comissões</h2>
+                <a href="/comissoes" class="small text-decoration-none">Comissões</a>
+            </div>
+            <div class="card-body p-0">
+                {% if dados_aba.top_comissoes %}
+                    <table class="table table-hover dash-lista-ranking">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Vendedor</th>
+                                <th class="num">Fech.</th>
+                                <th class="num">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for cm in dados_aba.top_comissoes %}
+                                <tr>
+                                    <td class="text-muted">{{ loop.index }}</td>
+                                    <td class="fw-medium">{{ cm.nome }}</td>
+                                    <td class="num">{{ cm.qtd }}</td>
+                                    <td class="num fw-semibold">{{ cm.total_cent | brl }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% else %}
+                    {{ estado_vazio('Sem comissões lançadas no período.', icone='bi-percent') }}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ==================== ÚLTIMAS 8 DESPESAS + PRÓXIMOS 8 VENCIMENTOS ==================== #}
+<div class="row g-3">
+    <div class="col-12 col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2">
+                <h2 class="h6 fw-bold mb-0">Últimas 8 Despesas Lançadas</h2>
+                <a href="/despesas" class="small text-decoration-none">Ver despesas</a>
+            </div>
+            <div class="card-body p-0">
+                {% if dados_aba.ultimas_despesas %}
+                    <div class="table-responsive">
+                        <table class="table table-hover dash-lista-ranking">
+                            <thead>
+                                <tr>
+                                    <th>Data</th>
+                                    <th>Favorecido / Categoria</th>
+                                    <th>Situação</th>
+                                    <th class="num">Valor</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for d in dados_aba.ultimas_despesas %}
+                                    <tr>
+                                        <td class="text-nowrap">{{ d.data_compra | data }}</td>
+                                        <td>
+                                            <div class="fw-medium">{{ d.favorecido }}</div>
+                                            <div class="small text-muted">{{ d.categoria }}{% if d.descricao %} · {{ d.descricao | truncate(34) }}{% endif %}</div>
+                                        </td>
+                                        <td>{{ badge_status(d.status_exibicao) }}</td>
+                                        <td class="num fw-semibold">{{ d.valor_cent | brl }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    {{ estado_vazio('Nenhuma despesa cadastrada.', icone='bi-wallet2') }}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2">
+                <h2 class="h6 fw-bold mb-0">Próximos 8 Vencimentos Pendentes</h2>
+                <a href="/financeiro/pagar" class="small text-decoration-none">Contas a pagar</a>
+            </div>
+            <div class="card-body p-0">
+                {% if dados_aba.proximos_vencimentos %}
+                    <div class="table-responsive">
+                        <table class="table table-hover dash-lista-ranking">
+                            <thead>
+                                <tr>
+                                    <th>Vencimento</th>
+                                    <th>Descrição</th>
+                                    <th class="num">Valor</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for p in dados_aba.proximos_vencimentos %}
+                                    <tr class="{{ 'table-danger' if p.atrasada else '' }}">
+                                        <td class="text-nowrap">
+                                            <div class="fw-semibold {{ 'text-danger' if p.atrasada else '' }}">
+                                                {{ p.vencimento | data }}
+                                            </div>
+                                            {% if p.atrasada %}
+                                                <span class="badge-status badge-status-atrasado mt-1">
+                                                    Atrasado {{ p.dias_atraso }}d
+                                                </span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <div class="fw-medium">{{ p.favorecido }}</div>
+                                            <div class="small text-muted">{{ p.descricao | truncate(48) }}</div>
+                                        </td>
+                                        <td class="num fw-semibold">{{ p.valor_cent | brl }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    {{ estado_vazio('Nenhuma conta pendente a pagar.', icone='bi-check2-circle') }}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>

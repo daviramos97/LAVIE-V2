@@ -12,7 +12,7 @@
 | 6 | Central de pedidos | ✅ concluída | 2026-11-27 |
 | 7 | Despesas + custos fixos | ✅ concluída | 2026-11-27 |
 | 8 | Financeiro + comissões | ✅ concluída | 2026-11-27 |
-| 9 | Dashboard | ⏳ | |
+| 9 | Dashboard | ✅ concluída | 2026-11-27 |
 | 10 | Launcher + sincronização Google Drive | ⏳ | |
 | 11 | Configurações, integridade e virada | ⏳ | |
 
@@ -67,6 +67,8 @@ Depois, abrir `http://127.0.0.1:8765/saude`.
 - **2026-11-27 (Parte 8):** Os serviços financeiros foram organizados em submódulos coesos (`_financeiro_modelos.py`, `_financeiro_parcelas.py`, `_financeiro_fluxo.py`, `_financeiro_previsao.py`, `_financeiro_contas.py` + fachada `financeiro.py`) e os de comissões em `comissoes.py` + `_comissoes_consulta.py`, mantendo todos os arquivos abaixo de 380 linhas.
 - **2026-11-27 (Parte 8):** Na reabertura de fechamento de comissão cuja despesa já foi paga, o modal global de confirmação forte (`confirmacaoModal`) exige digitar `REABRIR`, enviado ao servidor e validado junto a `confirmar_se_paga`.
 - **2026-11-27 (Parte 8):** Para compatibilidade com `modal-dialog-scrollable` e `d-flex` (`!important` do Bootstrap 5.3), modais dinâmicos colocam `data-modal-tamanho` diretamente em `.modal-header`, a barra flutuante de lote usa um wrapper externo com `x-show` sem `d-flex`, e `#offcanvas-conteudo` restringe overflow horizontal (`w-100 overflow-hidden`).
+- **2026-11-27 (Parte 9):** O serviço do Dashboard foi organizado em submódulos pequenos e testáveis (`app/services/dashboard.py` + `_dashboard_periodo.py`, `_dashboard_vendas.py`, `_dashboard_despesas.py`, `_dashboard_resultado.py`, todas as funções abaixo de 70 linhas e todos os arquivos abaixo de 400 linhas). Os dados dos gráficos são pré-convertidos de centavos para reais no servidor e embutidos em `<script id="dashboard-graficos-dados" type="application/json">` dentro da parcial HTMX (zero cálculo monetário em JS e zero requisições AJAX extras).
+- **2026-11-27 (Parte 9):** No DRE Simplificado em Competência, o CMV e o Lucro Bruto (`(subtotal − desconto) − CMV`) são exibidos como bloco gerencial/estimado sobre o custo unitário cadastrado, enquanto o Resultado Líquido segue exatamente `Receita Líquida − Despesas Operacionais` (PROJETO §8.10) para evitar dupla contagem de insumos/embalagens já lançados em Despesas. O gráfico da Curva Pareto exibe os 12 maiores produtos por receita para preservar a escala visual, enquanto a lista/tabela Pareto retorna todos os produtos fechando em `100,0%` no último item.
 
 ---
 
@@ -240,4 +242,31 @@ setup.bat
 .venv\Scripts\python -m pytest
 .venv\Scripts\python -m uvicorn app.main:app --port 8765 --reload
 # abrir /financeiro/pagar, /financeiro/receber, /financeiro/fluxo, /financeiro/previsao, /financeiro/contas, /financeiro/cartoes e /comissoes
+```
+
+### Parte 9 — Dashboard executivo
+
+**O que foi feito:**
+- **Serviço do Dashboard (`app/services/dashboard.py`, `_dashboard_periodo.py`, `_dashboard_vendas.py`, `_dashboard_despesas.py`, `_dashboard_resultado.py`):**
+  - `resolver_periodo(preset, inicio=None, fim=None)` com os 7 presets (`mes_atual`, `mes_anterior`, `ultimos_30d`, `trimestre`, `ano_atual`, `tudo`, `personalizado`) e cálculo automático do período anterior equivalente de mesma duração; `granularidade_eixo(d_ini, d_fim)` (≤ 45d diário `dd/mm`, 46–180d semanal `Sem NN`, > 180d mensal `mm/aaaa`).
+  - `kpis_gerais`: receitas/entradas, despesas/saídas, lucro líquido, margem %, CMV e lucro bruto (em competência), variações vs período anterior (tratando divisão por zero como `None`), pendências globais (a receber/a pagar com vencidos) e estoque (`resumo_estoque`).
+  - `serie_temporal`: buckets ordenados com séries de vendas, despesas, lucro e margem % nos dois regimes (Competência e Caixa).
+  - `aba_vendas`: ticket médio (+ var), total de pedidos (+ var), distribuição por gênero (`Feminino`, `Masculino`, `Unissex`, `Não informado`), top 10 produtos por quantidade e por receita, top 5 vendedores, top 5 clientes e taxa de recompra (clientes únicos do período com ≥ 2 compras ativas no histórico total).
+  - `aba_despesas`: total, pagas e pendentes (+ var), top 5 fornecedores, gastos por categoria, top 5 comissões, últimas 8 despesas lançadas e próximos 8 vencimentos pendentes (destacando atrasados e dias de atraso).
+  - `aba_resultado`: resumo DRE simplificado, ponto de equilíbrio (`max(0, despesas − faturamento)`), lucro médio por pedido, fluxo diário médio e análise Pareto (80/20) com `% individual`, `% acumulado` (fechando em `100,0%` no último item) e classe ABC.
+- **Rotas (`app/routes/dashboard.py`):** `GET /` (página completa aceitando `preset`, `inicio`, `fim`, `regime`, `aba`) e `GET /dashboard/conteudo` (parcial HTMX com header `HX-Push-Url` mantendo a URL de `/` sincronizada).
+- **Frontend (`app/templates/dashboard/`, `app/static/css/dashboard.css`, `app/static/js/componentes/graficos.js`):**
+  - Barra de topo com botões rápidos de período, seletor personalizado (`inicio`/`fim`) e alternador `Competência | Caixa` com tooltip explicativo.
+  - 4 cartões KPI principais (Vendas/Entradas, Despesas/Saídas, Resultado Líquido & Margem — clicáveis para alternar a aba — e Pendências & Estoque com atalhos diretos para Contas a Receber, Contas a Pagar e Estoque).
+  - 3 abas (`Vendas`, `Despesas`, `Resultado`) com gráficos Chart.js locais (`app/static/vendor/chartjs/chart.umd.min.js`), dados embutidos em `<script id="dashboard-graficos-dados" type="application/json">`, ciclo de vida seguro em `htmx:beforeSwap`/`htmx:afterSwap` e re-renderização automática no evento `lavie:tema-alterado`.
+- **Testes, desempenho e validação:**
+  - Criada suíte `tests/test_dashboard.py` cobrindo presets/granularidades, competência vs caixa, exclusão de vendas canceladas em todas as métricas/rankings/CMV/Pareto, divisão por zero na comparação anterior, taxa de recompra, ponto de equilíbrio, Pareto fechando em 100%, conciliação 100% com Pedidos/Despesas/Financeiro/Estoque e todas as rotas/presets/regimes/abas (**162 testes passando**, todos os arquivos ≤ 400 linhas).
+  - Benchmark contra o banco migrado real (`dados_dev/lavie.db`, 2018–2026): **6 ms a 25 ms** (muito abaixo do limite de 300 ms), com conciliação exata ao centavo em `mes_atual`, `ano_atual` e `tudo` (Competência: `R$ 59.321,84` − `R$ 45.841,01` = `R$ 13.480,83`; Caixa: `R$ 57.254,84` − `R$ 43.153,54` = `R$ 14.101,30`).
+  - Validado visual e interativamente no navegador em 1366×800 nos modos claro e escuro (períodos, regimes, todas as 3 abas e todos os gráficos Chart.js): **0 erros de console** e **0 requisições externas**.
+
+**Como testar:**
+```bat
+.venv\Scripts\python -m pytest
+.venv\Scripts\python -m uvicorn app.main:app --port 8765 --reload
+# abrir http://127.0.0.1:8765/ e testar presets de período, Competência/Caixa, as 3 abas e modo escuro
 ```

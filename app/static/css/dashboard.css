@@ -1,0 +1,161 @@
+/* ==========================================================================
+   ERP La Vie en Parfum v2 — Estilos do Dashboard Executivo (Parte 9)
+   ========================================================================== */
+
+.dash-barra-filtros {
+    background-color: var(--lavie-surface);
+    border: 1px solid var(--lavie-borda);
+    border-radius: 0.65rem;
+    box-shadow: var(--lavie-sombra);
+}
+
+.dash-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.dash-preset-btn {
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    padding: 0.28rem 0.72rem;
+}
+
+.dash-regime-grupo .btn {
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 0.3rem 0.75rem;
+}
+
+/* Cartões KPI clicáveis */
+.dash-kpi {
+    border-width: 2px;
+    border-style: solid;
+    border-color: var(--lavie-borda);
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.dash-kpi-clicavel {
+    cursor: pointer;
+}
+
+.dash-kpi-clicavel:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.10);
+}
+
+.dash-kpi.ativo-vendas {
+    border-color: #198754;
+    box-shadow: 0 0 0 3px rgba(25, 135, 84, 0.14);
+}
+
+.dash-kpi.ativo-despesas {
+    border-color: var(--lavie-vinho-titulo);
+    box-shadow: 0 0 0 3px var(--lavie-vinho-suave);
+}
+
+.dash-kpi.ativo-resultado {
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.14);
+}
+
+.dash-kpi-icone {
+    width: 38px;
+    height: 38px;
+    border-radius: 0.55rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    flex-shrink: 0;
+}
+
+.dash-kpi-icone-vendas { background-color: rgba(25, 135, 84, 0.14); color: #198754; }
+.dash-kpi-icone-despesas { background-color: var(--lavie-vinho-suave); color: var(--lavie-vinho-titulo); }
+.dash-kpi-icone-resultado { background-color: rgba(13, 110, 253, 0.14); color: #0d6efd; }
+.dash-kpi-icone-pendencias { background-color: rgba(100, 119, 129, 0.16); color: var(--lavie-cinza); }
+
+.texto-resultado-pos { color: #0d6efd !important; }
+.badge-resultado-pos { background-color: #0d6efd; color: #FFFFFF; }
+
+[data-theme="dark"] .dash-kpi-icone-vendas { background-color: rgba(45, 206, 137, 0.16); color: #3dd598; }
+[data-theme="dark"] .dash-kpi-icone-resultado { background-color: rgba(77, 159, 255, 0.18); color: #6ea8fe; }
+[data-theme="dark"] .texto-resultado-pos { color: #6ea8fe !important; }
+[data-theme="dark"] .badge-resultado-pos { background-color: #2f7cf6; color: #FFFFFF; }
+
+.dash-kpi-valor {
+    font-size: 1.48rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+}
+
+.dash-kpi-detalhe {
+    font-size: 0.78rem;
+    color: var(--lavie-texto-suave);
+}
+
+.dash-pendencia-linha {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    padding: 0.24rem 0;
+    font-size: 0.8rem;
+    text-decoration: none;
+    color: var(--lavie-texto);
+    border-bottom: 1px dashed var(--lavie-borda);
+    min-width: 0;
+}
+
+.dash-pendencia-linha:last-child { border-bottom: 0; }
+.dash-pendencia-linha:hover { color: var(--lavie-vinho-titulo); }
+.dash-pendencia-valor {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    line-height: 1.2;
+    min-width: 0;
+}
+.dash-pendencia-badge {
+    font-size: 0.68rem;
+    font-weight: 600;
+    padding: 0.14rem 0.42rem;
+    margin-top: 2px;
+}
+
+/* Abas do dashboard */
+.dash-abas .nav-link {
+    font-weight: 600;
+    color: var(--lavie-texto-suave);
+    border-radius: 0.5rem 0.5rem 0 0;
+    padding: 0.55rem 1.1rem;
+}
+
+.dash-abas .nav-link.active {
+    background-color: var(--lavie-surface);
+    color: var(--lavie-vinho-titulo);
+    border-color: var(--lavie-borda) var(--lavie-borda) var(--lavie-surface);
+}
+
+/* Containers dos gráficos */
+.dash-chart-lg { position: relative; height: 300px; width: 100%; }
+.dash-chart-md { position: relative; height: 260px; width: 100%; }
+.dash-chart-sm { position: relative; height: 220px; width: 100%; }
+
+/* Tabela DRE */
+.dash-dre-linha td { padding: 0.55rem 0.85rem; }
+.dash-dre-total td {
+    background-color: var(--lavie-surface-alt);
+    font-weight: 700;
+    border-top: 2px solid var(--lavie-borda);
+}
+.dash-dre-informativo td {
+    font-size: 0.88rem;
+    color: var(--lavie-texto-suave);
+}
+
+.dash-lista-ranking td { padding: 0.48rem 0.7rem; font-size: 0.87rem; }
+.dash-barra-progresso { height: 6px; border-radius: 999px; background-color: var(--lavie-surface-alt); }
+.dash-barra-progresso .progress-bar { background-color: var(--lavie-vinho); }
