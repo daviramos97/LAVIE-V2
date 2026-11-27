@@ -1,0 +1,21 @@
+# Ambiente virtual
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Banco de dados e backups
+*.db
+*.db-*
+*.bak
+
+# Configuração local e dados de desenvolvimento
+.env
+dados_dev/
+logs/
+
+# Testes e arquivos temporários
+.pytest_cache/
+scratch/
