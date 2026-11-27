@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block titulo %}La Vie en Parfum — ERP{% endblock %}</title>
+    <link rel="icon" type="image/x-icon" href="/static/img/icone.ico">
+
+    <script>
+        (function () {
+            try {
+                var tema = localStorage.getItem('lavie_tema') === 'dark' ? 'dark' : 'light';
+                document.documentElement.setAttribute('data-theme', tema);
+                document.documentElement.setAttribute('data-bs-theme', tema);
+            } catch (_) {}
+        })();
+    </script>
+
+    <link rel="stylesheet" href="/static/vendor/inter/inter.css">
+    <link rel="stylesheet" href="/static/vendor/bootstrap/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/static/vendor/bootstrap-icons/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="/static/css/app.css">
+    {% block estilos %}{% endblock %}
+</head>
+<body hx-indicator="#indicador-htmx">
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('lavie_sidebar') === 'recolhida') {
+                    document.body.classList.add('sidebar-recolhida');
+                }
+            } catch (_) {}
+        })();
+    </script>
+
+    <div class="lavie-wrapper">
+        <aside id="sidebar" class="lavie-sidebar no-print" aria-label="Menu principal">
+            <a href="/" class="lavie-sidebar-marca">
+                <img src="/static/img/icone.png" alt="La Vie en Parfum">
+                <div>
+                    <span class="lavie-sidebar-marca-nome">La Vie en Parfum</span>
+                    <span class="lavie-sidebar-marca-sub">Gestão ERP</span>
+                </div>
+            </a>
+
+            <nav>
+                <ul class="lavie-nav-lista">
+                    {% for bloco in MENU_GRUPOS %}
+                        {% set itens_visiveis = [] %}
+                        {% for item in bloco.itens %}
+                            {% if not item.get('apenas_dev') or modo_dev() %}
+                                {% set _ = itens_visiveis.append(item) %}
+                            {% endif %}
+                        {% endfor %}
+                        {% if itens_visiveis %}
+                            <li class="lavie-nav-grupo">{{ bloco.grupo }}</li>
+                            {% for item in itens_visiveis %}
+                                {% set ativo = eh_menu_ativo(request.url.path, item) %}
+                                <li>
+                                    <a href="{{ item.url }}"
+                                       class="lavie-nav-link{% if ativo %} ativo{% endif %}"
+                                       {% if ativo %}aria-current="page"{% endif %}>
+                                        <i class="bi {{ item.icone }}" aria-hidden="true"></i>
+                                        <span>{{ item.titulo }}</span>
+                                    </a>
+                                </li>
+                            {% endfor %}
+                        {% endif %}
+                    {% endfor %}
+                </ul>
+            </nav>
+        </aside>
+
+        <div class="lavie-area-principal">
+            <header class="lavie-topbar no-print">
+                <div class="d-flex align-items-center gap-3 min-w-0">
+                    <button type="button"
+                            id="btn-toggle-sidebar"
+                            class="btn btn-sm btn-outline-secondary"
+                            title="Recolher ou expandir menu"
+                            aria-label="Recolher ou expandir menu"
+                            aria-controls="sidebar"
+                            aria-expanded="true">
+                        <i class="bi bi-layout-sidebar-inset"></i>
+                    </button>
+                    <h1 class="lavie-topbar-titulo text-truncate">
+                        {% block titulo_pagina %}{{ titulo_pagina | default('La Vie en Parfum') }}{% endblock %}
+                    </h1>
+                    <span id="indicador-htmx" class="htmx-indicator text-muted small d-inline-flex align-items-center gap-1" aria-live="polite">
+                        <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                        <span>Carregando...</span>
+                    </span>
+                </div>
+
+                <div class="d-flex align-items-center gap-2">
+                    <!-- Espaço reservado para o indicador de sincronização (Parte 10) -->
+                    <div id="indicador-sync" class="d-inline-flex align-items-center" data-sync-slot="true">
+                        {% if modo_dev() %}
+                            <span class="badge text-bg-secondary fw-normal" title="Ambiente de desenvolvimento (sem sincronização)">
+                                <i class="bi bi-laptop me-1"></i>Dev
+                            </span>
+                        {% endif %}
+                    </div>
+
+                    <button type="button"
+                            id="btn-alternar-tema"
+                            class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
+                            title="Alternar tema">
+                        <i class="bi bi-moon-stars-fill" aria-hidden="true"></i>
+                        <span data-tema-rotulo class="d-none d-md-inline">Escuro</span>
+                    </button>
+
+                    <a href="/sair" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1" title="Sair do sistema">
+                        <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                        <span class="d-none d-md-inline">Sair</span>
+                    </a>
+                </div>
+            </header>
+
+            <main id="conteudo-principal" class="lavie-conteudo">
+                {% block conteudo %}{% endblock %}
+            </main>
+        </div>
+    </div>
+
+    {% include "componentes/toast.html" %}
+    {% include "componentes/modal.html" %}
+    {% include "componentes/offcanvas.html" %}
+    {% include "componentes/confirmacao.html" %}
+
+    <script src="/static/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script src="/static/vendor/htmx/htmx.min.js"></script>
+    <script src="/static/js/app.js"></script>
+    <script src="/static/js/componentes/campo_dinheiro.js"></script>
+    <script src="/static/js/componentes/autocomplete.js"></script>
+    <script defer src="/static/vendor/alpine/alpine.min.js"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

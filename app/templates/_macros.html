@@ -1,0 +1,334 @@
+{# Macros reutilizáveis do ERP La Vie en Parfum v2 (PROJETO §9) #}
+
+{% macro campo_texto(nome, label, valor='', tipo='text', placeholder='', erro='', required=False, ajuda='', id_campo='', autocomplete='off') %}
+{% set cid = id_campo or ('campo-' ~ nome) %}
+<div class="mb-3">
+    <label for="{{ cid }}" class="form-label fw-medium">
+        {{ label }}{% if required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}
+    </label>
+    <input id="{{ cid }}"
+           name="{{ nome }}"
+           type="{{ tipo }}"
+           value="{{ valor if valor is not none else '' }}"
+           placeholder="{{ placeholder }}"
+           autocomplete="{{ autocomplete }}"
+           class="form-control{% if erro %} is-invalid{% endif %}"
+           {% if required %}required{% endif %}>
+    {% if erro %}
+        <div class="invalid-feedback">{{ erro }}</div>
+    {% elif ajuda %}
+        <div class="form-text">{{ ajuda }}</div>
+    {% endif %}
+</div>
+{% endmacro %}
+
+
+{% macro campo_dinheiro(nome, label, valor='', placeholder='0,00', erro='', required=False, ajuda='', id_campo='') %}
+{% set cid = id_campo or ('campo-' ~ nome) %}
+<div class="mb-3" x-data="campoDinheiro({{ (valor if valor is not none else '') | string | tojson | forceescape }})">
+    <label for="{{ cid }}" class="form-label fw-medium">
+        {{ label }}{% if required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}
+    </label>
+    <div class="input-group{% if erro %} has-validation{% endif %}">
+        <span class="input-group-text">R$</span>
+        <input id="{{ cid }}"
+               name="{{ nome }}"
+               type="text"
+               inputmode="numeric"
+               x-model="valor"
+               @input="aoDigitar($event)"
+               @paste="aoColar($event)"
+               placeholder="{{ placeholder }}"
+               autocomplete="off"
+               class="form-control text-end num{% if erro %} is-invalid{% endif %}"
+               {% if required %}required{% endif %}>
+        {% if erro %}
+            <div class="invalid-feedback">{{ erro }}</div>
+        {% endif %}
+    </div>
+    {% if not erro and ajuda %}
+        <div class="form-text">{{ ajuda }}</div>
+    {% endif %}
+</div>
+{% endmacro %}
+
+
+{% macro campo_data(nome, label, valor='', erro='', required=False, ajuda='', id_campo='') %}
+{% set cid = id_campo or ('campo-' ~ nome) %}
+<div class="mb-3">
+    <label for="{{ cid }}" class="form-label fw-medium">
+        {{ label }}{% if required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}
+    </label>
+    <input id="{{ cid }}"
+           name="{{ nome }}"
+           type="date"
+           value="{{ valor if valor is not none else '' }}"
+           class="form-control{% if erro %} is-invalid{% endif %}"
+           {% if required %}required{% endif %}>
+    {% if erro %}
+        <div class="invalid-feedback">{{ erro }}</div>
+    {% elif ajuda %}
+        <div class="form-text">{{ ajuda }}</div>
+    {% endif %}
+</div>
+{% endmacro %}
+
+
+{% macro campo_select(nome, label, opcoes, valor='', erro='', required=False, placeholder='Selecione...', ajuda='', id_campo='') %}
+{% set cid = id_campo or ('campo-' ~ nome) %}
+{% set valor_atual = (valor.value if valor is defined and valor is not none and valor.value is defined else (valor if valor is not none else '')) | string %}
+<div class="mb-3">
+    <label for="{{ cid }}" class="form-label fw-medium">
+        {{ label }}{% if required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}
+    </label>
+    <select id="{{ cid }}"
+            name="{{ nome }}"
+            class="form-select{% if erro %} is-invalid{% endif %}"
+            {% if required %}required{% endif %}>
+        {% if placeholder %}
+            <option value="">{{ placeholder }}</option>
+        {% endif %}
+        {% for val, texto in opcoes_select(opcoes) %}
+            <option value="{{ val }}"{% if val == valor_atual %} selected{% endif %}>{{ texto }}</option>
+        {% endfor %}
+    </select>
+    {% if erro %}
+        <div class="invalid-feedback">{{ erro }}</div>
+    {% elif ajuda %}
+        <div class="form-text">{{ ajuda }}</div>
+    {% endif %}
+</div>
+{% endmacro %}
+
+
+{% macro campo_textarea(nome, label, valor='', linhas=3, placeholder='', erro='', required=False, ajuda='', id_campo='') %}
+{% set cid = id_campo or ('campo-' ~ nome) %}
+<div class="mb-3">
+    <label for="{{ cid }}" class="form-label fw-medium">
+        {{ label }}{% if required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}
+    </label>
+    <textarea id="{{ cid }}"
+              name="{{ nome }}"
+              rows="{{ linhas }}"
+              placeholder="{{ placeholder }}"
+              class="form-control{% if erro %} is-invalid{% endif %}"
+              {% if required %}required{% endif %}>{{ valor if valor is not none else '' }}</textarea>
+    {% if erro %}
+        <div class="invalid-feedback">{{ erro }}</div>
+    {% elif ajuda %}
+        <div class="form-text">{{ ajuda }}</div>
+    {% endif %}
+</div>
+{% endmacro %}
+
+
+{% macro campo_check(nome, label, marcado=False, valor='1', erro='', required=False, ajuda='', id_campo='', switch=False) %}
+{% set cid = id_campo or ('campo-' ~ nome) %}
+<div class="mb-3">
+    <div class="form-check{% if switch %} form-switch{% endif %}">
+        <input id="{{ cid }}"
+               name="{{ nome }}"
+               type="checkbox"
+               value="{{ valor }}"
+               class="form-check-input{% if erro %} is-invalid{% endif %}"
+               {% if marcado %}checked{% endif %}
+               {% if required %}required{% endif %}>
+        <label for="{{ cid }}" class="form-check-label">
+            {{ label }}{% if required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}
+        </label>
+        {% if erro %}
+            <div class="invalid-feedback">{{ erro }}</div>
+        {% endif %}
+    </div>
+    {% if not erro and ajuda %}
+        <div class="form-text">{{ ajuda }}</div>
+    {% endif %}
+</div>
+{% endmacro %}
+
+
+{% macro badge_status(status) %}
+{% set codigo = (status.value if status is defined and status is not none and status.value is defined else (status or '')) | string | upper %}
+{% set classe = codigo | lower %}
+{% set texto = status | rotulo %}
+<span class="badge-status badge-status-{{ classe }}">{{ texto or codigo }}</span>
+{% endmacro %}
+
+
+{% macro cartao_kpi(titulo, valor, variacao=None, icone='bi-graph-up', subtitulo='') %}
+<div class="card cartao-kpi h-100">
+    <div class="card-body d-flex flex-column justify-content-between gap-2">
+        <div class="d-flex align-items-start justify-content-between gap-2">
+            <span class="text-muted small fw-semibold text-uppercase">{{ titulo }}</span>
+            <span class="cartao-kpi-icone" aria-hidden="true">
+                <i class="bi {{ icone }}"></i>
+            </span>
+        </div>
+        <div class="cartao-kpi-valor">{{ valor }}</div>
+        <div class="d-flex align-items-center justify-content-between gap-2 small">
+            {% if variacao is not none %}
+                {% set positivo = variacao >= 0 %}
+                <span class="fw-semibold {{ 'text-success' if positivo else 'text-danger' }}">
+                    <i class="bi {{ 'bi-caret-up-fill' if positivo else 'bi-caret-down-fill' }}"></i>
+                    {{ '%+.1f%%' | format(variacao) | replace('.', ',') }}
+                </span>
+            {% else %}
+                <span></span>
+            {% endif %}
+            {% if subtitulo %}
+                <span class="text-muted">{{ subtitulo }}</span>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endmacro %}
+
+
+{% macro barra_filtros(url, alvo, busca='', placeholder='Buscar...', nome_busca='q') %}
+<form class="card mb-3 no-print"
+      hx-get="{{ url }}"
+      hx-target="{{ alvo }}"
+      hx-trigger="submit, input changed delay:300ms from:find input[type='search'], change from:find select, change from:find input[type='date']">
+    <div class="card-body py-2 px-3">
+        <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-4">
+                <label class="form-label small text-muted mb-1" for="filtro-{{ nome_busca }}">Pesquisar</label>
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
+                    <input id="filtro-{{ nome_busca }}"
+                           name="{{ nome_busca }}"
+                           type="search"
+                           value="{{ busca }}"
+                           placeholder="{{ placeholder }}"
+                           class="form-control">
+                </div>
+            </div>
+            {% if caller is defined %}
+                {{ caller() }}
+            {% endif %}
+        </div>
+    </div>
+</form>
+{% endmacro %}
+
+
+{% macro linha_rolagem_infinita(url_proxima, colunas=1, texto='Carregando mais registros...') %}
+{% if colunas > 0 %}
+<tr hx-get="{{ url_proxima }}" hx-trigger="revealed" hx-swap="outerHTML">
+    <td colspan="{{ colunas }}" class="text-center text-muted small py-3">
+        <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+        {{ texto }}
+    </td>
+</tr>
+{% else %}
+<div hx-get="{{ url_proxima }}" hx-trigger="revealed" hx-swap="outerHTML" class="text-center text-muted small py-3">
+    <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+    {{ texto }}
+</div>
+{% endif %}
+{% endmacro %}
+
+
+{% macro estado_vazio(mensagem, icone='bi-inbox', titulo='', acao_texto='', acao_url='', acao_hx_get='', acao_hx_target='#modal-conteudo') %}
+<div class="estado-vazio">
+    <div class="estado-vazio-icone" aria-hidden="true">
+        <i class="bi {{ icone }}"></i>
+    </div>
+    {% if titulo %}
+        <h2 class="h5 fw-bold mb-2">{{ titulo }}</h2>
+    {% endif %}
+    <p class="mb-3">{{ mensagem }}</p>
+    {% if acao_texto and acao_hx_get %}
+        <button type="button"
+                class="btn btn-primary btn-sm"
+                hx-get="{{ acao_hx_get }}"
+                hx-target="{{ acao_hx_target }}">
+            {{ acao_texto }}
+        </button>
+    {% elif acao_texto and acao_url %}
+        <a href="{{ acao_url }}" class="btn btn-primary btn-sm">{{ acao_texto }}</a>
+    {% endif %}
+</div>
+{% endmacro %}
+
+
+{% macro modal(titulo, corpo='', rodape='') %}
+<div class="modal-header">
+    <h5 class="modal-title fw-bold">{{ titulo }}</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+</div>
+<div class="modal-body">
+    {% if caller is defined %}
+        {{ caller() }}
+    {% else %}
+        {{ corpo }}
+    {% endif %}
+</div>
+{% if rodape %}
+<div class="modal-footer">
+    {{ rodape }}
+</div>
+{% endif %}
+{% endmacro %}
+
+
+{% macro confirmacao(rotulo_botao, titulo, texto, url='', metodo='POST', texto_botao='Confirmar', texto_confirmacao='', classe='btn btn-outline-danger btn-sm', icone='bi-trash', alvo='', swap='none') %}
+<button type="button"
+        class="{{ classe }}"
+        data-confirmar-titulo="{{ titulo }}"
+        data-confirmar-texto="{{ texto }}"
+        data-confirmar-botao="{{ texto_botao }}"
+        {% if texto_confirmacao %}data-confirmar-digitar="{{ texto_confirmacao }}"{% endif %}
+        {% if url %}data-confirmar-url="{{ url }}"{% endif %}
+        data-confirmar-metodo="{{ metodo }}"
+        {% if alvo %}data-confirmar-alvo="{{ alvo }}"{% endif %}
+        data-confirmar-swap="{{ swap }}">
+    {% if icone %}<i class="bi {{ icone }} me-1" aria-hidden="true"></i>{% endif %}{{ rotulo_botao }}
+</button>
+{% endmacro %}
+
+
+{% macro autocomplete(nome, url_busca, permitir_criar=False, label='', valor_id='', valor_texto='', placeholder='Digite para buscar...', erro='', required=False, id_campo='') %}
+{% set cid = id_campo or ('autocomplete-' ~ nome) %}
+{% set lista_id = cid ~ '-lista' %}
+<div class="mb-3 lavie-autocomplete"
+     x-data="autocompleteCampo({ valorId: {{ (valor_id or '') | string | tojson | forceescape }}, valorTexto: {{ (valor_texto or '') | string | tojson | forceescape }}, permitirCriar: {{ 'true' if permitir_criar else 'false' }} })"
+     @click.outside="fechar()">
+    {% if label %}
+        <label for="{{ cid }}" class="form-label fw-medium">
+            {{ label }}{% if required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}
+        </label>
+    {% endif %}
+    <input type="hidden" name="{{ nome }}" :value="valorId">
+    <input id="{{ cid }}"
+           name="{{ nome }}_texto"
+           type="text"
+           x-model="valorTexto"
+           @input="aoDigitar()"
+           @keydown.arrow-down.prevent="mover(1)"
+           @keydown.arrow-up.prevent="mover(-1)"
+           @keydown.enter.prevent="confirmarAtivo()"
+           @keydown.escape="fechar()"
+           placeholder="{{ placeholder }}"
+           autocomplete="off"
+           role="combobox"
+           :aria-expanded="String(aberto)"
+           aria-controls="{{ lista_id }}"
+           class="form-control{% if erro %} is-invalid{% endif %}"
+           hx-get="{{ url_busca }}{% if '?' in url_busca %}&{% else %}?{% endif %}permitir_criar={{ '1' if permitir_criar else '0' }}"
+           hx-trigger="input changed delay:220ms, focus"
+           hx-target="#{{ lista_id }}"
+           hx-params="{{ nome }}_texto"
+           hx-vals='js:{"q": document.getElementById("{{ cid }}").value}'
+           {% if required %}required{% endif %}>
+    {% if erro %}
+        <div class="invalid-feedback">{{ erro }}</div>
+    {% endif %}
+    <ul id="{{ lista_id }}"
+        x-ref="lista"
+        x-show="aberto"
+        x-cloak
+        role="listbox"
+        class="lavie-autocomplete-lista"></ul>
+</div>
+{% endmacro %}

@@ -1,4 +1,4 @@
-"""Ponto de entrada da aplicação FastAPI."""
+"""Ponto de entrada da aplicação FastAPI: lifespan, middlewares, erros e routers."""
 
 from __future__ import annotations
 
@@ -7,22 +7,109 @@ from contextlib import asynccontextmanager
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi import Depends, FastAPI, Request, Response
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
+from starlette.middleware.sessions import SessionMiddleware
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.config import settings
-from app.db import get_db
+from app.db import SessionLocal, criar_engine, get_db
 from app.erros import NaoEncontradoError, RegraNegocioError
 from app.migrar import aplicar_migracoes
+from app.routes import (
+    auth,
+    clientes,
+    comissoes,
+    configuracoes,
+    custos_fixos,
+    dashboard,
+    despesas,
+    estoque,
+    financeiro,
+    fornecedores,
+    pdv,
+    pedidos,
+    produtos,
+    sistema,
+    vendedores,
+)
+from app.services.auth import garantir_config_auth
 from app.web import eh_htmx, toast
 
 logger = logging.getLogger(__name__)
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
+
+_CAMINHOS_PUBLICOS = ("/login", "/saude")
+
+
+def _eh_rota_publica(caminho: str) -> bool:
+    return caminho in _CAMINHOS_PUBLICOS or caminho == "/static" or caminho.startswith("/static/")
+
+
+class _SessaoBancoMiddleware:
+    """Envolve SessionMiddleware (itsdangerous) usando a secret_key do banco de dados."""
+
+    def __init__(self, app_asgi: ASGIApp, fastapi_app: FastAPI) -> None:
+        self._app_asgi = app_asgi
+        self._fastapi_app = fastapi_app
+        self._chave_cache: str | None = None
+        self._middleware: SessionMiddleware | None = None
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] not in ("http", "websocket"):
+            await self._app_asgi(scope, receive, send)
+            return
+
+        chave = getattr(self._fastapi_app.state, "secret_key", None)
+        if not chave:
+            raise RuntimeError("secret_key não inicializada no startup da aplicação.")
+
+        if self._middleware is None or self._chave_cache != chave:
+            self._chave_cache = chave
+            self._middleware = SessionMiddleware(
+                self._app_asgi,
+                secret_key=chave,
+                session_cookie="lavie_sessao",
+                max_age=None,
+                same_site="strict",
+                https_only=False,
+            )
+
+        await self._middleware(scope, receive, send)
+
+
+class _AutenticacaoMiddleware:
+    """Exige sessão autenticada em todas as rotas, exceto /login, /static e /saude."""
+
+    def __init__(self, app_asgi: ASGIApp) -> None:
+        self._app_asgi = app_asgi
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self._app_asgi(scope, receive, send)
+            return
+
+        caminho = scope.get("path", "")
+        if _eh_rota_publica(caminho):
+            await self._app_asgi(scope, receive, send)
+            return
+
+        sessao = scope.get("session") or {}
+        if sessao.get("autenticado") is True:
+            await self._app_asgi(scope, receive, send)
+            return
+
+        request = Request(scope, receive=receive)
+        if eh_htmx(request):
+            resposta: Response = Response(status_code=401, headers={"HX-Redirect": "/login"})
+        else:
+            resposta = RedirectResponse(url="/login", status_code=303)
+        await resposta(scope, receive, send)
 
 
 def configurar_logging() -> None:
@@ -55,18 +142,62 @@ def configurar_logging() -> None:
     raiz._lavie_configurado = True  # type: ignore[attr-defined]
 
 
+def _inicializar_config_auth(db_path: Path) -> str:
+    """Garante secret_key e senha_hash no banco ativo (inclusive bancos de teste)."""
+    if Path(db_path).resolve() == Path(settings.db_path).resolve():
+        sessao = SessionLocal()
+        try:
+            return garantir_config_auth(sessao)
+        finally:
+            sessao.close()
+
+    eng_temp = criar_engine(db_path)
+    SessaoTemp = sessionmaker(bind=eng_temp, autoflush=False, autocommit=False, expire_on_commit=False)
+    sessao = SessaoTemp()
+    try:
+        return garantir_config_auth(sessao)
+    finally:
+        sessao.close()
+        eng_temp.dispose()
+
+
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(fastapi_app: FastAPI):
     configurar_logging()
-    db_path = getattr(app.state, "db_path", settings.db_path)
+    db_path = Path(getattr(fastapi_app.state, "db_path", settings.db_path))
     versao = aplicar_migracoes(db_path)
-    app.state.versao_schema = versao
+    fastapi_app.state.versao_schema = versao
+    fastapi_app.state.secret_key = _inicializar_config_auth(db_path)
     logger.info("Aplicação iniciada (modo=%s, schema=v%d, banco=%s)", settings.modo, versao, db_path)
     yield
 
 
 app = FastAPI(title="ERP La Vie en Parfum", lifespan=lifespan)
+
+# Ordem: Autenticação (interno) -> Sessão (externo, executa primeiro)
+app.add_middleware(_AutenticacaoMiddleware)
+app.add_middleware(_SessaoBancoMiddleware, fastapi_app=app)
+
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+for _router in (
+    auth.router,
+    dashboard.router,
+    pdv.router,
+    pedidos.router,
+    produtos.router,
+    estoque.router,
+    clientes.router,
+    vendedores.router,
+    fornecedores.router,
+    despesas.router,
+    custos_fixos.router,
+    financeiro.router,
+    comissoes.router,
+    configuracoes.router,
+    sistema.router,
+):
+    app.include_router(_router)
 
 
 @app.exception_handler(RegraNegocioError)

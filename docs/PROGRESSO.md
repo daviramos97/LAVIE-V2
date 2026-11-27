@@ -6,7 +6,7 @@
 |---|---|---|---|
 | 1 | Fundação técnica | ✅ concluída | 2026-11-26 |
 | 2 | Migração dos dados legados | ✅ concluída | 2026-11-26 |
-| 3 | Interface base + login | ⏳ | |
+| 3 | Interface base + login | ✅ concluída | 2026-11-26 |
 | 4 | Cadastros | ⏳ | |
 | 5 | Vendas: núcleo + PDV | ⏳ | |
 | 6 | Central de pedidos | ⏳ | |
@@ -45,13 +45,15 @@ Depois, abrir `http://127.0.0.1:8765/saude`.
 - **2026-11-26 (Parte 2):** Definido algoritmo de hash de senha em `app/services/auth.py` (`hashlib.scrypt` com salt aleatório de 16 bytes, formato `scrypt$N$r$p$salt$hash`) para reutilização na Parte 3.
 - **2026-11-26 (Parte 2):** Em custos fixos legados com competência duplicada (`Recarga Vivo` Ref. `11/2026`, despesas `#583` e `#587`), o primeiro registro recebe `custo_fixo_id` e o duplicado mantém `tipo='FIXA'` e `competencia='2026-11'` com `custo_fixo_id=NULL` para respeitar `UNIQUE(custo_fixo_id, competencia)` sem perder a despesa.
 - **2026-11-26 (Parte 2):** Aprovadas pelo usuário e salvas em `scripts/mapa_legado.json` as correções dos 5 fornecedores com encoding quebrado (`Cartão de visita`, `Decoração (evento)`, `Essência`, `Honorários Lari`, `Juros máquina`) e a unificação de `Adesivo (200uni)`/`Adesivo (23uni)`/`Adesivos p/ Hidratante` → `Adesivos` e `CH Woman` → `Essência CH Woman`.
+- **2026-11-26 (Parte 3):** Bibliotecas front-end fixadas em `app/static/vendor/` (zero CDN): Bootstrap `5.3.3`, Bootstrap Icons `1.11.3`, HTMX `2.0.4`, Alpine.js `3.14.9`, Chart.js `4.4.8` e fonte Inter (`@fontsource-variable/inter` `5.2.5`, `latin` + `latin-ext` `.woff2`).
+- **2026-11-26 (Parte 3):** Serialização de `HX-Trigger` em `app/web.py` usa `json.dumps(..., ensure_ascii=True)` para manter headers HTTP 100% ASCII-safe com mensagens acentuadas em PT-BR (decodificadas automaticamente pelo `JSON.parse()` do HTMX).
+- **2026-11-26 (Parte 3):** `SessionMiddleware` (`itsdangerous`) é envolvido por `_SessaoBancoMiddleware` em `app/main.py` para usar a `secret_key` carregada/criada no banco ativo durante o `lifespan` (cookie de sessão `lavie_sessao`, `max_age=None`, `same_site="strict"`).
 
 ---
 
 ## Pendências / ideias para depois
 
 - Na execução do `pytest`, o Starlette 1.10 emite `StarletteDeprecationWarning` sugerindo `httpx2` em vez de `httpx`; mantido `httpx` conforme a Stack definida em `PROJETO.md §3` (avaliar apenas se o usuário aprovar troca futura).
-- `secret_key` na tabela `config` será gerado automaticamente no primeiro start na Parte 3 (`senha_hash` já populada pela migração para `lavie123`).
 - `cartoes_credito.dia_fechamento` e `dia_vencimento` foram migrados como `NULL` e deverão ser configurados pelo usuário após a Parte 4.
 
 ---
@@ -97,4 +99,23 @@ setup.bat
 ```bat
 .venv\Scripts\python -m pytest
 .venv\Scripts\python scripts\migrar_legado.py --origem "G:\Meu Drive\SISTEMA LAVIE\sistema.db" --destino dados_dev\lavie.db --forcar
+```
+
+### Parte 3 — Interface base, design system e login
+
+**O que foi feito:**
+- Copiadas imagens da marca do legado para `app/static/img/` (`logo.png`, `icone.png`, `icone.ico`) e baixadas todas as dependências locais em `app/static/vendor/` (Bootstrap `5.3.3`, Bootstrap Icons `1.11.3`, HTMX `2.0.4`, Alpine.js `3.14.9`, Chart.js `4.4.8`, Inter Variable `5.2.5`).
+- Criado o design system em `app/static/css/app.css` e `app/static/css/login.css` com tokens da marca (`#F4EDE5`, `#870812`, `#647781`) em `:root` e `[data-theme="dark"]`, badges de status com cores fixas, sidebar recolhível, foco visível e `@media print`.
+- Criados `app/templates/base.html`, `app/templates/_macros.html` e parciais em `app/templates/componentes/` (`toast.html`, `modal.html`, `offcanvas.html`, `confirmacao.html`, `autocomplete_lista.html`, `em_construcao.html`), cobrindo campos (`campo_texto`, `campo_dinheiro`, `campo_data`, `campo_select`, `campo_textarea`, `campo_check`), `badge_status`, `cartao_kpi`, `barra_filtros`, `linha_rolagem_infinita`, `estado_vazio`, `modal`, `confirmacao` (simples e forte) e `autocomplete`.
+- Criados `app/static/js/app.js` (configuração HTMX para 422/500, toasts, modal/offcanvas, confirmação, tema persistente e sidebar recolhível), `app/static/js/componentes/campo_dinheiro.js`, `app/static/js/componentes/autocomplete.js` e `app/static/js/login.js` (rastro de pincel do mouse).
+- Completado `app/web.py` (`render` com suporte a parcial HTMX, `toast`, `fechar_modal`, `fechar_offcanvas`, `resposta_erro_formulario`, `opcoes_select` e estrutura do menu).
+- Implementados autenticação e sessão: `app/services/auth.py` (`gerar_hash`/`gerar_hash_senha`, `verificar_senha`, `garantir_config_auth`, bloqueio de 30s após 5 erros seguidos), `SessionMiddleware` (`itsdangerous`, cookie de sessão `same_site="strict"`), middleware de proteção de rotas (com `HX-Redirect: /login` para HTMX) e rotas `GET/POST /login`, `GET /sair` (`app/routes/auth.py`).
+- Criados routers-esqueleto ("Em construção") em `app/routes/` para todos os itens do menu e vitrine interativa `GET /sistema/componentes` (disponível apenas em `MODO=dev`).
+- Criadas suítes `tests/test_auth.py` e `tests/test_interface.py` (94 testes passando; todos os arquivos abaixo de 400 linhas; validado visualmente no navegador com `dados_dev/lavie.db`, 0 erros de console e 0 requisições externas).
+
+**Como testar:**
+```bat
+.venv\Scripts\python -m pytest
+.venv\Scripts\python -m uvicorn app.main:app --port 8765 --reload
+# abrir http://127.0.0.1:8765/ (senha padrão: lavie123) e navegar até /sistema/componentes
 ```

@@ -1,0 +1,18 @@
+<div class="offcanvas-header border-bottom">
+    <h5 class="offcanvas-title fw-bold" id="offcanvas-titulo">Detalhes do Pedido (Exemplo)</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"></button>
+</div>
+<div class="offcanvas-body">
+    <p class="small text-muted">O offcanvas lateral será usado para exibir detalhes de pedidos, clientes, despesas e extratos sem sair da lista.</p>
+    <dl class="row small mb-4">
+        <dt class="col-5 text-muted">Pedido</dt>
+        <dd class="col-7 fw-semibold">{{ 910 | pedido }}</dd>
+        <dt class="col-5 text-muted">Data</dt>
+        <dd class="col-7">{{ '2026-11-26' | data }}</dd>
+        <dt class="col-5 text-muted">Total</dt>
+        <dd class="col-7 fw-semibold">{{ 24990 | brl }}</dd>
+    </dl>
+    <button type="button" class="btn btn-outline-primary btn-sm" hx-post="/sistema/componentes/fechar-offcanvas" hx-swap="none">
+        Fechar via servidor (HX-Trigger)
+    </button>
+</div>

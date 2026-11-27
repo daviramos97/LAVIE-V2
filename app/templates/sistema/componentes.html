@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% from "_macros.html" import
+    campo_texto, campo_dinheiro, campo_data, campo_select, campo_textarea, campo_check,
+    badge_status, cartao_kpi, barra_filtros, linha_rolagem_infinita, estado_vazio,
+    confirmacao, autocomplete
+%}
+
+{% block titulo %}Componentes — La Vie en Parfum{% endblock %}
+
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+    <div>
+        <h2 class="h4 fw-bold texto-vinho mb-1">Vitrine de Componentes (Dev)</h2>
+        <p class="text-muted mb-0 small">Guia vivo das macros, tokens visuais, HTMX e Alpine.js disponíveis para todas as telas.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button"
+                class="btn btn-primary btn-sm"
+                hx-get="/sistema/componentes/modal-demo"
+                hx-target="#modal-conteudo">
+            <i class="bi bi-window-stack me-1"></i>Abrir Modal HTMX
+        </button>
+        <button type="button"
+                class="btn btn-outline-primary btn-sm"
+                hx-get="/sistema/componentes/offcanvas-demo"
+                hx-target="#offcanvas-conteudo">
+            <i class="bi bi-layout-sidebar-reverse me-1"></i>Abrir Offcanvas
+        </button>
+    </div>
+</div>
+
+<!-- 1. Cartões KPI -->
+<section class="mb-4">
+    <h3 class="h6 text-uppercase text-muted fw-bold mb-3">1. Cartões KPI</h3>
+    <div class="row g-3">
+        <div class="col-12 col-md-4">
+            {{ cartao_kpi('Faturamento do mês', 1245080 | brl, variacao=14.6, icone='bi-cash-coin', subtitulo='48 pedidos') }}
+        </div>
+        <div class="col-12 col-md-4">
+            {{ cartao_kpi('Despesas', 418025 | brl, variacao=-6.2, icone='bi-wallet2', subtitulo='12 lançamentos') }}
+        </div>
+        <div class="col-12 col-md-4">
+            {{ cartao_kpi('Lucro líquido', 827055 | brl, variacao=22.4, icone='bi-graph-up-arrow', subtitulo='Margem 66,4%') }}
+        </div>
+    </div>
+</section>
+
+<!-- 2. Badges de status -->
+<section class="card mb-4">
+    <div class="card-body">
+        <h3 class="h6 text-uppercase text-muted fw-bold mb-3">2. Badges de Status (cores fixas)</h3>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            {% for status in badges_demo %}
+                {{ badge_status(status) }}
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<!-- 3. Toasts e Modal de confirmação -->
+<section class="row g-3 mb-4">
+    <div class="col-12 col-lg-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h3 class="h6 text-uppercase text-muted fw-bold mb-3">3. Toasts (via HX-Trigger)</h3>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-sm btn-success" hx-post="/sistema/componentes/toast/sucesso" hx-swap="none">Sucesso</button>
+                    <button type="button" class="btn btn-sm btn-danger" hx-post="/sistema/componentes/toast/erro" hx-swap="none">Erro</button>
+                    <button type="button" class="btn btn-sm btn-warning" hx-post="/sistema/componentes/toast/aviso" hx-swap="none">Aviso</button>
+                    <button type="button" class="btn btn-sm btn-info" hx-post="/sistema/componentes/toast/info" hx-swap="none">Info</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h3 class="h6 text-uppercase text-muted fw-bold mb-3">4. Modal Único de Confirmação</h3>
+                <div class="d-flex flex-wrap gap-2">
+                    {{ confirmacao(
+                        rotulo_botao='Confirmação simples',
+                        titulo='Desativar produto?',
+                        texto='O produto deixará de aparecer no PDV, mas permanece no histórico de vendas.',
+                        url='/sistema/componentes/confirmar-demo',
+                        texto_botao='Desativar',
+                        classe='btn btn-sm btn-outline-danger',
+                        icone='bi-slash-circle'
+                    ) }}
+                    {{ confirmacao(
+                        rotulo_botao='Exclusão forte (digitar texto)',
+                        titulo='Excluir pedido PED-0910?',
+                        texto='Esta ação é irreversível e estornará o estoque dos itens deste pedido.',
+                        url='/sistema/componentes/confirmar-demo',
+                        texto_botao='Excluir definitivamente',
+                        texto_confirmacao='PED-0910',
+                        classe='btn btn-sm btn-danger',
+                        icone='bi-exclamation-triangle'
+                    ) }}
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 5. Formulário completo + Autocomplete + 422 -->
+<section class="card mb-4">
+    <div class="card-body">
+        <h3 class="h6 text-uppercase text-muted fw-bold mb-3">5. Campos de Formulário, Dinheiro BR, Autocomplete e 422</h3>
+        <div id="demo-formulario-container">
+            {% include "sistema/_demo_formulario.html" %}
+        </div>
+    </div>
+</section>
+
+<!-- 6. Barra de filtros + Rolagem infinita -->
+<section class="mb-4">
+    <h3 class="h6 text-uppercase text-muted fw-bold mb-3">6. Barra de Filtros e Rolagem Infinita</h3>
+    {% call barra_filtros('/sistema/componentes/tabela', '#demo-tabela-corpo', placeholder='Filtrar perfumes da demonstração...') %}
+        <div class="col-12 col-md-3">
+            <label class="form-label small text-muted mb-1" for="filtro-genero">Gênero</label>
+            <select id="filtro-genero" name="genero" class="form-select form-select-sm">
+                <option value="">Todos</option>
+                {% for val, rot in opcoes_select(Genero) %}
+                    <option value="{{ val }}">{{ rot }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    {% endcall %}
+
+    <div class="card overflow-hidden">
+        <div class="table-responsive" style="max-height: 280px;">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Código</th>
+                        <th>Fragrância</th>
+                        <th>Gênero</th>
+                        <th class="num">Preço</th>
+                    </tr>
+                </thead>
+                <tbody id="demo-tabela-corpo">
+                    {% include "sistema/_demo_linhas.html" %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<!-- 7. Estado vazio -->
+<section class="card">
+    <div class="card-body">
+        <h3 class="h6 text-uppercase text-muted fw-bold mb-2">7. Estado Vazio</h3>
+        {{ estado_vazio(
+            mensagem='Nenhum registro encontrado para os filtros aplicados.',
+            icone='bi-search',
+            titulo='Nada por aqui',
+            acao_texto='Abrir modal de exemplo',
+            acao_hx_get='/sistema/componentes/modal-demo'
+        ) }}
+    </div>
+</section>
+{% endblock %}

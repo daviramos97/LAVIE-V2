@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Entrar — La Vie en Parfum</title>
+    <link rel="icon" type="image/x-icon" href="/static/img/icone.ico">
+
+    <script>
+        (function () {
+            try {
+                var tema = localStorage.getItem('lavie_tema') === 'dark' ? 'dark' : 'light';
+                document.documentElement.setAttribute('data-theme', tema);
+                document.documentElement.setAttribute('data-bs-theme', tema);
+            } catch (_) {}
+        })();
+    </script>
+
+    <link rel="stylesheet" href="/static/vendor/inter/inter.css">
+    <link rel="stylesheet" href="/static/vendor/bootstrap/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/static/vendor/bootstrap-icons/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="/static/css/app.css">
+    <link rel="stylesheet" href="/static/css/login.css">
+</head>
+<body class="login-pagina">
+    <div class="login-decoracao-1" aria-hidden="true"></div>
+    <div class="login-decoracao-2" aria-hidden="true"></div>
+    <canvas id="rastro-canvas" aria-hidden="true"></canvas>
+
+    <main class="login-cartao">
+        <img src="/static/img/logo.png" alt="La Vie en Parfum" class="login-logo">
+        <div class="login-subtitulo">Sistema de Gestão (ERP)</div>
+
+        <form method="post" action="/login" autocomplete="off" class="text-start">
+            <div class="mb-3">
+                <label for="campo-senha" class="form-label fw-medium">
+                    <i class="bi bi-lock me-1" aria-hidden="true"></i>Senha de acesso
+                </label>
+                <input id="campo-senha"
+                       name="senha"
+                       type="password"
+                       class="form-control form-control-lg{% if erro %} is-invalid{% endif %}"
+                       placeholder="Digite sua senha"
+                       autocomplete="current-password"
+                       autofocus
+                       required>
+                {% if erro %}
+                    <div class="invalid-feedback d-block mt-2">
+                        <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>{{ erro }}
+                    </div>
+                {% endif %}
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg w-100 mt-2">
+                Entrar <i class="bi bi-box-arrow-in-right ms-1" aria-hidden="true"></i>
+            </button>
+        </form>
+    </main>
+
+    <script src="/static/js/login.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{% from "_macros.html" import modal, campo_texto %}
+{% call modal('Exemplo de Modal HTMX') %}
+    <form hx-post="/sistema/componentes/modal-demo" hx-target="#modal-conteudo" hx-swap="innerHTML">
+        <p class="small text-muted">Este modal foi carregado via HTMX e será fechado pelo servidor usando <code>fechar_modal()</code>.</p>
+        {{ campo_texto('apelido', 'Nome de teste', valor=apelido | default(''), placeholder='Digite qualquer texto', erro=erro | default(''), required=True) }}
+        <div class="d-flex justify-content-end gap-2 mt-3">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+            <button type="submit" class="btn btn-primary btn-sm">Salvar e fechar</button>
+        </div>
+    </form>
+{% endcall %}

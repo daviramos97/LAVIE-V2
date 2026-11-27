@@ -1,0 +1,16 @@
+{% from "_macros.html" import linha_rolagem_infinita %}
+{% for item in itens %}
+<tr>
+    <td class="fw-semibold">{{ item.codigo }}</td>
+    <td>{{ item.nome }}</td>
+    <td>{{ item.genero | rotulo }}</td>
+    <td class="num">{{ item.preco_cent | brl }}</td>
+</tr>
+{% else %}
+<tr>
+    <td colspan="4" class="text-center text-muted py-4">Nenhum item encontrado para o filtro.</td>
+</tr>
+{% endfor %}
+{% if url_proxima %}
+    {{ linha_rolagem_infinita(url_proxima, colunas=4) }}
+{% endif %}

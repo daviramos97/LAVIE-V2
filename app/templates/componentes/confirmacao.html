@@ -1,0 +1,45 @@
+<div class="modal fade"
+     id="modal-confirmacao"
+     tabindex="-1"
+     aria-labelledby="modal-confirmacao-titulo"
+     aria-hidden="true"
+     x-data="confirmacaoModal()"
+     @lavie:abrir-confirmacao.window="abrir($event.detail)">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-bottom-0 pb-1">
+                <h5 class="modal-title d-flex align-items-center gap-2 text-danger" id="modal-confirmacao-titulo">
+                    <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                    <span x-text="titulo"></span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body pt-2">
+                <p class="mb-3" x-text="texto"></p>
+
+                <template x-if="textoConfirmacao">
+                    <div class="p-3 rounded border bg-body-tertiary">
+                        <label for="input-confirmacao-forte" class="form-label small fw-semibold mb-1">
+                            Para confirmar, digite exatamente <code x-text="textoConfirmacao"></code>:
+                        </label>
+                        <input id="input-confirmacao-forte"
+                               type="text"
+                               class="form-control"
+                               x-model="digitado"
+                               :placeholder="textoConfirmacao"
+                               autocomplete="off"
+                               @keydown.enter.prevent="executar()">
+                    </div>
+                </template>
+            </div>
+            <div class="modal-footer border-top-0 pt-0">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button"
+                        class="btn btn-danger"
+                        :disabled="!podeConfirmar"
+                        @click="executar()"
+                        x-text="textoBotao"></button>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,38 @@
+{% if itens or (permitir_criar and termo) %}
+    {% for item in itens %}
+        <li>
+            <button type="button"
+                    class="lavie-autocomplete-item"
+                    data-autocomplete-opcao
+                    data-id="{{ item.id }}"
+                    data-nome="{{ item.nome }}"
+                    data-criar="0"
+                    role="option"
+                    @mousedown.prevent="selecionar($el.dataset.id, $el.dataset.nome, false)"
+                    @click="selecionar($el.dataset.id, $el.dataset.nome, false)">
+                <span>{{ item.nome }}</span>
+                {% if item.detalhe %}
+                    <small class="text-muted ms-2">{{ item.detalhe }}</small>
+                {% endif %}
+            </button>
+        </li>
+    {% endfor %}
+    {% if permitir_criar and termo and not existe_exato %}
+        <li{% if itens %} class="border-top mt-1 pt-1"{% endif %}>
+            <button type="button"
+                    class="lavie-autocomplete-item fw-semibold texto-vinho"
+                    data-autocomplete-opcao
+                    data-id=""
+                    data-nome="{{ termo }}"
+                    data-criar="1"
+                    role="option"
+                    @mousedown.prevent="selecionar('', $el.dataset.nome, true)"
+                    @click="selecionar('', $el.dataset.nome, true)">
+                <span><i class="bi bi-plus-circle me-1"></i> Criar "{{ termo }}"</span>
+                <small class="text-muted">Novo</small>
+            </button>
+        </li>
+    {% endif %}
+{% elif termo %}
+    <li class="px-3 py-2 text-muted small">Nenhum resultado para "{{ termo }}".</li>
+{% endif %}

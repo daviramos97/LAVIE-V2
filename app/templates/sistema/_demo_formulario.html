@@ -1,0 +1,46 @@
+{% from "_macros.html" import
+    campo_texto, campo_dinheiro, campo_data, campo_select, campo_textarea, campo_check, autocomplete
+%}
+<form hx-post="/sistema/componentes/formulario"
+      hx-target="#demo-formulario-container"
+      hx-swap="innerHTML">
+    <div class="row g-3">
+        <div class="col-12 col-md-4">
+            {{ campo_texto('nome', 'Nome do item', valor=form.nome, placeholder='Ex.: Sauvage 100ml', erro=erros.get('nome', ''), required=True) }}
+        </div>
+        <div class="col-12 col-md-4">
+            {{ campo_dinheiro('valor', 'Preço de venda', valor=form.valor, erro=erros.get('valor', ''), required=True, ajuda='Digite apenas números; o servidor converte para centavos.') }}
+        </div>
+        <div class="col-12 col-md-4">
+            {{ campo_data('data_ref', 'Data de referência', valor=form.data_ref, erro=erros.get('data_ref', '')) }}
+        </div>
+        <div class="col-12 col-md-4">
+            {{ campo_select('forma_pagamento', 'Forma de pagamento', FormaPagamento, valor=form.forma_pagamento, erro=erros.get('forma_pagamento', ''), required=True) }}
+        </div>
+        <div class="col-12 col-md-4">
+            {{ campo_select('genero', 'Gênero', Genero, valor=form.genero, erro=erros.get('genero', '')) }}
+        </div>
+        <div class="col-12 col-md-4">
+            {{ autocomplete('fornecedor_id', '/sistema/componentes/autocomplete', permitir_criar=True, label='Fornecedor (autocomplete)', valor_id=form.fornecedor_id, valor_texto=form.fornecedor_texto, placeholder='Digite "NY" ou um novo nome...') }}
+        </div>
+        <div class="col-12">
+            {{ campo_textarea('observacoes', 'Observações', valor=form.observacoes, linhas=2, placeholder='Notas adicionais...', erro=erros.get('observacoes', '')) }}
+        </div>
+        <div class="col-12">
+            {{ campo_check('recebido_agora', 'Recebido agora (switch)', marcado=form.recebido_agora, switch=True, ajuda='Exemplo de checkbox em formato switch.') }}
+        </div>
+    </div>
+
+    {% if resultado %}
+        <div class="alert alert-success py-2 small mb-3">
+            <i class="bi bi-check-circle-fill me-1"></i>{{ resultado }}
+        </div>
+    {% endif %}
+
+    <div class="d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-primary btn-sm">
+            <i class="bi bi-check-lg me-1"></i>Validar no servidor
+        </button>
+        <span class="text-muted small align-self-center">Dica: deixe o nome vazio ou preço 0,00 para ver o retorno 422 inline.</span>
+    </div>
+</form>

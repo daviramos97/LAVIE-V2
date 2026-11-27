@@ -12,6 +12,14 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.db import criar_engine, get_db
 from app.main import app
 from app.migrar import aplicar_migracoes
+from app.services.auth import SENHA_INICIAL, limpar_tentativas_login
+
+
+@pytest.fixture(autouse=True)
+def _limpar_bloqueio_login() -> Generator[None, None, None]:
+    limpar_tentativas_login()
+    yield
+    limpar_tentativas_login()
 
 
 @pytest.fixture()
@@ -67,4 +75,14 @@ def client(db_path: Path) -> Generator[TestClient, None, None]:
         app.dependency_overrides.clear()
         if hasattr(app.state, "db_path"):
             delattr(app.state, "db_path")
+        if hasattr(app.state, "secret_key"):
+            delattr(app.state, "secret_key")
         engine.dispose()
+
+
+@pytest.fixture()
+def client_autenticado(client: TestClient) -> TestClient:
+    """TestClient já autenticado com a senha inicial padrão."""
+    resp = client.post("/login", data={"senha": SENHA_INICIAL}, follow_redirects=False)
+    assert resp.status_code == 303
+    return client
