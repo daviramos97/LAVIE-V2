@@ -356,6 +356,32 @@ body.sidebar-recolhida .lavie-sidebar {
     font-weight: 500;
 }
 
+/* Indicador de sincronização (topbar) */
+.sync-pilula {
+    background-color: var(--lavie-surface-alt);
+    color: var(--lavie-texto);
+    border: 1px solid var(--lavie-borda);
+    border-radius: 999px;
+    padding: 0.28rem 0.72rem;
+    font-size: 0.78rem;
+    font-weight: 500;
+}
+.sync-pilula:hover, .sync-pilula:focus-visible {
+    background-color: var(--lavie-surface);
+    color: var(--lavie-texto);
+    border-color: var(--lavie-vinho-titulo);
+}
+.sync-ponto { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+.sync-ponto-ok { background-color: #198754; }
+.sync-ponto-salvando { background-color: #ffc107; }
+.sync-ponto-erro { background-color: #dc3545; }
+.sync-menu {
+    min-width: 265px;
+    background-color: var(--lavie-surface);
+    color: var(--lavie-texto);
+    border-color: var(--lavie-borda);
+}
+
 /* Impressão base (@media print) */
 @media print {
     body { background: #FFFFFF !important; color: #000000 !important; }

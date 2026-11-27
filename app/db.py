@@ -2,15 +2,47 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
+import logging
 from pathlib import Path
+import threading
 
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import settings
 from app.util.texto import normalizar
+
+logger = logging.getLogger(__name__)
+
+_lock_callbacks = threading.Lock()
+_callbacks_escrita: list[Callable[[Session], None]] = []
+
+
+def registrar_callback_escrita(callback: Callable[[Session], None]) -> None:
+    """Registra função chamada após qualquer commit SQLAlchemy (ex.: SyncManager)."""
+    with _lock_callbacks:
+        if callback not in _callbacks_escrita:
+            _callbacks_escrita.append(callback)
+
+
+def remover_callback_escrita(callback: Callable[[Session], None]) -> None:
+    """Remove um callback previamente registrado em registrar_callback_escrita."""
+    with _lock_callbacks:
+        if callback in _callbacks_escrita:
+            _callbacks_escrita.remove(callback)
+
+
+@event.listens_for(Session, "after_commit")
+def _notificar_escrita(session: Session) -> None:
+    with _lock_callbacks:
+        callbacks = tuple(_callbacks_escrita)
+    for fn in callbacks:
+        try:
+            fn(session)
+        except Exception:
+            logger.exception("Erro ao executar callback pós-commit de sincronização.")
 
 
 def criar_engine(caminho: str | Path) -> Engine:

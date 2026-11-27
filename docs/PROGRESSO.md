@@ -13,7 +13,7 @@
 | 7 | Despesas + custos fixos | ✅ concluída | 2026-11-27 |
 | 8 | Financeiro + comissões | ✅ concluída | 2026-11-27 |
 | 9 | Dashboard | ✅ concluída | 2026-11-27 |
-| 10 | Launcher + sincronização Google Drive | ⏳ | |
+| 10 | Launcher + sincronização Google Drive | ✅ concluída | 2026-11-27 |
 | 11 | Configurações, integridade e virada | ⏳ | |
 
 ---
@@ -69,6 +69,9 @@ Depois, abrir `http://127.0.0.1:8765/saude`.
 - **2026-11-27 (Parte 8):** Para compatibilidade com `modal-dialog-scrollable` e `d-flex` (`!important` do Bootstrap 5.3), modais dinâmicos colocam `data-modal-tamanho` diretamente em `.modal-header`, a barra flutuante de lote usa um wrapper externo com `x-show` sem `d-flex`, e `#offcanvas-conteudo` restringe overflow horizontal (`w-100 overflow-hidden`).
 - **2026-11-27 (Parte 9):** O serviço do Dashboard foi organizado em submódulos pequenos e testáveis (`app/services/dashboard.py` + `_dashboard_periodo.py`, `_dashboard_vendas.py`, `_dashboard_despesas.py`, `_dashboard_resultado.py`, todas as funções abaixo de 70 linhas e todos os arquivos abaixo de 400 linhas). Os dados dos gráficos são pré-convertidos de centavos para reais no servidor e embutidos em `<script id="dashboard-graficos-dados" type="application/json">` dentro da parcial HTMX (zero cálculo monetário em JS e zero requisições AJAX extras).
 - **2026-11-27 (Parte 9):** No DRE Simplificado em Competência, o CMV e o Lucro Bruto (`(subtotal − desconto) − CMV`) são exibidos como bloco gerencial/estimado sobre o custo unitário cadastrado, enquanto o Resultado Líquido segue exatamente `Receita Líquida − Despesas Operacionais` (PROJETO §8.10) para evitar dupla contagem de insumos/embalagens já lançados em Despesas. O gráfico da Curva Pareto exibe os 12 maiores produtos por receita para preservar a escala visual, enquanto a lista/tabela Pareto retorna todos os produtos fechando em `100,0%` no último item.
+- **2026-11-27 (Parte 10):** O motor de sincronização foi dividido em submódulos coesos (`app/_sync_core.py`, `app/_sync_trava.py`, `app/_sync_manager.py` + fachada `app/sync.py`) e os diálogos `tkinter` do launcher em `app/_launcher_dialogos.py`, mantendo todos os arquivos do repositório abaixo de 400 linhas. O Uvicorn é iniciado pelo launcher via `app.main.executar_servidor()` com `log_config=None` e `CREATE_NO_WINDOW` (evitando erro `isatty` sob `pythonw.exe` e garantindo saída limpa via `server.should_exit = True` no `POST /sistema/encerrar` autenticado por `X-Launcher-Token`).
+- **2026-11-27 (Parte 10):** As rotas de vitrine de componentes dev (`/sistema/componentes*`) foram extraídas para `app/routes/_sistema_demo.py` (incluídas em `app/routes/sistema.py`) para manter o módulo Sistema enxuto e pronto para a tela de Integridade da Parte 11.
+- **2026-11-27 (Parte 10):** Ao substituir o banco local com um snapshot baixado do Drive, o motor remove arquivos auxiliares `-wal`/`-shm` antigos antes/após o `os.replace()` e gera previamente um backup local via `sqlite3.Connection.backup()`, eliminando qualquer risco de divergência WAL/DB.
 
 ---
 
@@ -269,4 +272,32 @@ setup.bat
 .venv\Scripts\python -m pytest
 .venv\Scripts\python -m uvicorn app.main:app --port 8765 --reload
 # abrir http://127.0.0.1:8765/ e testar presets de período, Competência/Caixa, as 3 abas e modo escuro
+```
+
+### Parte 10 — Launcher desktop e sincronização segura via Google Drive
+
+**O que foi feito:**
+- **Motor de sincronização (`app/sync.py`, `_sync_core.py`, `_sync_trava.py`, `_sync_manager.py`):**
+  - `ler_sync_seq` e `ler_metadados_sync` em modo somente leitura (`?mode=ro`).
+  - `gerar_snapshot_consistente` usando exclusivamente `sqlite3.Connection.backup()`, aplicando `PRAGMA journal_mode=DELETE` (arquivo único, sem `-wal`/`-shm`) e validando `PRAGMA quick_check`.
+  - `baixar_do_drive` comparando `sync_seq` do Drive vs local (`BAIXADO` com backup local prévio, `ATUALIZADO`, ou `CONFLITO_LOCAL_MAIS_NOVO` com metadados completos de ambas versões sem sobrescrever) + `resolver_conflito` salvando sempre a versão descartada em `backups/conflito_*.db`.
+  - `enviar_para_drive`: incrementa `config.sync_seq`, grava `sync_ultima_maquina` e `sync_ultimo_envio`, faz troca atômica `lavie.db.tmp` → `lavie.db`, cria backup diário `backups/lavie_AAAA-MM-DD.db` com rotação mantendo os últimos 30 arquivos (preservando `conflito_*.db`), atualiza heartbeat de `lavie.lock` e degrada com segurança para `PENDENTE_ENVIO` se a pasta do Drive estiver indisponível.
+  - Trava `lavie.lock` (`verificar_trava`, `adquirir_trava`, `atualizar_heartbeat`, `liberar_trava`): ativa se outra máquina enviou heartbeat há menos de 5 min ou se a mesma máquina tiver PID vivo (via Win32 `OpenProcess`/`GetExitCodeProcess`); só é removida pela própria máquina.
+  - `SyncManager` em segundo plano (`MODO=prod`): ligado ao evento `after_commit` do SQLAlchemy em `app/db.py`, com debounce de 15s, heartbeat de 60s, `sincronizar_agora()` protegido por `threading.Lock` e `encerrar()` no shutdown do FastAPI (envio final se sujo + remoção da trava).
+- **Indicador na interface e encerramento limpo (`app/routes/sistema.py`, `_sistema_demo.py`, `app/templates/sistema/_sync_status.html`, `app/templates/base.html`, `app/main.py`):**
+  - Barra superior carrega `#indicador-sync` via HTMX (`hx-get="/sistema/sync/status" hx-trigger="load, every 30s" hx-disinherit="hx-indicator"`): badge cinza `Modo Dev (local)` em dev; pílula clicável (🟢 `Sincronizado HH:MM`, 🟡 `Salvando no Drive...`, 🔴 `Pendente (Drive indisponível)`) com detalhes da última sincronização e botão `Sincronizar agora` (`POST /sistema/sync/agora`) em prod.
+  - Endpoint interno `POST /sistema/encerrar` protegido por header `X-Launcher-Token` (`hmac.compare_digest`), que dispara `sync_manager.encerrar()` e encerra o Uvicorn de forma limpa via `server.should_exit = True`.
+- **Launcher e scripts de conveniência (`launcher.pyw`, `app/_launcher_dialogos.py`, `atualizar.bat`, `scripts/criar_atalho.py`):**
+  - `launcher.pyw` sem janela preta (`CREATE_NO_WINDOW`), lê `.env`, executa verificações do Drive/trava/conflito com diálogos `tkinter` claros, sobe Uvicorn com `LAVIE_DB_PATH` local (`%LOCALAPPDATA%\LaVie\trabalho\lavie.db`) e `LAUNCHER_TOKEN`, aguarda `/saude` (15s), abre Chrome (fallback Edge) em `--app` com perfil 100% local (`%LOCALAPPDATA%\LaVie\navegador`) e ao fechar chama `/sistema/encerrar` aguardando até 10s antes de recorrer a `terminate()`.
+  - `atualizar.bat`: executa `git pull --ff-only`, detecta mudança em `requirements.txt` para rodar `pip install -r requirements.txt`, mostra resumo e pausa.
+  - `scripts/criar_atalho.py`: cria o atalho `"La Vie en Parfum"` na Área de Trabalho apontando para `.venv\Scripts\pythonw.exe launcher.pyw` com ícone `app\static\img\icone.ico` via PowerShell `WScript.Shell`.
+- **Testes e validação:**
+  - Criadas suítes `tests/test_sync.py` e `tests/test_launcher_sync.py` cobrindo snapshot WAL→DELETE, fluxo completo entre dois PCs simulados (venda + despesa), conflito sem sobrescrita + backup descartado, rotação de 30 backups diários, trava ativa/expirada/PID/dono, Drive offline, `SyncManager` (`after_commit`, debounce, encerramento), rotas HTTP + token, criação real do `.lnk` e ciclo E2E de subprocesso Uvicorn em `MODO=prod` com escrita HTTP real + encerramento limpo com código 0 e zero lixo no Drive (**170 testes passando**, nenhum arquivo > 400 linhas).
+  - Validado visualmente no navegador (`MODO=prod`, modo claro e escuro): pílula `Sincronizado`, mini menu com detalhes, botão `Sincronizar agora` com toast e atualização para `v1`/`HH:MM`, **0 erros de console** e **0 requisições externas**.
+
+**Como testar:**
+```bat
+.venv\Scripts\python -m pytest
+.venv\Scripts\python scripts\criar_atalho.py
+# Em seguida, dar duplo clique no atalho "La Vie en Parfum" na Área de Trabalho
 ```

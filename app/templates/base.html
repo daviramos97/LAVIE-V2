@@ -93,11 +93,19 @@
                 </div>
 
                 <div class="d-flex align-items-center gap-2">
-                    <!-- Espaço reservado para o indicador de sincronização (Parte 10) -->
-                    <div id="indicador-sync" class="d-inline-flex align-items-center" data-sync-slot="true">
+                    <!-- Indicador de sincronização com o Google Drive (Parte 10) -->
+                    <div id="indicador-sync"
+                         class="d-inline-flex align-items-center"
+                         data-sync-slot="true"
+                         hx-get="/sistema/sync/status"
+                         hx-trigger="load, every 30s"
+                         hx-swap="innerHTML"
+                         hx-disinherit="hx-indicator">
                         {% if modo_dev() %}
-                            <span class="badge text-bg-secondary fw-normal" title="Ambiente de desenvolvimento (sem sincronização)">
-                                <i class="bi bi-laptop me-1"></i>Dev
+                            <span class="badge text-bg-secondary fw-normal d-inline-flex align-items-center gap-1"
+                                  title="Ambiente de desenvolvimento (banco local, sem sincronização com o Google Drive)">
+                                <i class="bi bi-laptop" aria-hidden="true"></i>
+                                <span>Modo Dev (local)</span>
                             </span>
                         {% endif %}
                     </div>

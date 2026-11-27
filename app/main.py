@@ -43,6 +43,7 @@ from app.routes import (
 )
 from app.services.auth import garantir_config_auth
 from app.services.custos_fixos import gerar_custos_fixos
+from app.sync import SyncManager
 from app.web import eh_htmx, toast
 
 logger = logging.getLogger(__name__)
@@ -50,7 +51,7 @@ logger = logging.getLogger(__name__)
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
 
-_CAMINHOS_PUBLICOS = ("/login", "/saude")
+_CAMINHOS_PUBLICOS = ("/login", "/saude", "/sistema/encerrar")
 
 
 def _eh_rota_publica(caminho: str) -> bool:
@@ -181,21 +182,50 @@ def _deve_gerar_custos_fixos_startup(fastapi_app: FastAPI) -> bool:
     return settings.gerar_custos_fixos_inicio
 
 
+def _deve_iniciar_sync(fastapi_app: FastAPI) -> bool:
+    flag_state = getattr(fastapi_app.state, "habilitar_sync_no_startup", None)
+    if flag_state is not None:
+        return bool(flag_state)
+    if "PYTEST_CURRENT_TEST" in os.environ:
+        return False
+    from app import config as app_config
+
+    return app_config.settings.modo == "prod"
+
+
 @asynccontextmanager
 async def lifespan(fastapi_app: FastAPI):
+    from app import config as app_config
+
+    cfg = app_config.settings
     configurar_logging()
-    db_path = Path(getattr(fastapi_app.state, "db_path", settings.db_path))
+    db_path = Path(getattr(fastapi_app.state, "db_path", cfg.db_path))
     versao = aplicar_migracoes(db_path)
     fastapi_app.state.versao_schema = versao
     fastapi_app.state.secret_key = _inicializar_config_auth(db_path)
+
+    gerenciador_criado: SyncManager | None = None
+    if _deve_iniciar_sync(fastapi_app) and getattr(fastapi_app.state, "sync_manager", None) is None:
+        gerenciador_criado = SyncManager(local_db=db_path, drive_dir=cfg.data_dir)
+        gerenciador_criado.iniciar()
+        fastapi_app.state.sync_manager = gerenciador_criado
+
     geradas = 0
     if _deve_gerar_custos_fixos_startup(fastapi_app):
         geradas = int(_executar_no_banco_ativo(db_path, gerar_custos_fixos))
         if geradas:
             logger.info("Custos fixos gerados no startup: %d despesa(s).", geradas)
+            if gerenciador_criado is not None:
+                gerenciador_criado.marcar_sujo()
     fastapi_app.state.custos_fixos_gerados_startup = geradas
-    logger.info("Aplicação iniciada (modo=%s, schema=v%d, banco=%s)", settings.modo, versao, db_path)
-    yield
+    logger.info("Aplicação iniciada (modo=%s, schema=v%d, banco=%s)", cfg.modo, versao, db_path)
+    try:
+        yield
+    finally:
+        if gerenciador_criado is not None:
+            gerenciador_criado.encerrar()
+            if getattr(fastapi_app.state, "sync_manager", None) is gerenciador_criado:
+                fastapi_app.state.sync_manager = None
 
 
 app = FastAPI(title="ERP La Vie en Parfum", lifespan=lifespan)
@@ -276,3 +306,22 @@ def saude(db: Session = Depends(get_db)) -> dict[str, object]:
         "banco": banco,
         "modo": settings.modo,
     }
+
+
+def executar_servidor(porta: int | None = None, host: str = "127.0.0.1") -> None:
+    """Inicia o servidor Uvicorn registrando a instância para saída limpa via /sistema/encerrar."""
+    import uvicorn
+
+    from app import config as app_config
+
+    porta_final = porta if porta is not None else app_config.settings.porta
+    config = uvicorn.Config(
+        app,
+        host=host,
+        port=porta_final,
+        log_config=None,
+        access_log=False,
+    )
+    servidor = uvicorn.Server(config)
+    app.state.uvicorn_server = servidor
+    servidor.run()

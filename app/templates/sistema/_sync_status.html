@@ -1,0 +1,64 @@
+{% if sync.modo != 'prod' %}
+<span class="badge text-bg-secondary fw-normal d-inline-flex align-items-center gap-1"
+      title="Ambiente de desenvolvimento (banco local, sem sincronização com o Google Drive)">
+    <i class="bi bi-laptop" aria-hidden="true"></i>
+    <span>Modo Dev (local)</span>
+</span>
+{% else %}
+<div class="dropdown">
+    <button type="button"
+            class="btn btn-sm sync-pilula dropdown-toggle d-inline-flex align-items-center gap-2"
+            data-bs-toggle="dropdown"
+            data-bs-auto-close="outside"
+            aria-expanded="false"
+            title="Clique para ver detalhes ou sincronizar agora">
+        {% if sync.estado == 'SALVANDO' %}
+            <span class="sync-ponto sync-ponto-salvando" aria-hidden="true"></span>
+            <span>Salvando no Drive...</span>
+        {% elif sync.estado == 'PENDENTE_ENVIO' %}
+            <span class="sync-ponto sync-ponto-erro" aria-hidden="true"></span>
+            <span>Pendente (Drive indisponível)</span>
+        {% else %}
+            <span class="sync-ponto sync-ponto-ok" aria-hidden="true"></span>
+            <span>Sincronizado{% if sync.hora_ultimo_envio %} {{ sync.hora_ultimo_envio }}{% endif %}</span>
+        {% endif %}
+    </button>
+
+    <div class="dropdown-menu dropdown-menu-end sync-menu p-3 shadow-sm">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+            <span class="fw-semibold small">Google Drive</span>
+            <span class="badge badge-neutro">v{{ sync.sync_seq }}</span>
+        </div>
+
+        <div class="small text-muted mb-2">
+            <div>
+                <strong>Último envio:</strong>
+                {% if sync.ultimo_envio %}
+                    {{ sync.ultimo_envio | data_hora }}
+                {% else %}
+                    Ainda não enviado
+                {% endif %}
+            </div>
+            {% if sync.ultima_maquina %}
+            <div><strong>Computador:</strong> {{ sync.ultima_maquina }}</div>
+            {% endif %}
+        </div>
+
+        {% if sync.mensagem_erro %}
+        <div class="alert alert-danger py-2 px-2 small mb-2" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>
+            {{ sync.mensagem_erro }}
+        </div>
+        {% endif %}
+
+        <button type="button"
+                class="btn btn-sm btn-primary w-100 d-inline-flex align-items-center justify-content-center gap-1"
+                hx-post="/sistema/sync/agora"
+                hx-target="#indicador-sync"
+                hx-swap="innerHTML">
+            <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
+            <span>Sincronizar agora</span>
+        </button>
+    </div>
+</div>
+{% endif %}
