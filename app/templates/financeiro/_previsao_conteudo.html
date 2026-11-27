@@ -1,0 +1,199 @@
+{% from "_macros.html" import estado_vazio %}
+
+{% set r = dados.resumo %}
+<div class="row g-3 mb-3">
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 border-start border-4 border-danger">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small text-uppercase fw-semibold">Vencidas (a pagar)</div>
+                <div class="fs-5 fw-bold num text-danger">{{ r.total_vencido_pagar_cent | brl }}</div>
+                <div class="small text-muted">{{ r.qtd_vencido_pagar }} parcela(s) em atraso</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 border-start border-4 border-warning">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small text-uppercase fw-semibold">Próximos 7 dias</div>
+                <div class="fs-5 fw-bold num text-warning-emphasis">{{ r.proximos_7_dias_pagar_cent | brl }}</div>
+                <div class="small text-muted">{{ r.qtd_7_dias_pagar }} conta(s) a vencer</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 border-start border-4 border-info">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small text-uppercase fw-semibold">Custos fixos projetados</div>
+                <div class="fs-5 fw-bold num">{{ r.total_fixos_virtuais_cent | brl }}</div>
+                <div class="small text-muted">Previstos para meses futuros</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 border-start border-4 border-success">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small text-uppercase fw-semibold">Receitas previstas</div>
+                <div class="fs-5 fw-bold num text-success">{{ r.total_receitas_futuras_cent | brl }}</div>
+                <div class="small text-muted">Vencidas a receber: {{ r.total_vencido_receber_cent | brl }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if dados.vencidas.despesas %}
+    <div class="card border-danger mb-3 overflow-hidden">
+        <div class="card-header bg-danger bg-opacity-10 border-danger d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 px-3">
+            <button class="btn btn-link text-danger fw-bold text-decoration-none p-0 d-flex align-items-center gap-2"
+                    type="button"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#collapse-vencidas"
+                    aria-expanded="true">
+                <i class="bi bi-exclamation-octagon-fill"></i>
+                <span>Vencidas ({{ dados.vencidas.qtd_despesas }} parcela{{ '' if dados.vencidas.qtd_despesas == 1 else 's' }})</span>
+            </button>
+            <div class="d-flex align-items-center gap-3">
+                <span class="badge bg-danger bg-opacity-100 text-white fs-6 num">{{ dados.vencidas.total_despesas_cent | brl }}</span>
+            </div>
+        </div>
+        <div id="collapse-vencidas" class="collapse show">
+            <ul class="list-group list-group-flush">
+                {% for item in dados.vencidas.despesas %}
+                    <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2 border-start border-4 border-danger">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="text-center text-danger fw-bold" style="min-width: 78px;">
+                                <div class="small">{{ item.vencimento | data }}</div>
+                                <span class="badge-status badge-status-atrasado">Atrasado</span>
+                            </div>
+                            <div>
+                                <a href="#"
+                                   class="fw-semibold text-decoration-none text-body"
+                                   hx-get="/despesas/{{ item.despesa_id }}"
+                                   hx-target="#offcanvas-conteudo">{{ item.fornecedor_nome }}</a>
+                                <div class="small text-muted">
+                                    {{ item.descricao }}
+                                    {% if item.cartao_nome %} · <i class="bi bi-credit-card"></i> {{ item.cartao_nome }}{% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-center gap-3">
+                            <span class="fw-bold num text-danger">{{ item.valor_cent | brl }}</span>
+                            <button type="button"
+                                    class="btn btn-outline-success btn-sm"
+                                    title="Marcar parcela como paga"
+                                    hx-get="/financeiro/parcelas/{{ item.parcela_id }}/pagar"
+                                    hx-target="#modal-conteudo">
+                                <i class="bi bi-check-lg me-1"></i>Pagar
+                            </button>
+                        </div>
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+{% endif %}
+
+{% if dados.meses %}
+    <div class="accordion" id="accordion-previsao">
+        {% for mes in dados.meses %}
+            {% set abrir = (loop.first and not dados.vencidas.despesas) or mes.eh_mes_atual %}
+            <div class="accordion-item mb-2 border rounded-3 overflow-hidden">
+                <h2 class="accordion-header" id="head-prev-{{ loop.index }}">
+                    <button class="accordion-button {% if not abrir %}collapsed{% endif %} py-3"
+                            type="button"
+                            data-bs-toggle="collapse"
+                            data-bs-target="#col-prev-{{ loop.index }}"
+                            aria-expanded="{{ 'true' if abrir else 'false' }}">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center w-100 pe-3 gap-2">
+                            <div class="d-flex align-items-center gap-2">
+                                <i class="bi bi-calendar3 texto-vinho"></i>
+                                <span class="fw-bold texto-vinho">{{ mes.titulo }}</span>
+                                {% if mes.eh_mes_atual %}
+                                    <span class="badge text-bg-secondary">Mês atual</span>
+                                {% endif %}
+                                <span class="small text-muted">
+                                    ({{ mes.qtd_itens }} {{ 'saída' if mes.qtd_itens == 1 else 'saídas' }})
+                                </span>
+                            </div>
+                            <div class="d-flex flex-wrap align-items-center gap-3 small">
+                                <span class="text-success fw-semibold">
+                                    <i class="bi bi-arrow-down-left"></i> Entradas: {{ mes.receitas_previstas_cent | brl }}
+                                </span>
+                                <span class="text-danger fw-semibold">
+                                    <i class="bi bi-arrow-up-right"></i> Saídas: {{ mes.saidas_previstas_cent | brl }}
+                                </span>
+                                <span class="badge {{ 'text-bg-success' if mes.saldo_projetado_cent >= 0 else 'text-bg-danger' }} num">
+                                    Saldo: {{ mes.saldo_projetado_cent | brl }}
+                                </span>
+                            </div>
+                        </div>
+                    </button>
+                </h2>
+                <div id="col-prev-{{ loop.index }}"
+                     class="accordion-collapse collapse {% if abrir %}show{% endif %}"
+                     aria-labelledby="head-prev-{{ loop.index }}">
+                    <div class="accordion-body p-0">
+                        {% if mes.itens %}
+                            <ul class="list-group list-group-flush">
+                                {% for item in mes.itens %}
+                                    <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2 {% if item.na_semana %}border-start border-4 border-warning{% elif item.virtual %}border-start border-4 border-info{% endif %}">
+                                        <div class="d-flex align-items-center gap-3">
+                                            <div class="text-center" style="min-width: 64px;">
+                                                <div class="fw-bold">Dia {{ '%02d' | format(item.dia) }}</div>
+                                                <div class="small text-muted">{{ item.vencimento | data }}</div>
+                                            </div>
+                                            <div>
+                                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                                    {% if item.despesa_id %}
+                                                        <a href="#"
+                                                           class="fw-semibold text-decoration-none text-body"
+                                                           hx-get="/despesas/{{ item.despesa_id }}"
+                                                           hx-target="#offcanvas-conteudo">{{ item.fornecedor_nome }}</a>
+                                                    {% else %}
+                                                        <span class="fw-semibold">{{ item.fornecedor_nome }}</span>
+                                                    {% endif %}
+                                                    {% if item.virtual %}
+                                                        <span class="badge text-bg-info">Previsto · Custo fixo</span>
+                                                    {% endif %}
+                                                    {% if item.na_semana %}
+                                                        <span class="badge text-bg-warning">Próximos 7 dias</span>
+                                                    {% endif %}
+                                                </div>
+                                                <div class="small text-muted">
+                                                    {{ item.descricao }}
+                                                    {% if item.categoria_nome %} · {{ item.categoria_nome }}{% endif %}
+                                                    {% if item.cartao_nome %} · <i class="bi bi-credit-card"></i> {{ item.cartao_nome }}{% endif %}
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="d-flex align-items-center gap-3">
+                                            <span class="fw-bold num text-danger">{{ item.valor_cent | brl }}</span>
+                                            {% if item.virtual %}
+                                                <a href="/custos-fixos" class="btn btn-outline-secondary btn-sm" title="Gerenciar custo fixo">
+                                                    <i class="bi bi-arrow-repeat"></i>
+                                                </a>
+                                            {% else %}
+                                                <button type="button"
+                                                        class="btn btn-outline-success btn-sm"
+                                                        title="Marcar parcela como paga"
+                                                        hx-get="/financeiro/parcelas/{{ item.parcela_id }}/pagar"
+                                                        hx-target="#modal-conteudo">
+                                                    <i class="bi bi-check-lg me-1"></i>Pagar
+                                                </button>
+                                            {% endif %}
+                                        </div>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        {% else %}
+                            <div class="p-3 small text-muted text-center">
+                                Nenhuma saída prevista para {{ mes.titulo }}.
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+{% else %}
+    {{ estado_vazio('Nenhuma despesa ou receita pendente encontrada.', icone='bi-calendar-check', titulo='Fluxo tranquilo') }}
+{% endif %}

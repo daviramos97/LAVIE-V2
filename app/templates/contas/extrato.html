@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block titulo %}Extrato — {{ extrato.conta.nome }} — La Vie en Parfum{% endblock %}
+{% block titulo_pagina %}Extrato da Conta{% endblock %}
+
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+        <div class="small mb-1">
+            <a href="/financeiro/contas" class="text-decoration-none text-muted">
+                <i class="bi bi-arrow-left me-1"></i>Voltar para Contas bancárias
+            </a>
+        </div>
+        <h2 class="h4 fw-bold mb-0 texto-vinho">
+            <i class="bi bi-bank me-2"></i>{{ extrato.conta.nome }}
+        </h2>
+        <p class="text-muted small mb-0">
+            {{ extrato.conta.banco or 'Conta bancária' }}
+            {% if extrato.conta.titular %} · {{ extrato.conta.titular }}{% endif %}
+            · Saldo inicial: <strong>{{ extrato.saldo_inicial_cent | brl }}</strong>
+            {% if extrato.saldo_inicial_em %} (desde {{ extrato.saldo_inicial_em | data }}){% endif %}
+        </p>
+    </div>
+    <div class="text-end">
+        <div class="small text-muted text-uppercase">Saldo atual</div>
+        <div class="fs-3 fw-bold num {{ 'text-success' if extrato.saldo_atual_cent >= 0 else 'text-danger' }}">
+            {{ extrato.saldo_atual_cent | brl }}
+        </div>
+    </div>
+</div>
+
+<form class="card mb-3 no-print"
+      hx-get="/financeiro/contas/{{ extrato.conta.id }}/extrato"
+      hx-target="#pagina-extrato-conta"
+      hx-trigger="submit, change from:find input[type='date']">
+    <div class="card-body py-2 px-3">
+        <div class="row g-2 align-items-end">
+            <div class="col-6 col-md-3">
+                <label class="form-label small text-muted mb-1" for="ext-ini">Data início</label>
+                <input id="ext-ini" name="inicio" type="date" value="{{ extrato.inicio }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small text-muted mb-1" for="ext-fim">Data fim</label>
+                <input id="ext-fim" name="fim" type="date" value="{{ extrato.fim }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-auto ms-auto">
+                <a href="/financeiro/contas/{{ extrato.conta.id }}/extrato" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-eraser me-1"></i>Limpar período
+                </a>
+            </div>
+        </div>
+    </div>
+</form>
+
+<div class="card p-3" id="pagina-extrato-conta">
+    {% include "contas/_extrato_conteudo.html" %}
+</div>
+{% endblock %}

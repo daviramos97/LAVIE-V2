@@ -1,0 +1,160 @@
+{% from "_macros.html" import badge_status %}
+
+<div class="modal-header" data-modal-tamanho="modal-xl">
+    <div>
+        <h5 class="modal-title fw-bold texto-vinho">
+            <i class="bi bi-percent me-2"></i>Prévia de comissão — {{ previa.vendedor.nome }}
+        </h5>
+        <div class="small text-muted">
+            Competência <strong>{{ previa.competencia_titulo }}</strong> · vendas quitadas até {{ previa.data_limite | data }}
+        </div>
+    </div>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+</div>
+
+<div class="modal-body">
+        {% if erro %}
+            <div class="alert alert-danger py-2 small">{{ erro }}</div>
+        {% endif %}
+
+        {% if previa.fechamentos_mes %}
+            <div class="alert alert-info py-2 small">
+                <i class="bi bi-info-circle me-1"></i>
+                Já existe(m) <strong>{{ previa.fechamentos_mes | length }}</strong> fechamento(s) registrado(s) para este vendedor nesta competência.
+                Somente vendas ainda não fechadas aparecem abaixo.
+            </div>
+        {% endif %}
+
+        <h6 class="fw-bold mb-2">
+            <i class="bi bi-check-circle-fill text-success me-1"></i>
+            Vendas elegíveis para fechamento ({{ previa.qtd_elegiveis }})
+        </h6>
+
+        {% if previa.elegiveis %}
+            <div class="table-responsive border rounded mb-3" style="max-height: 280px; overflow-y: auto;">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="sticky-top bg-body-tertiary">
+                        <tr>
+                            <th>Pedido</th>
+                            <th>Data venda</th>
+                            <th>Quitação</th>
+                            <th>Cliente</th>
+                            <th class="num">Base (s/ frete)</th>
+                            <th class="num">%</th>
+                            <th class="num">Comissão</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for v in previa.elegiveis %}
+                            <tr>
+                                <td class="fw-semibold texto-vinho text-nowrap">{{ v.numero | pedido }}</td>
+                                <td class="small text-muted text-nowrap">{{ v.data_venda | data }}</td>
+                                <td class="small text-success fw-semibold text-nowrap">{{ v.data_quitacao | data }}</td>
+                                <td class="small">{{ v.cliente_nome }}</td>
+                                <td class="num small">{{ v.base_cent | brl }}</td>
+                                <td class="num small">{{ ('%g' | format(v.percentual_comissao)) | replace('.', ',') }}%</td>
+                                <td class="num fw-bold text-success">{{ v.comissao_cent | brl }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot class="table-light">
+                        <tr>
+                            <td colspan="4" class="fw-bold text-end">Total elegível</td>
+                            <td class="num fw-bold">{{ previa.total_base_cent | brl }}</td>
+                            <td></td>
+                            <td class="num fw-bold fs-6 text-success">{{ previa.total_comissao_cent | brl }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            {% if previa.pode_fechar %}
+                <form hx-post="/comissoes/fechar"
+                      hx-target="#modal-conteudo"
+                      hx-swap="innerHTML"
+                      class="p-3 rounded-3 border bg-body-tertiary mb-3">
+                    <input type="hidden" name="vendedor_id" value="{{ previa.vendedor.id }}">
+                    <input type="hidden" name="competencia" value="{{ previa.competencia }}">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-12 col-md-3">
+                            <label for="fech-vencimento" class="form-label small fw-semibold mb-1">
+                                Vencimento da despesa <span class="text-danger">*</span>
+                            </label>
+                            <input id="fech-vencimento"
+                                   name="vencimento"
+                                   type="date"
+                                   value="{{ vencimento }}"
+                                   required
+                                   class="form-control form-control-sm">
+                        </div>
+                        <div class="col-12 col-md-5">
+                            <label for="fech-observacao" class="form-label small fw-semibold mb-1">Observação (opcional)</label>
+                            <input id="fech-observacao"
+                                   name="observacao"
+                                   type="text"
+                                   value="{{ observacao }}"
+                                   placeholder="Ex.: Pagamento via Pix combinado"
+                                   class="form-control form-control-sm">
+                        </div>
+                        <div class="col-12 col-md-4 text-md-end">
+                            <button type="submit" class="btn btn-success btn-sm w-100">
+                                <i class="bi bi-check2-circle me-1"></i>
+                                Fechar comissão ({{ previa.total_comissao_cent | brl }})
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            {% else %}
+                <div class="alert alert-warning py-2 small">
+                    O total de comissão das vendas elegíveis é <strong>R$ 0,00</strong> — fechamentos zerados não geram despesa.
+                </div>
+            {% endif %}
+        {% else %}
+            <div class="alert alert-light border small text-muted mb-3">
+                <i class="bi bi-info-circle me-1"></i>
+                Nenhuma venda paga elegível para fechamento até {{ previa.data_limite | data }}.
+            </div>
+        {% endif %}
+
+        {% if previa.aguardando %}
+            <div class="border rounded-3 p-3 bg-warning bg-opacity-10 border-warning-subtle">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="fw-bold mb-0 text-warning-emphasis">
+                        <i class="bi bi-hourglass-split me-1"></i>
+                        Vendas do mês aguardando pagamento ({{ previa.qtd_aguardando }}) — não entram no fechamento
+                    </h6>
+                    <span class="fw-bold num text-warning-emphasis">{{ previa.total_aguardando_cent | brl }}</span>
+                </div>
+                <div class="table-responsive" style="max-height: 180px; overflow-y: auto;">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Pedido</th>
+                                <th>Data</th>
+                                <th>Cliente</th>
+                                <th>Status</th>
+                                <th class="num">Em aberto</th>
+                                <th class="num">Comissão est.</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for v in previa.aguardando %}
+                                <tr>
+                                    <td class="small fw-semibold">{{ v.numero | pedido }}</td>
+                                    <td class="small text-muted">{{ v.data_venda | data }}</td>
+                                    <td class="small">{{ v.cliente_nome }}</td>
+                                    <td>{{ badge_status(v.status_pagamento) }}</td>
+                                    <td class="num small text-danger">{{ v.aberto_cent | brl }}</td>
+                                    <td class="num small fw-semibold">{{ v.comissao_cent | brl }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Fechar</button>
+    </div>

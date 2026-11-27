@@ -1,0 +1,70 @@
+{% from "_macros.html" import estado_vazio %}
+
+<div class="row g-2 mb-3">
+    <div class="col-4">
+        <div class="p-2 rounded border bg-body-tertiary">
+            <div class="small text-muted">Entradas</div>
+            <div class="fw-bold num text-success">{{ extrato.entradas_cent | brl }}</div>
+        </div>
+    </div>
+    <div class="col-4">
+        <div class="p-2 rounded border bg-body-tertiary">
+            <div class="small text-muted">Saídas</div>
+            <div class="fw-bold num text-danger">{{ extrato.saidas_cent | brl }}</div>
+        </div>
+    </div>
+    <div class="col-4">
+        <div class="p-2 rounded border bg-body-tertiary">
+            <div class="small text-muted">Saldo final</div>
+            <div class="fw-bold num {{ 'text-body' if extrato.saldo_final_cent >= 0 else 'text-danger' }}">
+                {{ extrato.saldo_final_cent | brl }}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if extrato.movimentos %}
+    <div class="table-responsive border rounded">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Data</th>
+                    <th>Descrição</th>
+                    <th class="num">Valor</th>
+                    <th class="num">Saldo</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr class="table-light">
+                    <td class="small text-muted text-nowrap">
+                        {{ (extrato.inicio | data) if extrato.inicio else ((extrato.saldo_inicial_em | data) if extrato.saldo_inicial_em else 'Início') }}
+                    </td>
+                    <td class="small fst-italic text-muted">Saldo anterior / inicial</td>
+                    <td class="num small text-muted">—</td>
+                    <td class="num small fw-bold">{{ extrato.saldo_anterior_cent | brl }}</td>
+                </tr>
+                {% for mov in extrato.movimentos %}
+                    <tr>
+                        <td class="small text-nowrap">{{ mov.data | data }}</td>
+                        <td class="small text-break">
+                            <div class="fw-semibold">{{ mov.descricao }}</div>
+                            <div class="text-muted" style="font-size: 0.72rem;">{{ mov.forma_pagamento | rotulo }}</div>
+                        </td>
+                        <td class="num small fw-semibold text-nowrap {{ 'text-success' if mov.tipo == 'ENTRADA' else 'text-danger' }}">
+                            {{ mov.valor_assinado_cent | brl }}
+                        </td>
+                        <td class="num small fw-bold text-nowrap {{ 'text-body' if mov.saldo_acumulado_cent >= 0 else 'text-danger' }}">
+                            {{ mov.saldo_acumulado_cent | brl }}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% else %}
+    {{ estado_vazio(
+        'Nenhuma movimentação paga registrada nesta conta no período.',
+        icone='bi-list-columns-reverse',
+        titulo='Sem lançamentos'
+    ) }}
+{% endif %}

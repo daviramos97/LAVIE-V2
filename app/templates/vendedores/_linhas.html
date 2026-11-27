@@ -29,6 +29,11 @@
         <td class="num fw-semibold text-success">{{ item.vendas_mes_cent | brl }}</td>
         <td class="text-end text-nowrap">
             <div class="btn-group btn-group-sm" role="group" aria-label="Ações de {{ v.nome }}">
+                <a href="/comissoes?vendedor_id={{ v.id }}"
+                   class="btn btn-outline-primary"
+                   title="Comissões de {{ v.nome }}">
+                    <i class="bi bi-percent"></i>
+                </a>
                 <button type="button"
                         class="btn btn-outline-secondary"
                         title="Detalhes"

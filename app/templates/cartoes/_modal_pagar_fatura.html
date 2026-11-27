@@ -1,0 +1,59 @@
+<div class="modal-header" data-modal-tamanho="modal-md">
+    <h5 class="modal-title fw-bold texto-vinho">
+        <i class="bi bi-credit-card-2-front me-2"></i>Pagar fatura — {{ cartao.nome }}
+    </h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+</div>
+
+<form hx-post="/financeiro/cartoes/{{ cartao.id }}/faturas/{{ vencimento }}/pagar"
+      hx-target="#modal-conteudo"
+      hx-swap="innerHTML">
+        <div class="modal-body">
+            {% if erro %}
+                <div class="alert alert-danger py-2 small">{{ erro }}</div>
+            {% endif %}
+
+            <div class="p-3 rounded-3 border bg-body-tertiary mb-3 d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small text-muted">Vencimento da fatura</div>
+                    <div class="fw-bold">{{ vencimento | data }}</div>
+                    {% if fatura %}
+                        <div class="small text-muted">{{ fatura.qtd_pendentes }} parcela(s) pendente(s)</div>
+                    {% endif %}
+                </div>
+                {% if fatura %}
+                    <div class="fs-4 fw-bold num text-danger">{{ fatura.aberto_cent | brl }}</div>
+                {% endif %}
+            </div>
+
+            <div class="mb-3">
+                <label for="fatura-pago-em" class="form-label fw-medium">
+                    Data do pagamento <span class="text-danger">*</span>
+                </label>
+                <input id="fatura-pago-em"
+                       name="pago_em"
+                       type="date"
+                       value="{{ pago_em }}"
+                       required
+                       class="form-control">
+            </div>
+
+            <div class="mb-2">
+                <label for="fatura-conta-id" class="form-label fw-medium">Conta de pagamento</label>
+                <select id="fatura-conta-id" name="conta_id" class="form-select">
+                    <option value="">Sem conta específica</option>
+                    {% for val, nome in opcoes_contas %}
+                        <option value="{{ val }}"{% if conta_id is not none and (conta_id | string) == val %} selected{% endif %}>{{ nome }}</option>
+                    {% endfor %}
+                </select>
+                <div class="form-text">Todas as parcelas pendentes desta fatura serão quitadas em uma única transação.</div>
+            </div>
+        </div>
+
+        <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+            <button type="submit" class="btn btn-success btn-sm">
+                <i class="bi bi-check2-all me-1"></i>Confirmar pagamento da fatura
+            </button>
+        </div>
+    </form>

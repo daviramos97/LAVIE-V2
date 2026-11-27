@@ -1,4 +1,4 @@
-{% from "_macros.html" import confirmacao %}
+{% from "_macros.html" import badge_status, confirmacao %}
 
 <div class="offcanvas-header border-bottom">
     <div>
@@ -13,6 +13,9 @@
 
 <div class="offcanvas-body">
     <div class="d-flex flex-wrap gap-2 mb-3">
+        <a href="/financeiro/cartoes/{{ cartao.id }}/faturas" class="btn btn-primary btn-sm">
+            <i class="bi bi-receipt me-1"></i>Ver todas as faturas
+        </a>
         <button type="button"
                 class="btn btn-outline-primary btn-sm"
                 hx-get="/financeiro/cartoes/{{ cartao.id }}/editar"
@@ -29,21 +32,62 @@
         ) }}
     </div>
 
+    <div class="row g-2 mb-3">
+        <div class="col-6">
+            <div class="card p-2">
+                <span class="text-muted small">Total em aberto</span>
+                <strong class="fs-5 num text-danger">{{ dados_faturas.total_em_aberto_cent | brl }}</strong>
+                <span class="small text-muted">{{ dados_faturas.qtd_faturas_abertas }} fatura(s) aberta(s)</span>
+            </div>
+        </div>
+        <div class="col-6">
+            <div class="card p-2">
+                <span class="text-muted small">Já pago</span>
+                <strong class="fs-5 num text-success">{{ dados_faturas.total_pago_cent | brl }}</strong>
+                <span class="small text-muted">{{ qtd_despesas }} despesa(s)</span>
+            </div>
+        </div>
+    </div>
+
     <dl class="row small mb-3">
         <dt class="col-5 text-muted">Titular</dt>
         <dd class="col-7">{{ cartao.titular or '—' }}</dd>
-        <dt class="col-5 text-muted">Dia de fechamento</dt>
-        <dd class="col-7">{{ ('Dia ' ~ cartao.dia_fechamento) if cartao.dia_fechamento else 'Não configurado' }}</dd>
-        <dt class="col-5 text-muted">Dia de vencimento</dt>
-        <dd class="col-7">{{ ('Dia ' ~ cartao.dia_vencimento) if cartao.dia_vencimento else 'Não configurado' }}</dd>
+        <dt class="col-5 text-muted">Fechamento / Venc.</dt>
+        <dd class="col-7">
+            {% if cartao.dia_fechamento or cartao.dia_vencimento %}
+                Dia {{ cartao.dia_fechamento or '—' }} / Dia {{ cartao.dia_vencimento or '—' }}
+            {% else %}
+                Não configurado
+            {% endif %}
+        </dd>
         <dt class="col-5 text-muted">Conta de pagamento</dt>
         <dd class="col-7">{{ conta_nome or '—' }}</dd>
-        <dt class="col-5 text-muted">Despesas vinculadas</dt>
-        <dd class="col-7">{{ qtd_despesas }}</dd>
     </dl>
 
-    <div class="alert alert-light border small text-muted mb-0">
-        <i class="bi bi-info-circle me-1"></i>
-        O gerenciamento de faturas e pagamento agrupado por vencimento será entregue na Parte 8 (Financeiro).
-    </div>
+    <h6 class="fw-bold mb-2">Faturas recentes</h6>
+    {% if dados_faturas.faturas %}
+        <div class="list-group">
+            {% for fat in dados_faturas.faturas[:6] %}
+                <div class="list-group-item d-flex justify-content-between align-items-center gap-2 py-2">
+                    <div>
+                        <div class="fw-semibold small">Venc. {{ fat.vencimento | data }}</div>
+                        <div class="small text-muted">{{ fat.qtd_itens }} item(ns) · {{ badge_status(fat.status) }}</div>
+                    </div>
+                    <div class="text-end">
+                        <div class="fw-bold num small">{{ fat.total_cent | brl }}</div>
+                        {% if fat.qtd_pendentes > 0 %}
+                            <button type="button"
+                                    class="btn btn-success btn-sm py-0 px-2 mt-1"
+                                    hx-get="/financeiro/cartoes/{{ cartao.id }}/faturas/{{ fat.vencimento }}/pagar"
+                                    hx-target="#modal-conteudo">
+                                Pagar fatura
+                            </button>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="small text-muted mb-0">Nenhuma parcela lançada neste cartão.</p>
+    {% endif %}
 </div>

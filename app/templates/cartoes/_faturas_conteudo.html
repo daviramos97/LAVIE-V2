@@ -1,0 +1,112 @@
+{% from "_macros.html" import badge_status, estado_vazio %}
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-4">
+        <div class="card h-100 border-start border-4 border-danger">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small text-uppercase fw-semibold">Total em aberto</div>
+                <div class="fs-5 fw-bold num text-danger">{{ dados.total_em_aberto_cent | brl }}</div>
+                <div class="small text-muted">{{ dados.qtd_faturas_abertas }} fatura(s) pendente(s)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4">
+        <div class="card h-100 border-start border-4 border-success">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small text-uppercase fw-semibold">Total já pago</div>
+                <div class="fs-5 fw-bold num text-success">{{ dados.total_pago_cent | brl }}</div>
+                <div class="small text-muted">{{ dados.faturas | length }} fatura(s) no histórico</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if dados.faturas %}
+    <div class="accordion" id="accordion-faturas">
+        {% for fat in dados.faturas %}
+            {% set abrir = loop.first or fat.qtd_pendentes > 0 %}
+            <div class="accordion-item mb-2 border rounded-3 overflow-hidden">
+                <h2 class="accordion-header" id="head-fat-{{ loop.index }}">
+                    <button class="accordion-button {% if not abrir %}collapsed{% endif %} py-3"
+                            type="button"
+                            data-bs-toggle="collapse"
+                            data-bs-target="#col-fat-{{ loop.index }}"
+                            aria-expanded="{{ 'true' if abrir else 'false' }}">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center w-100 pe-3 gap-2">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="fw-bold texto-vinho">Vencimento {{ fat.vencimento | data }}</span>
+                                {{ badge_status(fat.status) }}
+                                <span class="small text-muted">({{ fat.qtd_itens }} {{ 'item' if fat.qtd_itens == 1 else 'itens' }})</span>
+                            </div>
+                            <div class="d-flex flex-wrap align-items-center gap-3 small">
+                                <span>Total: <strong class="num">{{ fat.total_cent | brl }}</strong></span>
+                                <span class="text-success">Pago: <strong class="num">{{ fat.pago_cent | brl }}</strong></span>
+                                <span class="text-danger">Em aberto: <strong class="num">{{ fat.aberto_cent | brl }}</strong></span>
+                            </div>
+                        </div>
+                    </button>
+                </h2>
+                <div id="col-fat-{{ loop.index }}"
+                     class="accordion-collapse collapse {% if abrir %}show{% endif %}"
+                     aria-labelledby="head-fat-{{ loop.index }}">
+                    <div class="accordion-body p-0">
+                        {% if fat.qtd_pendentes > 0 %}
+                            <div class="p-2 px-3 bg-body-tertiary border-bottom d-flex justify-content-between align-items-center">
+                                <span class="small text-muted">
+                                    <strong>{{ fat.qtd_pendentes }}</strong> parcela(s) pendente(s) somando
+                                    <strong class="text-danger">{{ fat.aberto_cent | brl }}</strong>
+                                </span>
+                                <button type="button"
+                                        class="btn btn-success btn-sm"
+                                        hx-get="/financeiro/cartoes/{{ dados.cartao.id }}/faturas/{{ fat.vencimento }}/pagar"
+                                        hx-target="#modal-conteudo">
+                                    <i class="bi bi-check2-all me-1"></i>Pagar fatura
+                                </button>
+                            </div>
+                        {% endif %}
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Compra</th>
+                                        <th>Descrição</th>
+                                        <th>Parcela</th>
+                                        <th>Status</th>
+                                        <th class="num">Valor</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for item in fat.itens %}
+                                        <tr>
+                                            <td class="small text-muted text-nowrap">{{ item.data_compra | data }}</td>
+                                            <td class="small">
+                                                <a href="#"
+                                                   class="fw-semibold text-decoration-none text-body"
+                                                   hx-get="/despesas/{{ item.despesa_id }}"
+                                                   hx-target="#offcanvas-conteudo">{{ item.descricao }}</a>
+                                            </td>
+                                            <td class="small text-muted">{{ item.numero }}/{{ item.total_parcelas }}</td>
+                                            <td>
+                                                {{ badge_status(item.status) }}
+                                                {% if item.pago_em %}
+                                                    <span class="small text-muted ms-1">{{ item.pago_em | data }}</span>
+                                                {% endif %}
+                                            </td>
+                                            <td class="num fw-semibold text-nowrap">{{ item.valor_cent | brl }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+{% else %}
+    {{ estado_vazio(
+        'Nenhuma despesa vinculada a este cartão até o momento.',
+        icone='bi-credit-card',
+        titulo='Sem faturas'
+    ) }}
+{% endif %}

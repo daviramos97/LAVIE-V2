@@ -1,15 +1,21 @@
 {% from "_macros.html" import estado_vazio %}
 
 <div class="card overflow-hidden">
-    <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2 px-3">
+    <div class="card-header bg-transparent d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 px-3">
         <span class="small text-muted">
             Exibindo <strong class="text-body">{{ total }}</strong>
             {{ 'cartão' if total == 1 else 'cartões' }}
         </span>
+        {% if total_aberto_cartoes_cent is defined %}
+            <span class="small">
+                Total em aberto nos cartões:
+                <strong class="num text-danger">{{ total_aberto_cartoes_cent | brl }}</strong>
+            </span>
+        {% endif %}
     </div>
     {% if itens %}
         <div class="table-responsive">
-            <table class="table table-hover align-middle">
+            <table class="table table-hover align-middle mb-0">
                 <thead>
                     <tr>
                         <th>Nome</th>
@@ -17,6 +23,7 @@
                         <th>Titular</th>
                         <th>Fechamento / Vencimento</th>
                         <th>Conta de pagamento</th>
+                        <th class="num">Em aberto</th>
                         <th class="text-end">Ações</th>
                     </tr>
                 </thead>

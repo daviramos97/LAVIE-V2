@@ -11,7 +11,7 @@
 | 5 | Vendas: núcleo + PDV | ✅ concluída | 2026-11-27 |
 | 6 | Central de pedidos | ✅ concluída | 2026-11-27 |
 | 7 | Despesas + custos fixos | ✅ concluída | 2026-11-27 |
-| 8 | Financeiro + comissões | ⏳ | |
+| 8 | Financeiro + comissões | ✅ concluída | 2026-11-27 |
 | 9 | Dashboard | ⏳ | |
 | 10 | Launcher + sincronização Google Drive | ⏳ | |
 | 11 | Configurações, integridade e virada | ⏳ | |
@@ -63,6 +63,10 @@ Depois, abrir `http://127.0.0.1:8765/saude`.
 - **2026-11-27 (Parte 7):** Ao editar uma despesa `UNICA`/`PARCELADA`, o tipo é reajustado automaticamente conforme o nº final de parcelas (1 → `UNICA`, >1 → `PARCELADA`). Despesas `FIXA` e `COMISSAO` mantêm o tipo.
 - **2026-11-27 (Parte 7):** Fornecedor criado na hora (`fornecedores.resolver_fornecedor`) reaproveita nome igual por `norm()` (sem acento/caixa), mesma lógica da [DECISÃO 7] para clientes.
 - **2026-11-27 (Parte 7):** Ícone de "Custos fixos" na sidebar trocado para `bi-arrow-repeat` (o `bi-calendar-repeat` não existe no Bootstrap Icons 1.11.3), resolvendo a pendência registrada na Parte 5.
+- **2026-11-27 (Parte 8):** Adicionado item `Previsão mensal` (`/financeiro/previsao`, ícone `bi-calendar-check`) ao grupo *Financeiro* da sidebar (`app/web.py`) para acesso direto à previsão mensal.
+- **2026-11-27 (Parte 8):** Os serviços financeiros foram organizados em submódulos coesos (`_financeiro_modelos.py`, `_financeiro_parcelas.py`, `_financeiro_fluxo.py`, `_financeiro_previsao.py`, `_financeiro_contas.py` + fachada `financeiro.py`) e os de comissões em `comissoes.py` + `_comissoes_consulta.py`, mantendo todos os arquivos abaixo de 380 linhas.
+- **2026-11-27 (Parte 8):** Na reabertura de fechamento de comissão cuja despesa já foi paga, o modal global de confirmação forte (`confirmacaoModal`) exige digitar `REABRIR`, enviado ao servidor e validado junto a `confirmar_se_paga`.
+- **2026-11-27 (Parte 8):** Para compatibilidade com `modal-dialog-scrollable` e `d-flex` (`!important` do Bootstrap 5.3), modais dinâmicos colocam `data-modal-tamanho` diretamente em `.modal-header`, a barra flutuante de lote usa um wrapper externo com `x-show` sem `d-flex`, e `#offcanvas-conteudo` restringe overflow horizontal (`w-100 overflow-hidden`).
 
 ---
 
@@ -73,7 +77,7 @@ Depois, abrir `http://127.0.0.1:8765/saude`.
 - Ajustes visuais menores fora do escopo da Parte 5 observados na validação no navegador: melhorar contraste do texto do logo na tela `/login` em modo escuro. (O ícone de "Custos fixos" foi corrigido na Parte 7.)
 - **Parte 7:** a validação visual no navegador de `/despesas` e `/custos-fixos` não foi concluída (o agente de navegador atingiu o limite de cota). As telas foram verificadas via `TestClient` contra uma cópia do banco migrado (todas as rotas 200, KPIs e conteúdo conferidos). Recomenda-se uma passada visual manual: barra flutuante de lote, editor de parcelas, recálculo do 1º vencimento ao escolher cartão e modo escuro.
 - O cartão `ITAÚ - Larissa Ramos` ainda está sem dias de fechamento/vencimento; configure em `/financeiro/cartoes` para o 1º vencimento automático funcionar.
-- `projetar_custos_fixos()` está pronto para ser consumido pela Previsão Mensal (Parte 8); a tela de faturas de cartão também fica para a Parte 8.
+- Ajustes visuais menores fora do escopo da Parte 8 observados na validação visual: em `/despesas` (Parte 7), verificar se a barra flutuante de lote precisa do mesmo wrapper externo sem `d-flex` aplicado em `/financeiro/pagar` e `/financeiro/receber`; nos `<select>` em alguns viewports do webview, aparece seta nativa sobreposta ao chevron do Bootstrap (`appearance: none` já padrão do Bootstrap).
 
 ---
 
@@ -208,4 +212,32 @@ setup.bat
 .venv\Scripts\python -m pytest
 .venv\Scripts\python -m uvicorn app.main:app --port 8765 --reload
 # abrir http://127.0.0.1:8765/despesas e /custos-fixos
+```
+
+### Parte 8 — Financeiro e comissões
+
+**O que foi feito:**
+- **Serviço Financeiro (`app/services/financeiro.py`, `_financeiro_modelos.py`, `_financeiro_parcelas.py`, `_financeiro_fluxo.py`, `_financeiro_previsao.py`, `_financeiro_contas.py`):** todas as visões construídas diretamente sobre `parcelas` (sem duplicação):
+  - `contas_a_receber` e `contas_a_pagar`: filtros (`ABERTAS`, `ATRASADAS`, `PAGAS`, `TODAS`, período por vencimento, busca via `norm()`, conta, cartão), sempre excluindo `CANCELADO`, com 4 cartões de resumo (total vencido, próximos 7 dias, em aberto no período, pago/recebido no período).
+  - `fluxo_de_caixa`: visão Realizado (parcelas `PAGO` por `pago_em` com saldo anterior, entradas, saídas, saldo do período e saldo acumulado linha a linha e dia a dia) e visão Previsto (`PENDENTE` por `vencimento`).
+  - `previsao_mensal`: bloco destacado *Vencidas*, resumo dos próximos 7 dias, agrupamento mensal `YYYY-MM` combinando parcelas pendentes reais + projeções virtuais via `custos_fixos.projetar_custos_fixos()` (badge `"Previsto · Custo fixo"`, sem duplicar competências já geradas) e comparação direta `Entradas previstas × Saídas previstas = Saldo projetado`.
+  - `resumo_contas_bancarias` e `extrato_conta`: saldo atual conforme PROJETO §8.9 (`saldo_inicial + entradas pagas − saídas pagas`, respeitando `saldo_inicial_em`) e extrato cronológico com saldo acumulado.
+  - `faturas_cartao` e `pagar_fatura`: agrupamento por data de vencimento e quitação atômica das parcelas pendentes da fatura usando `conta_id` ou `cartao.conta_pagamento_id`.
+- **Serviço de Comissões (`app/services/comissoes.py`, `_comissoes_consulta.py`):**
+  - Base `subtotal_cent - desconto_cent` (excluindo frete, `[DECISÃO 1]`) e elegibilidade somente após quitação completa (`vw_situacao_venda.status_pagamento = 'PAGO'` e `MAX(parcelas.pago_em) <= último dia da competência`, `[DECISÃO 2]`).
+  - `resumo_vendedores_competencia`, `previa_comissao` (vendas elegíveis + bloco informativo separado de vendas do mês aguardando pagamento), `fechar_comissao` transacional (cria `FechamentoComissao` + `Despesa(tipo='COMISSAO', categoria='Comissões')` + 1 `Parcela` PENDENTE e vincula `vendas.fechamento_comissao_id`; bloqueia fechamento zerado ou sem novas vendas), `reabrir_comissao` (exige confirmação forte se a despesa já foi paga; remove despesa/parcela e libera vendas) e `listar_fechamentos`.
+- **Rotas, JS e templates:**
+  - `/financeiro/pagar`, `/financeiro/receber` (pagamento individual em modal, pagamento em lote com barra flutuante via `financeiro_parcelas.js`, estorno e rolagem infinita), `/financeiro/fluxo`, `/financeiro/previsao` (adicionada à sidebar), `/financeiro/contas` (saldo atual na listagem + extrato cronológico no offcanvas e página dedicada `/financeiro/contas/{id}/extrato`), `/financeiro/cartoes` (total em aberto + faturas em `/financeiro/cartoes/{id}/faturas` e modal *Pagar fatura*).
+  - `/comissoes` (seletor mês/ano, tabela por vendedor, modal *Ver prévia / Fechar*, aba *Histórico de fechamentos* com *Reabrir* simples/forte) e links conectados na tela de Vendedores (`/vendedores`).
+- **Testes e validação:** criadas suítes `tests/test_financeiro.py` e `tests/test_comissoes.py` (**156 testes passando**, todos os arquivos abaixo de 400 linhas). Validado visualmente no navegador em modo claro e escuro contra `dados_dev/lavie.db` (0 erros de console, 0 requisições externas) e ponta a ponta contra cópia do banco migrado:
+  - A pagar em aberto: 40 parcelas = `R$ 2.687,47` (vencido `R$ 1.399,98`, próx. 7 dias `R$ 80,47`) · A receber em aberto: 14 parcelas = `R$ 2.067,00`.
+  - Previsão mensal: 21 vencidas + `R$ 1.457,40` em custos fixos virtuais projetados (6 × `R$ 242,90`).
+  - Cartão `ITAÚ - Larissa Ramos`: 29 faturas, `R$ 1.884,57` em aberto.
+  - Comissões `2026-11`: fechamento (`Raphael Barbeiro`, 2 vendas, `R$ 50,94`) e reabertura executados ponta a ponta restaurando o estado exato.
+
+**Como testar:**
+```bat
+.venv\Scripts\python -m pytest
+.venv\Scripts\python -m uvicorn app.main:app --port 8765 --reload
+# abrir /financeiro/pagar, /financeiro/receber, /financeiro/fluxo, /financeiro/previsao, /financeiro/contas, /financeiro/cartoes e /comissoes
 ```

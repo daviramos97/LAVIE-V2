@@ -1,15 +1,23 @@
 {% from "_macros.html" import estado_vazio %}
 
 <div class="card overflow-hidden">
-    <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2 px-3">
+    <div class="card-header bg-transparent d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 px-3">
         <span class="small text-muted">
             Exibindo <strong class="text-body">{{ total }}</strong>
             {{ 'conta' if total == 1 else 'contas' }}
         </span>
+        {% if saldo_total_ativas_cent is defined %}
+            <span class="small">
+                Saldo total (contas ativas):
+                <strong class="num {{ 'text-success' if saldo_total_ativas_cent >= 0 else 'text-danger' }}">
+                    {{ saldo_total_ativas_cent | brl }}
+                </strong>
+            </span>
+        {% endif %}
     </div>
     {% if itens %}
         <div class="table-responsive">
-            <table class="table table-hover align-middle">
+            <table class="table table-hover align-middle mb-0">
                 <thead>
                     <tr>
                         <th>Nome / Apelido</th>
@@ -17,7 +25,7 @@
                         <th>Titular</th>
                         <th>Chave Pix</th>
                         <th class="num">Saldo inicial</th>
-                        <th>Data saldo</th>
+                        <th class="num">Saldo atual</th>
                         <th class="text-end">Ações</th>
                     </tr>
                 </thead>

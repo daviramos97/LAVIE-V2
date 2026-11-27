@@ -1,4 +1,4 @@
-"""Rotas do cadastro de Contas Bancárias (/financeiro/contas)."""
+"""Rotas de Contas Bancárias (/financeiro/contas) com saldo atual e extrato."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.erros import RegraNegocioError
 from app.services import contas as svc
+from app.services import financeiro as svc_fin
 from app.services._validacao import LIMITE_PADRAO, extrair_erros_pydantic
 from app.web import (
     adicionar_hx_trigger,
@@ -30,6 +31,23 @@ def _url_proxima(filtros: svc.ContasFiltro, offset: int, total: int) -> str | No
         return None
     params = {"q": filtros.q, "ativo": filtros.ativo, "offset": proximo}
     return f"/financeiro/contas/linhas?{urlencode({k: v for k, v in params.items() if v != ''})}"
+
+
+def _enriquecer_saldos(db: Session, contas_lista: list) -> tuple[list[dict[str, object]], int]:
+    resumos = svc_fin.resumo_contas_bancarias(db, incluir_inativas=True)
+    mapa = {r["id"]: r for r in resumos}
+    total_ativas = sum(r["saldo_atual_cent"] for r in resumos if r["ativo"])
+    itens = [
+        {
+            "conta": c,
+            "saldo_atual_cent": mapa[c.id]["saldo_atual_cent"] if c.id in mapa else c.saldo_inicial_cent,
+            "entradas_cent": mapa[c.id]["entradas_cent"] if c.id in mapa else 0,
+            "saidas_cent": mapa[c.id]["saidas_cent"] if c.id in mapa else 0,
+            "qtd_movimentos": mapa[c.id]["qtd_movimentos"] if c.id in mapa else 0,
+        }
+        for c in contas_lista
+    ]
+    return itens, total_ativas
 
 
 def _dados_form(conta=None) -> dict[str, object]:
@@ -62,7 +80,8 @@ def listar_contas(
     db: Session = Depends(get_db),
 ) -> Response:
     filtros = svc.ContasFiltro(q=q, ativo=ativo)
-    itens, total = svc.listar(db, filtros, offset=0, limite=LIMITE_PADRAO)
+    contas_lista, total = svc.listar(db, filtros, offset=0, limite=LIMITE_PADRAO)
+    itens, saldo_total_ativas = _enriquecer_saldos(db, contas_lista)
     return render(
         request,
         "contas/lista.html",
@@ -70,6 +89,7 @@ def listar_contas(
             "titulo_pagina": "Contas Bancárias",
             "itens": itens,
             "total": total,
+            "saldo_total_ativas_cent": saldo_total_ativas,
             "filtros": filtros,
             "url_proxima": _url_proxima(filtros, 0, total),
         },
@@ -86,7 +106,8 @@ def linhas_contas(
     db: Session = Depends(get_db),
 ) -> Response:
     filtros = svc.ContasFiltro(q=q, ativo=ativo)
-    itens, total = svc.listar(db, filtros, offset=offset, limite=LIMITE_PADRAO)
+    contas_lista, total = svc.listar(db, filtros, offset=offset, limite=LIMITE_PADRAO)
+    itens, _ = _enriquecer_saldos(db, contas_lista)
     return render(
         request,
         "contas/_linhas.html",
@@ -178,6 +199,26 @@ def editar_conta(request: Request, conta_id: int, db: Session = Depends(get_db))
     )
 
 
+@router.get("/{conta_id}/extrato")
+def extrato_conta_route(
+    request: Request,
+    conta_id: int,
+    inicio: str = Query(default=""),
+    fim: str = Query(default=""),
+    db: Session = Depends(get_db),
+) -> Response:
+    dados = svc_fin.extrato_conta(db, conta_id, inicio=inicio or None, fim=fim or None)
+    return render(
+        request,
+        "contas/extrato.html",
+        {
+            "titulo_pagina": f"Extrato — {dados['conta'].nome}",
+            "extrato": dados,
+        },
+        parcial="contas/_extrato_conteudo.html",
+    )
+
+
 @router.post("/{conta_id}")
 def atualizar_conta(
     request: Request,
@@ -256,5 +297,13 @@ def excluir_conta(conta_id: int, db: Session = Depends(get_db)) -> Response:
 
 
 @router.get("/{conta_id}")
-def detalhe_conta(request: Request, conta_id: int, db: Session = Depends(get_db)) -> Response:
-    return render(request, "contas/_detalhe.html", svc.obter_detalhe(db, conta_id))
+def detalhe_conta(
+    request: Request,
+    conta_id: int,
+    inicio: str = Query(default=""),
+    fim: str = Query(default=""),
+    db: Session = Depends(get_db),
+) -> Response:
+    detalhe = svc.obter_detalhe(db, conta_id)
+    detalhe["extrato"] = svc_fin.extrato_conta(db, conta_id, inicio=inicio or None, fim=fim or None)
+    return render(request, "contas/_detalhe.html", detalhe)

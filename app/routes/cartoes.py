@@ -1,4 +1,4 @@
-"""Rotas do cadastro de Cartões de Crédito (/financeiro/cartoes)."""
+"""Rotas de Cartões de Crédito (/financeiro/cartoes) com faturas e pagamento agrupado."""
 
 from __future__ import annotations
 
@@ -12,10 +12,22 @@ from app.db import get_db
 from app.erros import RegraNegocioError
 from app.services import cartoes as svc
 from app.services import contas as svc_contas
+from app.services import financeiro as svc_fin
 from app.services._validacao import LIMITE_PADRAO, extrair_erros_pydantic
+from app.util.datas import hoje
 from app.web import adicionar_hx_trigger, fechar_modal, render, resposta_erro_formulario, toast
 
 router = APIRouter(prefix="/financeiro/cartoes", tags=["cartoes"])
+
+
+def _int_opcional(valor: str | None) -> int | None:
+    texto = (valor or "").strip()
+    if not texto:
+        return None
+    try:
+        return int(texto)
+    except ValueError:
+        return None
 
 
 def _url_proxima(filtros: svc.CartoesFiltro, offset: int, total: int) -> str | None:
@@ -24,6 +36,13 @@ def _url_proxima(filtros: svc.CartoesFiltro, offset: int, total: int) -> str | N
         return None
     params = {"q": filtros.q, "ativo": filtros.ativo, "offset": proximo}
     return f"/financeiro/cartoes/linhas?{urlencode({k: v for k, v in params.items() if v != ''})}"
+
+
+def _enriquecer_aberto(db: Session, itens: list[dict]) -> int:
+    mapa = svc_fin.resumo_cartoes_aberto(db)
+    for item in itens:
+        item["aberto_cent"] = mapa.get(item["cartao"].id, 0)
+    return sum(mapa.values())
 
 
 def _dados_form(cartao=None) -> dict[str, object]:
@@ -57,6 +76,7 @@ def listar_cartoes(
 ) -> Response:
     filtros = svc.CartoesFiltro(q=q, ativo=ativo)
     itens, total = svc.listar(db, filtros, offset=0, limite=LIMITE_PADRAO)
+    total_aberto_cartoes = _enriquecer_aberto(db, itens)
     return render(
         request,
         "cartoes/lista.html",
@@ -64,6 +84,7 @@ def listar_cartoes(
             "titulo_pagina": "Cartões de Crédito",
             "itens": itens,
             "total": total,
+            "total_aberto_cartoes_cent": total_aberto_cartoes,
             "filtros": filtros,
             "url_proxima": _url_proxima(filtros, 0, total),
         },
@@ -81,6 +102,7 @@ def linhas_cartoes(
 ) -> Response:
     filtros = svc.CartoesFiltro(q=q, ativo=ativo)
     itens, total = svc.listar(db, filtros, offset=offset, limite=LIMITE_PADRAO)
+    _enriquecer_aberto(db, itens)
     return render(
         request,
         "cartoes/_linhas.html",
@@ -176,6 +198,90 @@ def editar_cartao(request: Request, cartao_id: int, db: Session = Depends(get_db
     )
 
 
+@router.get("/{cartao_id}/faturas")
+def faturas_cartao_route(
+    request: Request,
+    cartao_id: int,
+    db: Session = Depends(get_db),
+) -> Response:
+    dados = svc_fin.faturas_cartao(db, cartao_id)
+    return render(
+        request,
+        "cartoes/faturas.html",
+        {
+            "titulo_pagina": f"Faturas — {dados['cartao'].nome}",
+            "dados": dados,
+        },
+        parcial="cartoes/_faturas_conteudo.html",
+    )
+
+
+@router.get("/{cartao_id}/faturas/{vencimento}/pagar")
+def modal_pagar_fatura(
+    request: Request,
+    cartao_id: int,
+    vencimento: str,
+    db: Session = Depends(get_db),
+) -> Response:
+    dados = svc_fin.faturas_cartao(db, cartao_id)
+    fatura = next((f for f in dados["faturas"] if f["vencimento"] == vencimento), None)
+    return render(
+        request,
+        "cartoes/_modal_pagar_fatura.html",
+        {
+            "cartao": dados["cartao"],
+            "fatura": fatura,
+            "vencimento": vencimento,
+            "pago_em": hoje().isoformat(),
+            "conta_id": dados["cartao"].conta_pagamento_id,
+            "opcoes_contas": svc_contas.listar_ativas_opcoes(db),
+            "erro": "",
+        },
+    )
+
+
+@router.post("/{cartao_id}/faturas/{vencimento}/pagar")
+def confirmar_pagar_fatura(
+    request: Request,
+    cartao_id: int,
+    vencimento: str,
+    pago_em: str = Form(default=""),
+    conta_id: str = Form(default=""),
+    db: Session = Depends(get_db),
+) -> Response:
+    cid = _int_opcional(conta_id)
+    try:
+        pagas = svc_fin.pagar_fatura(
+            db,
+            cartao_id=cartao_id,
+            vencimento=vencimento,
+            pago_em=pago_em or None,
+            conta_id=cid,
+        )
+    except RegraNegocioError as exc:
+        dados = svc_fin.faturas_cartao(db, cartao_id)
+        fatura = next((f for f in dados["faturas"] if f["vencimento"] == vencimento), None)
+        return resposta_erro_formulario(
+            request,
+            "cartoes/_modal_pagar_fatura.html",
+            {
+                "cartao": dados["cartao"],
+                "fatura": fatura,
+                "vencimento": vencimento,
+                "pago_em": pago_em or hoje().isoformat(),
+                "conta_id": cid,
+                "opcoes_contas": svc_contas.listar_ativas_opcoes(db),
+                "erro": exc.mensagem,
+            },
+            mensagem_toast=exc.mensagem,
+        )
+
+    return fechar_modal(
+        mensagem=f"Fatura paga! {len(pagas)} parcela(s) quitada(s).",
+        eventos={"atualizarLista": True, "atualizarFaturas": True},
+    )
+
+
 @router.post("/{cartao_id}")
 def atualizar_cartao(
     request: Request,
@@ -257,4 +363,6 @@ def excluir_cartao(cartao_id: int, db: Session = Depends(get_db)) -> Response:
 
 @router.get("/{cartao_id}")
 def detalhe_cartao(request: Request, cartao_id: int, db: Session = Depends(get_db)) -> Response:
-    return render(request, "cartoes/_detalhe.html", svc.obter_detalhe(db, cartao_id))
+    detalhe = svc.obter_detalhe(db, cartao_id)
+    detalhe["dados_faturas"] = svc_fin.faturas_cartao(db, cartao_id)
+    return render(request, "cartoes/_detalhe.html", detalhe)

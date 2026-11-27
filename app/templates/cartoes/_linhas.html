@@ -23,8 +23,16 @@
             {% endif %}
         </td>
         <td class="small text-muted">{{ item.conta_nome or '—' }}</td>
+        <td class="num fw-bold {{ 'text-danger' if item.aberto_cent > 0 else 'text-muted' }}">
+            {{ item.aberto_cent | brl }}
+        </td>
         <td class="text-end text-nowrap">
             <div class="btn-group btn-group-sm" role="group" aria-label="Ações de {{ c.nome }}">
+                <a href="/financeiro/cartoes/{{ c.id }}/faturas"
+                   class="btn btn-outline-primary"
+                   title="Ver faturas">
+                    <i class="bi bi-receipt me-1"></i>Faturas
+                </a>
                 <button type="button"
                         class="btn btn-outline-secondary"
                         title="Detalhes"
@@ -61,5 +69,5 @@
 {% endfor %}
 
 {% if url_proxima %}
-    {{ linha_rolagem_infinita(url_proxima, colunas=6) }}
+    {{ linha_rolagem_infinita(url_proxima, colunas=7) }}
 {% endif %}

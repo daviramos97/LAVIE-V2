@@ -1,0 +1,57 @@
+<div class="modal-header" data-modal-tamanho="modal-md">
+    <h5 class="modal-title fw-bold texto-vinho">
+        <i class="bi bi-check2-circle me-2"></i>
+        {{ 'Registrar recebimento' if eh_receber else 'Registrar pagamento' }}
+    </h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+</div>
+
+<form hx-post="/financeiro/parcelas/{{ parcela.id }}/pagar"
+      hx-target="#modal-conteudo"
+      hx-swap="innerHTML">
+        <div class="modal-body">
+            {% if erro %}
+                <div class="alert alert-danger py-2 small">{{ erro }}</div>
+            {% endif %}
+
+            <div class="p-3 rounded-3 border bg-body-tertiary mb-3 d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small text-muted">Parcela {{ parcela.numero }}/{{ parcela.total_parcelas }}</div>
+                    <div class="small text-muted">Vencimento: <strong>{{ parcela.vencimento | data }}</strong></div>
+                </div>
+                <div class="fs-4 fw-bold num {{ 'text-success' if eh_receber else 'text-danger' }}">
+                    {{ parcela.valor_cent | brl }}
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label for="campo-pago-em" class="form-label fw-medium">
+                    Data do {{ 'recebimento' if eh_receber else 'pagamento' }} <span class="text-danger">*</span>
+                </label>
+                <input id="campo-pago-em"
+                       name="pago_em"
+                       type="date"
+                       value="{{ pago_em }}"
+                       required
+                       class="form-control">
+            </div>
+
+            <div class="mb-2">
+                <label for="campo-conta-id" class="form-label fw-medium">Conta bancária</label>
+                <select id="campo-conta-id" name="conta_id" class="form-select">
+                    <option value="">Sem conta específica</option>
+                    {% for c in contas_ativas %}
+                        <option value="{{ c.id }}"{% if conta_id == c.id %} selected{% endif %}>{{ c.nome }}</option>
+                    {% endfor %}
+                </select>
+                <div class="form-text">Opcional. Ao informar a conta, o saldo bancário é atualizado automaticamente.</div>
+            </div>
+        </div>
+
+        <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+            <button type="submit" class="btn btn-success btn-sm">
+                <i class="bi bi-check-lg me-1"></i>Confirmar {{ 'recebimento' if eh_receber else 'pagamento' }}
+            </button>
+        </div>
+    </form>

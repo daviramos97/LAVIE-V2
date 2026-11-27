@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block titulo %}Comissões — La Vie en Parfum{% endblock %}
+{% block titulo_pagina %}Comissões{% endblock %}
+
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+        <h2 class="h4 fw-bold mb-0 texto-vinho">
+            <i class="bi bi-percent me-2"></i>Comissões de vendedores
+        </h2>
+        <p class="text-muted small mb-0">
+            Calculadas sobre o total da venda <strong>sem frete</strong> e liberadas somente após a <strong>quitação completa</strong> do pedido.
+        </p>
+    </div>
+    <a href="/vendedores" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-person-badge me-1"></i>Cadastro de vendedores
+    </a>
+</div>
+
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item">
+        <a class="nav-link{% if aba == 'resumo' %} active{% endif %}"
+           {% if aba == 'resumo' %}aria-current="page"{% endif %}
+           href="/comissoes?mes={{ mes }}&ano={{ ano }}{% if vendedor_id %}&vendedor_id={{ vendedor_id }}{% endif %}">
+            <i class="bi bi-calculator me-1"></i>Fechamento por vendedor
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link{% if aba == 'historico' %} active{% endif %}"
+           {% if aba == 'historico' %}aria-current="page"{% endif %}
+           href="/comissoes?aba=historico&mes={{ mes }}&ano={{ ano }}{% if vendedor_id %}&vendedor_id={{ vendedor_id }}{% endif %}">
+            <i class="bi bi-clock-history me-1"></i>Histórico de fechamentos
+            <span class="badge badge-neutro ms-1">{{ fechamentos | length }}</span>
+        </a>
+    </li>
+</ul>
+
+{% if aba == 'resumo' %}
+    <form class="card mb-3 no-print"
+          hx-get="/comissoes"
+          hx-target="#comissoes-conteudo"
+          hx-trigger="submit, change from:find select, atualizarComissoes from:body">
+        <input type="hidden" name="aba" value="resumo">
+        <div class="card-body py-2 px-3">
+            <div class="row g-2 align-items-end">
+                <div class="col-6 col-md-3">
+                    <label class="form-label small text-muted mb-1" for="filtro-mes">Mês de competência</label>
+                    <select id="filtro-mes" name="mes" class="form-select form-select-sm">
+                        {% for num, nome in meses_opcoes %}
+                            <option value="{{ num }}"{% if mes == num %} selected{% endif %}>{{ nome }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small text-muted mb-1" for="filtro-ano">Ano</label>
+                    <select id="filtro-ano" name="ano" class="form-select form-select-sm">
+                        {% for a in anos_opcoes %}
+                            <option value="{{ a }}"{% if ano == a %} selected{% endif %}>{{ a }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label small text-muted mb-1" for="filtro-vendedor-res">Vendedor</label>
+                    <select id="filtro-vendedor-res" name="vendedor_id" class="form-select form-select-sm">
+                        <option value="">Todos os vendedores</option>
+                        {% for v in vendedores_todos %}
+                            <option value="{{ v.id }}"{% if vendedor_id == v.id %} selected{% endif %}>
+                                {{ v.nome }}{% if not v.ativo %} (inativo){% endif %}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-auto ms-auto">
+                    <a href="/comissoes" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-calendar-event me-1"></i>Mês atual
+                    </a>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    <div id="comissoes-conteudo">
+        {% include "comissoes/_resumo.html" %}
+    </div>
+{% else %}
+    <form class="card mb-3 no-print"
+          hx-get="/comissoes/historico"
+          hx-target="#comissoes-historico-conteudo"
+          hx-trigger="submit, change from:find select, atualizarComissoes from:body">
+        <div class="card-body py-2 px-3">
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-md-4">
+                    <label class="form-label small text-muted mb-1" for="filtro-vend-hist">Vendedor</label>
+                    <select id="filtro-vend-hist" name="vendedor_id" class="form-select form-select-sm">
+                        <option value="">Todos os vendedores</option>
+                        {% for v in vendedores_todos %}
+                            <option value="{{ v.id }}"{% if vendedor_id == v.id %} selected{% endif %}>
+                                {{ v.nome }}{% if not v.ativo %} (inativo){% endif %}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small text-muted mb-1" for="filtro-ano-hist">Ano</label>
+                    <select id="filtro-ano-hist" name="ano_hist" class="form-select form-select-sm">
+                        <option value="">Todos</option>
+                        {% for a in anos_opcoes %}
+                            <option value="{{ a }}"{% if ano_hist == a %} selected{% endif %}>{{ a }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-auto ms-auto">
+                    <a href="/comissoes?aba=historico" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-eraser me-1"></i>Limpar
+                    </a>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    <div id="comissoes-historico-conteudo">
+        {% include "comissoes/_historico.html" %}
+    </div>
+{% endif %}
+{% endblock %}

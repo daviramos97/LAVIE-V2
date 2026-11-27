@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% from "_macros.html" import barra_filtros %}
+
+{% block titulo %}Contas a Pagar — La Vie en Parfum{% endblock %}
+{% block titulo_pagina %}Contas a Pagar{% endblock %}
+
+{% block conteudo %}
+<div x-data="selecaoParcelas({{ hoje_iso | tojson | forceescape }})">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <div>
+            <h2 class="h4 fw-bold mb-0 texto-vinho">
+                <i class="bi bi-arrow-up-right-circle me-2"></i>Contas a pagar
+            </h2>
+            <p class="text-muted small mb-0">Parcelas de despesas, custos fixos e comissões por vencimento.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="/financeiro/previsao" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-calendar-check me-1"></i>Previsão mensal
+            </a>
+            <button type="button"
+                    class="btn btn-primary btn-sm"
+                    hx-get="/despesas/nova"
+                    hx-target="#modal-conteudo">
+                <i class="bi bi-plus-lg me-1"></i>Nova despesa
+            </button>
+        </div>
+    </div>
+
+    {% call barra_filtros('/financeiro/pagar', '#lista-parcelas-container', busca=filtros.busca, nome_busca='busca', placeholder='Fornecedor, vendedor, descrição, categoria ou cartão...') %}
+        <div class="col-6 col-md-2">
+            <label class="form-label small text-muted mb-1" for="filtro-status">Situação</label>
+            <select id="filtro-status" name="status" class="form-select form-select-sm">
+                {% for val, texto in opcoes_status %}
+                    <option value="{{ val }}"{% if filtros.status == val %} selected{% endif %}>{{ texto }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small text-muted mb-1" for="filtro-inicio">Venc. início</label>
+            <input id="filtro-inicio" name="inicio" type="date" value="{{ filtros.inicio }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small text-muted mb-1" for="filtro-fim">Venc. fim</label>
+            <input id="filtro-fim" name="fim" type="date" value="{{ filtros.fim }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small text-muted mb-1" for="filtro-conta">Conta</label>
+            <select id="filtro-conta" name="conta_id" class="form-select form-select-sm">
+                <option value="">Todas as contas</option>
+                {% for c in contas_ativas %}
+                    <option value="{{ c.id }}"{% if filtros.conta_id == c.id %} selected{% endif %}>{{ c.nome }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-md-3">
+            <label class="form-label small text-muted mb-1" for="filtro-cartao">Cartão de crédito</label>
+            <select id="filtro-cartao" name="cartao_id" class="form-select form-select-sm">
+                <option value="">Todos os cartões</option>
+                {% for c in cartoes %}
+                    <option value="{{ c.id }}"{% if filtros.cartao_id == c.id %} selected{% endif %}>
+                        {{ c.nome }}{% if not c.ativo %} (inativo){% endif %}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-md-auto ms-auto d-flex align-items-end">
+            <a href="/financeiro/pagar" class="btn btn-outline-secondary btn-sm w-100" title="Limpar filtros">
+                <i class="bi bi-eraser me-1"></i>Limpar
+            </a>
+        </div>
+    {% endcall %}
+
+    <div id="lista-parcelas-container" @change="if ($event.target.classList.contains('chk-parcela')) sincronizar()">
+        {% include "financeiro/_parcelas_tabela.html" %}
+    </div>
+
+    <div x-show="selecionados.length > 0"
+         x-cloak
+         class="position-fixed bottom-0 start-50 translate-middle-x mb-3 no-print"
+         style="z-index: 1045; max-width: 95vw;">
+        <div class="px-3 py-2 rounded-3 shadow-lg border bg-dark text-white d-flex flex-wrap align-items-center gap-2">
+            <span class="small fw-semibold">
+                <i class="bi bi-check2-square me-1"></i>
+                <span x-text="selecionados.length"></span> parcela(s)
+            </span>
+            <span class="vr opacity-25 d-none d-md-inline"></span>
+            <input type="date"
+                   x-model="pagoEm"
+                   aria-label="Data do pagamento em lote"
+                   class="form-control form-control-sm bg-body text-body"
+                   style="width: 145px;">
+            <select x-model="contaId"
+                    aria-label="Conta bancária para pagamento em lote"
+                    class="form-select form-select-sm bg-body text-body"
+                    style="width: 180px;">
+                <option value="">Sem conta específica</option>
+                {% for c in contas_ativas %}
+                    <option value="{{ c.id }}">{{ c.nome }}</option>
+                {% endfor %}
+            </select>
+            <button type="button" class="btn btn-success btn-sm" @click="pagarLote()">
+                <i class="bi bi-check2-all me-1"></i>Pagar selecionadas
+            </button>
+            <button type="button" class="btn btn-outline-light btn-sm" @click="limpar()" title="Limpar seleção">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/componentes/financeiro_parcelas.js"></script>
+{% endblock %}

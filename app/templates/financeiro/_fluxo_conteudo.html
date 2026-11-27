@@ -1,0 +1,160 @@
+{% from "_macros.html" import estado_vazio %}
+
+<div class="row g-3 mb-3">
+    {% if visao == 'REALIZADO' %}
+        <div class="col-6 col-lg-3">
+            <div class="card h-100 border-start border-4 border-secondary">
+                <div class="card-body py-2 px-3">
+                    <div class="text-muted small text-uppercase fw-semibold">Saldo anterior</div>
+                    <div class="fs-5 fw-bold num">{{ bloco.saldo_anterior_cent | brl }}</div>
+                    <div class="small text-muted">Antes de {{ dados.inicio | data }}</div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 border-start border-4 border-success">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small text-uppercase fw-semibold">
+                    {{ 'Entradas realizadas' if visao == 'REALIZADO' else 'Entradas previstas' }}
+                </div>
+                <div class="fs-5 fw-bold num text-success">{{ bloco.entradas_cent | brl }}</div>
+                <div class="small text-muted">Parcelas de vendas</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 border-start border-4 border-danger">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small text-uppercase fw-semibold">
+                    {{ 'Saídas realizadas' if visao == 'REALIZADO' else 'Saídas previstas' }}
+                </div>
+                <div class="fs-5 fw-bold num text-danger">{{ bloco.saidas_cent | brl }}</div>
+                <div class="small text-muted">Parcelas de despesas</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 border-start border-4 {{ 'border-primary' if bloco.saldo_periodo_cent >= 0 else 'border-danger' }}">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small text-uppercase fw-semibold">Saldo do período</div>
+                <div class="fs-5 fw-bold num {{ 'text-success' if bloco.saldo_periodo_cent >= 0 else 'text-danger' }}">
+                    {{ bloco.saldo_periodo_cent | brl }}
+                </div>
+                {% if visao == 'REALIZADO' %}
+                    <div class="small text-muted">Acumulado final: <strong class="text-body">{{ bloco.saldo_final_cent | brl }}</strong></div>
+                {% else %}
+                    <div class="small text-muted">Projeção líquida do intervalo</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card overflow-hidden">
+    <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2 px-3">
+        <span class="small text-muted">
+            {% if agrupamento == 'DIARIO' %}
+                <strong class="text-body">{{ bloco.diario | length }}</strong> dia(s) com movimentação
+            {% else %}
+                <strong class="text-body">{{ bloco.itens | length }}</strong> movimentação(ões)
+            {% endif %}
+            entre <strong>{{ dados.inicio | data }}</strong> e <strong>{{ dados.fim | data }}</strong>
+        </span>
+        <span class="badge {{ 'text-bg-success' if visao == 'REALIZADO' else 'text-bg-warning' }}">
+            {{ 'Realizado' if visao == 'REALIZADO' else 'Previsto' }}
+        </span>
+    </div>
+
+    {% if agrupamento == 'DIARIO' %}
+        {% if bloco.diario %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Data</th>
+                            <th class="num">Qtd.</th>
+                            <th class="num">Entradas</th>
+                            <th class="num">Saídas</th>
+                            <th class="num">Saldo do dia</th>
+                            <th class="num">Saldo acumulado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for d in bloco.diario %}
+                            <tr>
+                                <td class="fw-semibold text-nowrap">{{ d.data | data }}</td>
+                                <td class="num small text-muted">{{ d.qtd }}</td>
+                                <td class="num text-success fw-semibold">{{ d.entradas_cent | brl }}</td>
+                                <td class="num text-danger fw-semibold">{{ d.saidas_cent | brl }}</td>
+                                <td class="num fw-semibold {{ 'text-success' if d.saldo_dia_cent >= 0 else 'text-danger' }}">
+                                    {{ d.saldo_dia_cent | brl }}
+                                </td>
+                                <td class="num fw-bold {{ 'text-body' if d.saldo_acumulado_cent >= 0 else 'text-danger' }}">
+                                    {{ d.saldo_acumulado_cent | brl }}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            {{ estado_vazio('Nenhuma movimentação encontrada neste período.', icone='bi-cash-stack', titulo='Sem movimentações') }}
+        {% endif %}
+    {% else %}
+        {% if bloco.itens %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>{{ 'Data pgto' if visao == 'REALIZADO' else 'Vencimento' }}</th>
+                            <th>Descrição</th>
+                            <th>Tipo</th>
+                            <th>Forma</th>
+                            <th>Conta</th>
+                            <th class="num">Valor</th>
+                            <th class="num">Saldo acumulado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in bloco.itens %}
+                            <tr>
+                                <td class="small fw-semibold text-nowrap">{{ item.data | data }}</td>
+                                <td>
+                                    {% if item.venda_id %}
+                                        <a href="#"
+                                           class="fw-semibold text-decoration-none text-body"
+                                           hx-get="/pedidos/{{ item.venda_id }}"
+                                           hx-target="#offcanvas-conteudo">{{ item.descricao }}</a>
+                                    {% else %}
+                                        <a href="#"
+                                           class="fw-semibold text-decoration-none text-body"
+                                           hx-get="/despesas/{{ item.despesa_id }}"
+                                           hx-target="#offcanvas-conteudo">{{ item.descricao }}</a>
+                                    {% endif %}
+                                </td>
+                                <td class="small text-nowrap">
+                                    {% if item.tipo == 'ENTRADA' %}
+                                        <span class="text-success fw-semibold"><i class="bi bi-arrow-down-left me-1"></i>Entrada</span>
+                                    {% else %}
+                                        <span class="text-danger fw-semibold"><i class="bi bi-arrow-up-right me-1"></i>Saída</span>
+                                    {% endif %}
+                                </td>
+                                <td class="small text-muted text-nowrap">{{ item.forma_pagamento | rotulo }}</td>
+                                <td class="small text-muted">{{ item.conta_nome }}</td>
+                                <td class="num fw-semibold text-nowrap {{ 'text-success' if item.tipo == 'ENTRADA' else 'text-danger' }}">
+                                    {{ item.valor_assinado_cent | brl }}
+                                </td>
+                                <td class="num fw-bold text-nowrap {{ 'text-body' if item.saldo_acumulado_cent >= 0 else 'text-danger' }}">
+                                    {{ item.saldo_acumulado_cent | brl }}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            {{ estado_vazio('Nenhuma movimentação encontrada neste período.', icone='bi-cash-stack', titulo='Sem movimentações') }}
+        {% endif %}
+    {% endif %}
+</div>

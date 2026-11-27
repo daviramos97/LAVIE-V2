@@ -1,0 +1,119 @@
+{% from "_macros.html" import estado_vazio %}
+
+{% set r = dados.resumo %}
+<div class="row g-3 mb-3">
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 border-start border-4 border-success">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small text-uppercase fw-semibold">Pronta para fechar</div>
+                <div class="fs-5 fw-bold num text-success">{{ r.total_pronta_cent | brl }}</div>
+                <div class="small text-muted">{{ r.qtd_vendas_elegiveis }} venda(s) quitada(s) até {{ dados.data_limite | data }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 border-start border-4 border-warning">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small text-uppercase fw-semibold">Aguardando pagamento</div>
+                <div class="fs-5 fw-bold num text-warning-emphasis">{{ r.total_aguardando_cent | brl }}</div>
+                <div class="small text-muted">Informativo · vendas do mês não quitadas</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 border-start border-4 border-primary">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small text-uppercase fw-semibold">Já fechada ({{ dados.competencia }})</div>
+                <div class="fs-5 fw-bold num">{{ r.total_fechada_cent | brl }}</div>
+                <div class="small text-muted">Competência {{ dados.competencia_titulo }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 border-start border-4 border-secondary">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small text-uppercase fw-semibold">Base elegível (s/ frete)</div>
+                <div class="fs-5 fw-bold num">{{ r.total_base_cent | brl }}</div>
+                <div class="small text-muted">Subtotal − desconto</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card overflow-hidden">
+    <div class="card-header bg-transparent d-flex justify-content-between align-items-center py-2 px-3">
+        <span class="small text-muted">
+            Competência <strong class="text-body">{{ dados.competencia_titulo }}</strong>
+            · considera vendas pagas até <strong>{{ dados.data_limite | data }}</strong>
+        </span>
+    </div>
+    {% if dados.vendedores %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Vendedor</th>
+                        <th class="num">% Padrão</th>
+                        <th class="num">Vendas pagas</th>
+                        <th class="num">Base (s/ frete)</th>
+                        <th class="num">Pronta p/ fechar</th>
+                        <th class="num">Aguardando pgto</th>
+                        <th class="num">Já fechada</th>
+                        <th class="text-end">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in dados.vendedores %}
+                        <tr class="{% if not item.ativo %}linha-inativa{% endif %}">
+                            <td>
+                                <span class="fw-semibold">{{ item.vendedor_nome }}</span>
+                                {% if not item.ativo %}
+                                    <span class="badge text-bg-secondary ms-1">Inativo</span>
+                                {% endif %}
+                            </td>
+                            <td class="num small">
+                                <span class="badge badge-neutro">
+                                    {{ ('%g' | format(item.percentual_padrao)) | replace('.', ',') }}%
+                                </span>
+                            </td>
+                            <td class="num fw-semibold">{{ item.qtd_elegiveis }}</td>
+                            <td class="num small">{{ item.total_base_cent | brl }}</td>
+                            <td class="num fw-bold {{ 'text-success' if item.comissao_pronta_cent > 0 else 'text-muted' }}">
+                                {{ item.comissao_pronta_cent | brl }}
+                            </td>
+                            <td class="num small text-warning-emphasis">
+                                {% if item.qtd_aguardando > 0 %}
+                                    {{ item.comissao_aguardando_cent | brl }}
+                                    <div class="text-muted" style="font-size: 0.72rem;">({{ item.qtd_aguardando }} pend.)</div>
+                                {% else %}
+                                    <span class="text-muted">—</span>
+                                {% endif %}
+                            </td>
+                            <td class="num small">
+                                {% if item.qtd_fechamentos_mes > 0 %}
+                                    <span class="fw-semibold text-primary">{{ item.comissao_fechada_cent | brl }}</span>
+                                {% else %}
+                                    <span class="text-muted">—</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <button type="button"
+                                        class="btn btn-sm {{ 'btn-success' if item.pode_fechar else 'btn-outline-secondary' }}"
+                                        hx-get="/comissoes/previa/{{ item.vendedor_id }}?competencia={{ dados.competencia }}"
+                                        hx-target="#modal-conteudo">
+                                    <i class="bi bi-eye me-1"></i>{{ 'Ver prévia / Fechar' if item.pode_fechar else 'Ver prévia' }}
+                                </button>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        {{ estado_vazio(
+            'Nenhum vendedor encontrado para esta competência.',
+            icone='bi-percent',
+            titulo='Sem vendedores'
+        ) }}
+    {% endif %}
+</div>

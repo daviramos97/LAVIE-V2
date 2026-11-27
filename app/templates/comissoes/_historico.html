@@ -1,0 +1,93 @@
+{% from "_macros.html" import badge_status, confirmacao, estado_vazio %}
+
+<div class="card overflow-hidden">
+    <div class="card-header bg-transparent d-flex justify-content-between align-items-center py-2 px-3">
+        <span class="small text-muted">
+            Exibindo <strong class="text-body">{{ fechamentos | length }}</strong>
+            {{ 'fechamento' if (fechamentos | length) == 1 else 'fechamentos' }}
+        </span>
+    </div>
+    {% if fechamentos %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Competência</th>
+                        <th>Vendedor</th>
+                        <th class="num">Vendas</th>
+                        <th class="num">Valor</th>
+                        <th>Vencimento</th>
+                        <th>Status da despesa</th>
+                        <th>Observação</th>
+                        <th class="text-end">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for f in fechamentos %}
+                        <tr>
+                            <td class="fw-semibold text-nowrap">{{ f.competencia_titulo }}</td>
+                            <td class="fw-semibold">{{ f.vendedor_nome }}</td>
+                            <td class="num small">{{ f.qtd_vendas }}</td>
+                            <td class="num fw-bold text-nowrap">{{ f.valor_cent | brl }}</td>
+                            <td class="small text-nowrap text-muted">
+                                {{ (f.vencimento | data) if f.vencimento else '—' }}
+                                {% if f.pago_em %}
+                                    <div class="text-success" style="font-size: 0.72rem;">Pago em {{ f.pago_em | data }}</div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if f.status_pagamento == 'SEM_DESPESA' %}
+                                    <span class="badge badge-neutro">Sem despesa (R$ 0,00)</span>
+                                {% else %}
+                                    {{ badge_status(f.status_pagamento) }}
+                                {% endif %}
+                            </td>
+                            <td class="small text-muted">{{ f.observacao or '—' }}</td>
+                            <td class="text-end text-nowrap">
+                                <div class="btn-group btn-group-sm">
+                                    {% if f.despesa_id %}
+                                        <button type="button"
+                                                class="btn btn-outline-secondary"
+                                                title="Ver despesa vinculada"
+                                                hx-get="/despesas/{{ f.despesa_id }}"
+                                                hx-target="#offcanvas-conteudo">
+                                            <i class="bi bi-wallet2"></i>
+                                        </button>
+                                    {% endif %}
+                                    {% if f.despesa_paga %}
+                                        {{ confirmacao(
+                                            'Reabrir',
+                                            'Reabrir fechamento já pago?',
+                                            'ATENÇÃO: A despesa de comissão de ' ~ f.vendedor_nome ~ ' (' ~ f.competencia ~ ', ' ~ (f.valor_cent | brl) ~ ') JÁ FOI PAGA. Reabrir irá excluir a despesa paga e liberar as vendas novamente. Digite REABRIR para confirmar.',
+                                            url='/comissoes/fechamentos/' ~ f.id ~ '/reabrir',
+                                            texto_botao='Sim, reabrir mesmo paga',
+                                            texto_confirmacao='REABRIR',
+                                            classe='btn btn-outline-danger btn-sm',
+                                            icone='bi-arrow-counterclockwise'
+                                        ) }}
+                                    {% else %}
+                                        {{ confirmacao(
+                                            'Reabrir',
+                                            'Reabrir fechamento de comissão?',
+                                            'Deseja reabrir o fechamento de ' ~ f.vendedor_nome ~ ' (' ~ f.competencia ~ ')? A despesa vinculada será removida e as vendas voltarão a ficar livres para novo fechamento.',
+                                            url='/comissoes/fechamentos/' ~ f.id ~ '/reabrir',
+                                            texto_botao='Sim, reabrir',
+                                            classe='btn btn-outline-warning btn-sm',
+                                            icone='bi-arrow-counterclockwise'
+                                        ) }}
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        {{ estado_vazio(
+            'Nenhum fechamento de comissão encontrado para os filtros selecionados.',
+            icone='bi-clock-history',
+            titulo='Sem fechamentos'
+        ) }}
+    {% endif %}
+</div>

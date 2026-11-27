@@ -1,0 +1,84 @@
+{% from "_macros.html" import estado_vazio %}
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 border-start border-4 border-danger">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small text-uppercase fw-semibold">Total vencido</div>
+                <div class="fs-5 fw-bold num text-danger">{{ resumo.total_vencido_cent | brl }}</div>
+                <div class="small text-muted">{{ resumo.qtd_vencidas }} parcela(s)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 border-start border-4 border-warning">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small text-uppercase fw-semibold">Próximos 7 dias</div>
+                <div class="fs-5 fw-bold num text-warning-emphasis">{{ resumo.vence_7_dias_cent | brl }}</div>
+                <div class="small text-muted">{{ resumo.qtd_7_dias }} parcela(s)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 border-start border-4 border-primary">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small text-uppercase fw-semibold">Em aberto no período</div>
+                <div class="fs-5 fw-bold num">{{ resumo.total_aberto_cent | brl }}</div>
+                <div class="small text-muted">{{ resumo.qtd_abertas }} parcela(s)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 border-start border-4 border-success">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small text-uppercase fw-semibold">
+                    {{ 'Recebido no período' if tipo_tela == 'RECEBER' else 'Pago no período' }}
+                </div>
+                <div class="fs-5 fw-bold num text-success">{{ resumo.total_pago_cent | brl }}</div>
+                <div class="small text-muted">{{ resumo.qtd_pagas }} parcela(s)</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card overflow-hidden">
+    <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2 px-3">
+        <span class="small text-muted">
+            Exibindo <strong class="text-body">{{ total }}</strong>
+            {{ 'parcela' if total == 1 else 'parcelas' }}
+        </span>
+    </div>
+    {% if itens %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th style="width: 34px;" class="text-center">
+                            <input id="chk-selecionar-todas-parcelas"
+                                   type="checkbox"
+                                   class="form-check-input"
+                                   aria-label="Selecionar todas as parcelas pendentes visíveis"
+                                   @change="alternarTodos($event.target.checked)">
+                        </th>
+                        <th>Vencimento</th>
+                        <th>Descrição</th>
+                        <th>Forma</th>
+                        <th>Conta / Cartão</th>
+                        <th>Status</th>
+                        <th class="num">Valor</th>
+                        <th class="text-end">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-parcelas">
+                    {% include "financeiro/_parcelas_linhas.html" %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        {{ estado_vazio(
+            'Nenhuma parcela encontrada para os filtros selecionados.',
+            icone='bi-check2-circle',
+            titulo='Tudo em dia por aqui'
+        ) }}
+    {% endif %}
+</div>

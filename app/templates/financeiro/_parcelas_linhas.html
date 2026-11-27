@@ -1,0 +1,83 @@
+{% from "_macros.html" import badge_status, confirmacao, linha_rolagem_infinita %}
+
+{% for item in itens %}
+    <tr class="{% if item.atrasada %}table-danger bg-opacity-10{% elif item.vence_7_dias %}table-warning bg-opacity-10{% endif %}">
+        <td class="text-center">
+            {% if item.status == 'PENDENTE' %}
+                <input type="checkbox"
+                       class="form-check-input chk-parcela"
+                       value="{{ item.id }}"
+                       aria-label="Selecionar parcela {{ item.descricao }}">
+            {% else %}
+                <span class="text-muted small">—</span>
+            {% endif %}
+        </td>
+        <td class="text-nowrap">
+            <div class="fw-semibold small {% if item.atrasada %}text-danger{% endif %}">
+                {{ item.vencimento | data }}
+            </div>
+            {% if item.pago_em %}
+                <div class="small text-success">Pago em {{ item.pago_em | data }}</div>
+            {% elif item.vence_7_dias %}
+                <div class="small text-warning-emphasis fw-semibold">Próx. 7 dias</div>
+            {% endif %}
+        </td>
+        <td>
+            {% if item.origem == 'VENDA' %}
+                <a href="#"
+                   class="fw-semibold text-decoration-none text-body"
+                   hx-get="/pedidos/{{ item.venda_id }}"
+                   hx-target="#offcanvas-conteudo">{{ item.descricao }}</a>
+                {% if item.vendedor_nome %}
+                    <div class="small text-muted">Vendedor: {{ item.vendedor_nome }}</div>
+                {% endif %}
+            {% else %}
+                <a href="#"
+                   class="fw-semibold text-decoration-none text-body"
+                   hx-get="/despesas/{{ item.despesa_id }}"
+                   hx-target="#offcanvas-conteudo">{{ item.descricao }}</a>
+                {% if item.despesa_descricao and item.despesa_descricao not in item.descricao %}
+                    <div class="small text-muted">{{ item.despesa_descricao }}</div>
+                {% endif %}
+            {% endif %}
+        </td>
+        <td class="small text-nowrap">{{ item.forma_pagamento | rotulo }}</td>
+        <td class="small text-muted">
+            {% if item.conta_nome %}
+                <span><i class="bi bi-bank me-1"></i>{{ item.conta_nome }}</span>
+            {% elif item.cartao_nome is defined and item.cartao_nome %}
+                <span><i class="bi bi-credit-card me-1"></i>{{ item.cartao_nome }}</span>
+            {% else %}
+                <span>—</span>
+            {% endif %}
+        </td>
+        <td>{{ badge_status(item.status_exibicao) }}</td>
+        <td class="num fw-bold text-nowrap {{ 'text-success' if item.origem == 'VENDA' else 'text-danger' }}">
+            {{ item.valor_cent | brl }}
+        </td>
+        <td class="text-end text-nowrap">
+            {% if item.status == 'PENDENTE' %}
+                <button type="button"
+                        class="btn btn-success btn-sm"
+                        hx-get="/financeiro/parcelas/{{ item.id }}/pagar"
+                        hx-target="#modal-conteudo">
+                    <i class="bi bi-check-lg me-1"></i>{{ 'Receber' if item.origem == 'VENDA' else 'Pagar' }}
+                </button>
+            {% else %}
+                {{ confirmacao(
+                    'Estornar',
+                    'Estornar pagamento?',
+                    'A parcela "' ~ item.descricao ~ '" voltará para o status PENDENTE.',
+                    url='/financeiro/parcelas/' ~ item.id ~ '/estornar',
+                    texto_botao='Sim, estornar',
+                    classe='btn btn-outline-secondary btn-sm',
+                    icone='bi-arrow-counterclockwise'
+                ) }}
+            {% endif %}
+        </td>
+    </tr>
+{% endfor %}
+
+{% if url_proxima %}
+    {{ linha_rolagem_infinita(url_proxima, colunas=8) }}
+{% endif %}

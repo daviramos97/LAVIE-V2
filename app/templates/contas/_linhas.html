@@ -1,6 +1,7 @@
 {% from "_macros.html" import confirmacao, linha_rolagem_infinita %}
 
-{% for c in itens %}
+{% for item in itens %}
+    {% set c = item.conta %}
     <tr class="{% if not c.ativo %}linha-inativa{% endif %}">
         <td>
             <a href="#"
@@ -16,16 +17,23 @@
         <td class="small">
             {% if c.chave_pix %}<code>{{ c.chave_pix }}</code>{% else %}<span class="text-muted">—</span>{% endif %}
         </td>
-        <td class="num fw-semibold">{{ c.saldo_inicial_cent | brl }}</td>
-        <td class="small text-muted">{{ (c.saldo_inicial_em | data) if c.saldo_inicial_em else '—' }}</td>
+        <td class="num small text-muted">
+            <div>{{ c.saldo_inicial_cent | brl }}</div>
+            {% if c.saldo_inicial_em %}
+                <div class="text-muted" style="font-size: 0.72rem;">desde {{ c.saldo_inicial_em | data }}</div>
+            {% endif %}
+        </td>
+        <td class="num fw-bold {{ 'text-success' if item.saldo_atual_cent >= 0 else 'text-danger' }}">
+            {{ item.saldo_atual_cent | brl }}
+        </td>
         <td class="text-end text-nowrap">
             <div class="btn-group btn-group-sm" role="group" aria-label="Ações de {{ c.nome }}">
                 <button type="button"
-                        class="btn btn-outline-secondary"
-                        title="Detalhes"
+                        class="btn btn-outline-primary"
+                        title="Ver extrato"
                         hx-get="/financeiro/contas/{{ c.id }}"
                         hx-target="#offcanvas-conteudo">
-                    <i class="bi bi-eye"></i>
+                    <i class="bi bi-list-columns-reverse me-1"></i>Extrato
                 </button>
                 <button type="button"
                         class="btn btn-outline-secondary"
