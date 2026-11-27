@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "_macros.html" import barra_filtros %}
+
+{% block titulo %}Vendedores — La Vie en Parfum{% endblock %}
+{% block titulo_pagina %}Vendedores{% endblock %}
+
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+        <h2 class="h4 fw-bold mb-0 texto-vinho">
+            <i class="bi bi-person-badge me-2"></i>Equipe de vendedores
+        </h2>
+        <p class="text-muted small mb-0">
+            Cadastro, comissão padrão e desempenho no mês atual (<strong>{{ competencia_atual }}</strong>).
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="/comissoes" class="btn btn-outline-primary btn-sm" title="Fechamento de comissões (Parte 8)">
+            <i class="bi bi-percent me-1"></i>Comissões
+        </a>
+        <button type="button"
+                class="btn btn-primary btn-sm"
+                hx-get="/vendedores/novo"
+                hx-target="#modal-conteudo">
+            <i class="bi bi-plus-lg me-1"></i>Novo vendedor
+        </button>
+    </div>
+</div>
+
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item">
+        <a class="nav-link active" aria-current="page" href="/vendedores">
+            <i class="bi bi-people me-1"></i>Cadastro de vendedores
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link" href="/comissoes">
+            <i class="bi bi-percent me-1"></i>Fechamento de comissões
+            <span class="badge badge-neutro ms-1">Parte 8</span>
+        </a>
+    </li>
+</ul>
+
+{% call barra_filtros('/vendedores', '#lista-vendedores-container', busca=filtros.q, placeholder='Buscar por nome, cidade ou telefone...') %}
+    <div class="col-6 col-md-2">
+        <label class="form-label small text-muted mb-1" for="filtro-ativo-vend">Situação</label>
+        <select id="filtro-ativo-vend" name="ativo" class="form-select form-select-sm">
+            <option value="ativos"{% if filtros.ativo == 'ativos' %} selected{% endif %}>Ativos</option>
+            <option value="inativos"{% if filtros.ativo == 'inativos' %} selected{% endif %}>Inativos</option>
+            <option value="todos"{% if filtros.ativo == 'todos' %} selected{% endif %}>Todos</option>
+        </select>
+    </div>
+{% endcall %}
+
+<div id="lista-vendedores-container">
+    {% include "vendedores/_tabela.html" %}
+</div>
+{% endblock %}

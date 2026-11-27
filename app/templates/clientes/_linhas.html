@@ -1,0 +1,60 @@
+{% from "_macros.html" import confirmacao, linha_rolagem_infinita %}
+
+{% for item in itens %}
+    {% set c = item.cliente %}
+    <tr>
+        <td>
+            <a href="#"
+               class="text-decoration-none text-body fw-semibold"
+               hx-get="/clientes/{{ c.id }}"
+               hx-target="#offcanvas-conteudo">{{ c.nome }}</a>
+            {% if c.cpf %}
+                <div class="small text-muted">{{ c.cpf | cpf }}</div>
+            {% endif %}
+        </td>
+        <td class="text-nowrap small">{{ (c.telefone | telefone) or '—' }}</td>
+        <td class="small text-muted">
+            {% if c.cidade %}
+                {{ c.cidade }}{% if c.estado %}/{{ c.estado }}{% endif %}
+            {% else %}
+                —
+            {% endif %}
+        </td>
+        <td class="num fw-semibold">{{ item.qtd_pedidos }}</td>
+        <td class="num fw-semibold text-success">{{ item.total_gasto_cent | brl }}</td>
+        <td class="small text-muted text-nowrap">
+            {{ (item.ultima_compra | data) if item.ultima_compra else '—' }}
+        </td>
+        <td class="text-end text-nowrap">
+            <div class="btn-group btn-group-sm" role="group" aria-label="Ações de {{ c.nome }}">
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        title="Detalhes e histórico"
+                        hx-get="/clientes/{{ c.id }}"
+                        hx-target="#offcanvas-conteudo">
+                    <i class="bi bi-eye"></i>
+                </button>
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        title="Editar"
+                        hx-get="/clientes/{{ c.id }}/editar"
+                        hx-target="#modal-conteudo">
+                    <i class="bi bi-pencil"></i>
+                </button>
+                {{ confirmacao(
+                    '',
+                    'Excluir cliente?',
+                    'Deseja excluir permanentemente "' ~ c.nome ~ '"?',
+                    url='/clientes/' ~ c.id ~ '/excluir',
+                    texto_botao='Sim, excluir',
+                    classe='btn btn-outline-danger',
+                    icone='bi-trash'
+                ) }}
+            </div>
+        </td>
+    </tr>
+{% endfor %}
+
+{% if url_proxima %}
+    {{ linha_rolagem_infinita(url_proxima, colunas=7) }}
+{% endif %}

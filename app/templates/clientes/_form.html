@@ -1,0 +1,67 @@
+{% from "_macros.html" import campo_data, campo_textarea, campo_texto %}
+
+<div class="modal-header">
+    <h5 class="modal-title fw-bold texto-vinho">
+        <i class="bi bi-person me-2"></i>{{ titulo_modal }}
+    </h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+</div>
+
+<form id="form-cliente" hx-post="{{ acao }}" hx-target="#modal-conteudo" hx-swap="innerHTML" novalidate>
+    <div class="modal-body">
+        {% if erros.get('_geral') %}
+            <div class="alert alert-danger py-2 small">{{ erros._geral }}</div>
+        {% endif %}
+
+        <div id="aviso-duplicado-cliente"
+             hx-get="/clientes/verificar-duplicado{% if cliente_id %}?ignorar_id={{ cliente_id }}{% endif %}"
+             hx-trigger="change from:#campo-telefone, change from:#campo-cpf"
+             hx-include="#campo-telefone, #campo-cpf">
+            {% include "clientes/_aviso_duplicado.html" %}
+        </div>
+
+        {{ campo_texto('nome', 'Nome completo', valor=form.nome, erro=erros.get('nome', ''), required=True) }}
+
+        <div class="row g-2">
+            <div class="col-md-4">
+                {{ campo_texto('telefone', 'Telefone / WhatsApp', valor=form.telefone, placeholder='(00) 00000-0000', mascara='telefone', erro=erros.get('telefone', '')) }}
+            </div>
+            <div class="col-md-4">
+                {{ campo_texto('cpf', 'CPF', valor=form.cpf, placeholder='000.000.000-00', mascara='cpf', erro=erros.get('cpf', '')) }}
+            </div>
+            <div class="col-md-4">
+                {{ campo_data('data_nascimento', 'Data de nascimento', valor=form.data_nascimento, erro=erros.get('data_nascimento', '')) }}
+            </div>
+        </div>
+
+        <div class="row g-2">
+            <div class="col-md-3">
+                {{ campo_texto('cep', 'CEP', valor=form.cep, placeholder='00000-000', mascara='cep', erro=erros.get('cep', '')) }}
+            </div>
+            <div class="col-md-9">
+                {{ campo_texto('endereco', 'Endereço', valor=form.endereco, placeholder='Rua, número, complemento', erro=erros.get('endereco', '')) }}
+            </div>
+        </div>
+
+        <div class="row g-2">
+            <div class="col-md-4">
+                {{ campo_texto('bairro', 'Bairro', valor=form.bairro, erro=erros.get('bairro', '')) }}
+            </div>
+            <div class="col-md-6">
+                {{ campo_texto('cidade', 'Cidade', valor=form.cidade, erro=erros.get('cidade', '')) }}
+            </div>
+            <div class="col-md-2">
+                {{ campo_texto('estado', 'UF', valor=form.estado, placeholder='SP', maxlength='2', erro=erros.get('estado', '')) }}
+            </div>
+        </div>
+
+        {{ campo_textarea('observacoes', 'Observações', valor=form.observacoes, linhas=2, placeholder='Preferências de fragrância, entrega...', erro=erros.get('observacoes', '')) }}
+    </div>
+
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">
+            <i class="bi bi-check2 me-1"></i>Salvar cliente
+        </button>
+    </div>
+</form>

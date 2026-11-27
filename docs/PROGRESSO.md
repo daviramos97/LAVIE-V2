@@ -7,7 +7,7 @@
 | 1 | Fundação técnica | ✅ concluída | 2026-11-26 |
 | 2 | Migração dos dados legados | ✅ concluída | 2026-11-26 |
 | 3 | Interface base + login | ✅ concluída | 2026-11-26 |
-| 4 | Cadastros | ⏳ | |
+| 4 | Cadastros | ✅ concluída | 2026-11-26 |
 | 5 | Vendas: núcleo + PDV | ⏳ | |
 | 6 | Central de pedidos | ⏳ | |
 | 7 | Despesas + custos fixos | ⏳ | |
@@ -48,6 +48,9 @@ Depois, abrir `http://127.0.0.1:8765/saude`.
 - **2026-11-26 (Parte 3):** Bibliotecas front-end fixadas em `app/static/vendor/` (zero CDN): Bootstrap `5.3.3`, Bootstrap Icons `1.11.3`, HTMX `2.0.4`, Alpine.js `3.14.9`, Chart.js `4.4.8` e fonte Inter (`@fontsource-variable/inter` `5.2.5`, `latin` + `latin-ext` `.woff2`).
 - **2026-11-26 (Parte 3):** Serialização de `HX-Trigger` em `app/web.py` usa `json.dumps(..., ensure_ascii=True)` para manter headers HTTP 100% ASCII-safe com mensagens acentuadas em PT-BR (decodificadas automaticamente pelo `JSON.parse()` do HTMX).
 - **2026-11-26 (Parte 3):** `SessionMiddleware` (`itsdangerous`) é envolvido por `_SessaoBancoMiddleware` em `app/main.py` para usar a `secret_key` carregada/criada no banco ativo durante o `lifespan` (cookie de sessão `lavie_sessao`, `max_age=None`, `same_site="strict"`).
+- **2026-11-26 (Parte 4):** Contas bancárias (`/financeiro/contas`), Cartões de crédito (`/financeiro/cartoes`) e Categorias de despesa (`/financeiro/categorias`) foram implementadas em routers próprios com navegação por abas compartilhadas (`componentes/abas_financeiros.html`) e atalho `/cadastros/financeiros` → `/financeiro/contas`.
+- **2026-11-26 (Parte 4):** Verificações de unicidade (código de produto e nome de vendedor/fornecedor/categoria) usam `func.norm()` para comparação insensível a acentos e maiúsculas Unicode (suprindo a limitação ASCII-only do `lower()` do SQLite).
+- **2026-11-26 (Parte 4):** Após commits de movimentos de estoque (que atualizam `produtos.estoque` via trigger), o service chama `db.expire_all()` para manter o identity map SQLAlchemy sincronizado com `expire_on_commit=False`.
 
 ---
 
@@ -118,4 +121,24 @@ setup.bat
 .venv\Scripts\python -m pytest
 .venv\Scripts\python -m uvicorn app.main:app --port 8765 --reload
 # abrir http://127.0.0.1:8765/ (senha padrão: lavie123) e navegar até /sistema/componentes
+```
+
+### Parte 4 — Cadastros
+
+**O que foi feito:**
+- Estabelecido padrão repetível (`app/services/<dominio>.py` com modelos Pydantic `*Entrada` + `app/services/_validacao.py`, `app/routes/<dominio>.py` finos com HTMX/422/toasts/eventos `atualizarLista`, e `app/templates/<dominio>/` com `lista.html`, `_tabela.html`, `_linhas.html`, `_form.html`, `_detalhe.html`).
+- **Produtos (`/produtos`):** busca por código/nome/inspiração via `norm()`, filtros gênero/situação/estoque baixo, destaque visual de estoque baixo e negativo, margem %, formulário com bloco recolhível de dados fiscais e saldo inicial via movimento `SALDO_INICIAL`, ações editar/duplicar/ativar-desativar/excluir (bloqueado com vendas), detalhe em offcanvas e **Reajuste em massa** (% ou R$, preço/custo/ambos, prévia sem gravação + aplicação em transação com `ROUND_HALF_UP`).
+- **Estoque (`/estoque`):** KPIs no topo (total de itens, produtos com estoque baixo/negativos, valor a custo), entrada em lote multi-linha com autocomplete de produto em uma transação, ajuste manual (± com observação obrigatória), histórico com filtros (produto/motivo/período) e exclusão restrita a `ENTRADA`/`AJUSTE` via trigger (zero `UPDATE` direto em `produtos.estoque`).
+- **Clientes (`/clientes`):** rolagem infinita com agregados SQL (nº pedidos, total gasto, última compra), busca por nome (sem acentos)/telefone/CPF, máscaras declarativas (`app/static/js/componentes/mascaras.js`), validação de CPF, aviso de possível duplicado (sem bloqueio), detalhe offcanvas com histórico de compras, status derivado, ticket médio e frequência; exclusão bloqueada por FK com mensagem amigável.
+- **Vendedores (`/vendedores`):** vendas e total vendido no mês atual, comissão padrão (`%`), ativar/desativar, bloqueio de exclusão com vendas/comissões, aba/link reservado para Comissões (Parte 8).
+- **Fornecedores (`/fornecedores`):** nº despesas e total comprado via SQL, ativar/desativar, bloqueio de exclusão com despesas ou custos fixos, detalhe offcanvas com despesas do fornecedor em rolagem infinita (somente leitura).
+- **Cadastros financeiros:** Contas bancárias (`/financeiro/contas` — saldo inicial positivo/negativo e data), Cartões de crédito (`/financeiro/cartoes` — fechamento, vencimento e conta de pagamento) e Categorias de despesa (`/financeiro/categorias`), interligados por abas + atalho `/cadastros/financeiros`.
+- **Autocomplete compartilhado (`app/routes/busca.py`):** `GET /busca/produtos`, `/busca/clientes`, `/busca/fornecedores`, `/busca/vendedores` (máx. 10 itens via `norm()`, suporte a `permitir_criar=1`).
+- **Qualidade e testes:** criadas suítes `tests/test_produtos_estoque.py`, `tests/test_cadastros_pessoas_fin.py` e `tests/test_rotas_cadastros.py` (107 testes passando; grep confirmando zero alteração direta em `produtos.estoque`; todos os arquivos abaixo de 400 linhas; validado visualmente no navegador com `dados_dev/lavie.db` em modo escuro e claro com 0 erros de console).
+
+**Como testar:**
+```bat
+.venv\Scripts\python -m pytest
+.venv\Scripts\python -m uvicorn app.main:app --port 8765 --reload
+# abrir http://127.0.0.1:8765/produtos, /estoque, /clientes, /vendedores, /fornecedores, /financeiro/contas, /financeiro/cartoes e /financeiro/categorias
 ```

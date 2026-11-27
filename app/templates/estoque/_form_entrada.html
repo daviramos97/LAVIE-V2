@@ -1,0 +1,101 @@
+<div class="modal-header">
+    <h5 class="modal-title fw-bold texto-vinho">
+        <i class="bi bi-box-arrow-in-down me-2"></i>Registrar entrada de estoque
+    </h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+</div>
+
+<form hx-post="/estoque/entrada"
+      hx-target="#modal-conteudo"
+      hx-swap="innerHTML"
+      x-data="{
+          seq: {{ linhas_iniciais | length }},
+          linhas: {{ linhas_iniciais | tojson | forceescape }}.map((l, i) => ({ ...l, uid: i + 1 })),
+          adicionar() {
+              this.linhas.push({ uid: ++this.seq, produtoId: '', produtoTexto: '', quantidade: '', observacao: '' });
+              this.$nextTick(() => { if (window.htmx) window.htmx.process(this.$el); });
+          },
+          remover(idx) {
+              if (this.linhas.length > 1) this.linhas.splice(idx, 1);
+          }
+      }">
+    <div class="modal-body" style="min-height: 280px;">
+        {% if erro %}
+            <div class="alert alert-danger py-2 small">{{ erro }}</div>
+        {% endif %}
+
+        <p class="small text-muted mb-3">
+            Lance uma ou mais linhas de produção/compra. Todas serão gravadas juntas em uma única transação.
+        </p>
+
+        <template x-for="(linha, idx) in linhas" :key="linha.uid">
+            <div class="row g-2 align-items-start mb-2 pb-2 border-bottom">
+                <div class="col-md-5">
+                    <label class="form-label small fw-medium mb-1" x-show="idx === 0">Produto <span class="text-danger">*</span></label>
+                    <div class="lavie-autocomplete"
+                         x-data="autocompleteCampo({ valorId: linha.produtoId, valorTexto: linha.produtoTexto, permitirCriar: false })"
+                         @autocomplete-selecionado="linha.produtoId = $event.detail.id; linha.produtoTexto = $event.detail.texto"
+                         @click.outside="fechar()">
+                        <input type="hidden" name="produto_id" :value="valorId">
+                        <input type="hidden" name="produto_texto" :value="valorTexto">
+                        <input type="text"
+                               name="q"
+                               x-model="valorTexto"
+                               @input="aoDigitar(); linha.produtoId = ''; linha.produtoTexto = valorTexto"
+                               @keydown.arrow-down.prevent="mover(1)"
+                               @keydown.arrow-up.prevent="mover(-1)"
+                               @keydown.enter.prevent="confirmarAtivo()"
+                               @keydown.escape="fechar()"
+                               placeholder="Digite código ou nome..."
+                               autocomplete="off"
+                               class="form-control form-control-sm"
+                               hx-get="/busca/produtos"
+                               hx-trigger="input changed delay:220ms, focus"
+                               hx-target="next ul"
+                               hx-params="q">
+                        <ul x-ref="lista" x-show="aberto" x-cloak role="listbox" class="lavie-autocomplete-lista"></ul>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-medium mb-1" x-show="idx === 0">Qtd <span class="text-danger">*</span></label>
+                    <input type="number"
+                           name="quantidade"
+                           min="1"
+                           x-model="linha.quantidade"
+                           placeholder="Ex.: 20"
+                           class="form-control form-control-sm text-end"
+                           required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-medium mb-1" x-show="idx === 0">Observação</label>
+                    <input type="text"
+                           name="observacao"
+                           x-model="linha.observacao"
+                           placeholder="Ex.: Lote envase nov/26"
+                           class="form-control form-control-sm">
+                </div>
+                <div class="col-md-1 text-end">
+                    <label class="form-label small d-block mb-1" x-show="idx === 0">&nbsp;</label>
+                    <button type="button"
+                            class="btn btn-outline-danger btn-sm"
+                            title="Remover linha"
+                            :disabled="linhas.length === 1"
+                            @click="remover(idx)">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+            </div>
+        </template>
+
+        <button type="button" class="btn btn-outline-secondary btn-sm mt-2" @click="adicionar()">
+            <i class="bi bi-plus-lg me-1"></i>Adicionar linha
+        </button>
+    </div>
+
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">
+            <i class="bi bi-check2 me-1"></i>Confirmar entrada
+        </button>
+    </div>
+</form>

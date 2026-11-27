@@ -14,6 +14,7 @@ from app.config import settings
 from app.enums import ROTULOS, rotulo
 from app.util.datas import formatar_data, formatar_data_hora, formatar_pedido
 from app.util.dinheiro import brl
+from app.util.texto import formatar_cpf, formatar_telefone
 
 APP_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = APP_DIR / "templates"
@@ -96,12 +97,25 @@ def eh_menu_ativo(caminho_atual: str, item: dict[str, Any]) -> bool:
     return caminho_atual == url or caminho_atual.startswith(url + "/")
 
 
+def centavos_input(cent: int | None) -> str:
+    """Formata centavos inteiros para campo de entrada BR (ex.: '1.234,56')."""
+    if cent is None:
+        return "0,00"
+    sinal = "-" if cent < 0 else ""
+    reais, centavos = divmod(abs(int(cent)), 100)
+    reais_fmt = f"{reais:,}".replace(",", ".")
+    return f"{sinal}{reais_fmt},{centavos:02d}"
+
+
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 templates.env.filters["brl"] = brl
+templates.env.filters["centavos_input"] = centavos_input
 templates.env.filters["data"] = formatar_data
 templates.env.filters["data_hora"] = formatar_data_hora
 templates.env.filters["pedido"] = formatar_pedido
 templates.env.filters["rotulo"] = rotulo
+templates.env.filters["telefone"] = formatar_telefone
+templates.env.filters["cpf"] = formatar_cpf
 templates.env.globals["MENU_GRUPOS"] = MENU_GRUPOS
 templates.env.globals["eh_menu_ativo"] = eh_menu_ativo
 templates.env.globals["opcoes_select"] = opcoes_select

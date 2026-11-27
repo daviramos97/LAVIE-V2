@@ -1,0 +1,51 @@
+{% from "_macros.html" import confirmacao %}
+
+<div class="offcanvas-header border-bottom">
+    <div>
+        <h5 class="offcanvas-title fw-bold texto-vinho" id="offcanvas-titulo">{{ conta.nome }}</h5>
+        <div class="small text-muted">
+            {{ conta.banco or 'Conta bancária' }}
+            {% if not conta.ativo %} · <span class="badge text-bg-secondary">Inativa</span>{% endif %}
+        </div>
+    </div>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"></button>
+</div>
+
+<div class="offcanvas-body">
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <button type="button"
+                class="btn btn-outline-primary btn-sm"
+                hx-get="/financeiro/contas/{{ conta.id }}/editar"
+                hx-target="#modal-conteudo">
+            <i class="bi bi-pencil me-1"></i>Editar
+        </button>
+        {{ confirmacao(
+            'Excluir',
+            'Excluir conta bancária?',
+            'Deseja excluir permanentemente a conta "' ~ conta.nome ~ '"?',
+            url='/financeiro/contas/' ~ conta.id ~ '/excluir',
+            texto_botao='Sim, excluir',
+            classe='btn btn-outline-danger btn-sm'
+        ) }}
+    </div>
+
+    <dl class="row small mb-3">
+        <dt class="col-4 text-muted">Titular</dt>
+        <dd class="col-8">{{ conta.titular or '—' }}</dd>
+        <dt class="col-4 text-muted">Banco</dt>
+        <dd class="col-8">{{ conta.banco or '—' }}</dd>
+        <dt class="col-4 text-muted">Chave Pix</dt>
+        <dd class="col-8">{% if conta.chave_pix %}<code>{{ conta.chave_pix }}</code>{% else %}—{% endif %}</dd>
+        <dt class="col-4 text-muted">Saldo inicial</dt>
+        <dd class="col-8 fw-semibold">{{ conta.saldo_inicial_cent | brl }}</dd>
+        <dt class="col-4 text-muted">Data do saldo</dt>
+        <dd class="col-8">{{ (conta.saldo_inicial_em | data) if conta.saldo_inicial_em else '—' }}</dd>
+        <dt class="col-4 text-muted">Vínculos</dt>
+        <dd class="col-8">{{ qtd_despesas }} despesas · {{ qtd_parcelas }} parcelas</dd>
+    </dl>
+
+    <div class="alert alert-light border small text-muted mb-0">
+        <i class="bi bi-info-circle me-1"></i>
+        O extrato cronológico com saldo acumulado desta conta será exibido aqui na Parte 8 (Financeiro).
+    </div>
+</div>

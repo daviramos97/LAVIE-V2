@@ -1,0 +1,20 @@
+{% from "_macros.html" import badge_status, linha_rolagem_infinita %}
+
+{% for item in despesas %}
+    {% set d = item.despesa %}
+    <tr>
+        <td class="small text-muted text-nowrap">{{ d.data_compra | data }}</td>
+        <td class="small">
+            <div class="fw-semibold">{{ item.categoria_nome or 'Sem categoria' }}</div>
+            {% if d.descricao %}
+                <div class="text-muted">{{ d.descricao }}</div>
+            {% endif %}
+        </td>
+        <td>{{ badge_status(item.status_pagamento) }}</td>
+        <td class="num small fw-semibold text-danger">{{ d.valor_cent | brl }}</td>
+    </tr>
+{% endfor %}
+
+{% if url_proxima %}
+    {{ linha_rolagem_infinita(url_proxima, colunas=4) }}
+{% endif %}

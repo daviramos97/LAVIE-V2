@@ -1,0 +1,94 @@
+{% from "_macros.html" import confirmacao %}
+
+<div class="offcanvas-header border-bottom">
+    <div>
+        <h5 class="offcanvas-title fw-bold texto-vinho" id="offcanvas-titulo">{{ vendedor.nome }}</h5>
+        <div class="small text-muted">
+            Comissão padrão: <strong>{{ ('%g' | format(vendedor.percentual_comissao)) | replace('.', ',') }}%</strong>
+            {% if not vendedor.ativo %} · <span class="badge text-bg-secondary">Inativo</span>{% endif %}
+        </div>
+    </div>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"></button>
+</div>
+
+<div class="offcanvas-body">
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <button type="button"
+                class="btn btn-outline-primary btn-sm"
+                hx-get="/vendedores/{{ vendedor.id }}/editar"
+                hx-target="#modal-conteudo">
+            <i class="bi bi-pencil me-1"></i>Editar
+        </button>
+        <a href="/comissoes" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-percent me-1"></i>Comissões
+        </a>
+        {{ confirmacao(
+            'Excluir',
+            'Excluir vendedor?',
+            'Deseja excluir permanentemente "' ~ vendedor.nome ~ '"?',
+            url='/vendedores/' ~ vendedor.id ~ '/excluir',
+            texto_botao='Sim, excluir',
+            classe='btn btn-outline-danger btn-sm'
+        ) }}
+    </div>
+
+    <div class="row g-2 mb-3">
+        <div class="col-6">
+            <div class="card p-2">
+                <span class="text-muted small">Mês atual ({{ competencia_atual }})</span>
+                <strong class="text-success">{{ vendas_mes_cent | brl }}</strong>
+                <span class="small text-muted">{{ vendas_mes_qtd }} {{ 'venda' if vendas_mes_qtd == 1 else 'vendas' }}</span>
+            </div>
+        </div>
+        <div class="col-6">
+            <div class="card p-2">
+                <span class="text-muted small">Histórico total</span>
+                <strong>{{ vendas_total_cent | brl }}</strong>
+                <span class="small text-muted">{{ vendas_total_qtd }} {{ 'venda' if vendas_total_qtd == 1 else 'vendas' }}</span>
+            </div>
+        </div>
+    </div>
+
+    <dl class="row small mb-3">
+        <dt class="col-4 text-muted">Telefone</dt>
+        <dd class="col-8">{{ (vendedor.telefone | telefone) or '—' }}</dd>
+        <dt class="col-4 text-muted">CPF</dt>
+        <dd class="col-8">{{ (vendedor.cpf | cpf) or '—' }}</dd>
+        <dt class="col-4 text-muted">Nascimento</dt>
+        <dd class="col-8">{{ (vendedor.data_nascimento | data) or '—' }}</dd>
+        <dt class="col-4 text-muted">Cidade</dt>
+        <dd class="col-8">
+            {% if vendedor.cidade %}{{ vendedor.cidade }}{% if vendedor.estado %}/{{ vendedor.estado }}{% endif %}{% else %}—{% endif %}
+        </dd>
+    </dl>
+
+    <h6 class="fw-bold mb-2">Últimas vendas</h6>
+    {% if ultimas_vendas %}
+        <div class="table-responsive border rounded">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Pedido</th>
+                        <th>Data</th>
+                        <th class="num">Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for v in ultimas_vendas %}
+                        <tr>
+                            <td class="small fw-semibold">
+                                <a href="/pedidos?q={{ v.numero | pedido }}" class="texto-vinho text-decoration-none">
+                                    {{ v.numero | pedido }}
+                                </a>
+                            </td>
+                            <td class="small text-muted">{{ v.data_venda | data }}</td>
+                            <td class="num small fw-semibold">{{ v.total_cent | brl }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="small text-muted mb-0">Nenhuma venda registrada para este vendedor.</p>
+    {% endif %}
+</div>

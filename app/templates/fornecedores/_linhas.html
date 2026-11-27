@@ -1,0 +1,58 @@
+{% from "_macros.html" import confirmacao, linha_rolagem_infinita %}
+
+{% for item in itens %}
+    {% set f = item.fornecedor %}
+    <tr class="{% if not f.ativo %}linha-inativa{% endif %}">
+        <td>
+            <a href="#"
+               class="text-decoration-none text-body fw-semibold"
+               hx-get="/fornecedores/{{ f.id }}"
+               hx-target="#offcanvas-conteudo">{{ f.nome }}</a>
+            {% if not f.ativo %}
+                <span class="badge text-bg-secondary ms-1">Inativo</span>
+            {% endif %}
+        </td>
+        <td class="small text-muted">{{ f.tipo_contato or '—' }}</td>
+        <td class="small text-nowrap">{{ (f.telefone | telefone) or '—' }}</td>
+        <td class="num fw-semibold">{{ item.qtd_despesas }}</td>
+        <td class="num fw-semibold text-danger">{{ item.total_comprado_cent | brl }}</td>
+        <td class="text-end text-nowrap">
+            <div class="btn-group btn-group-sm" role="group" aria-label="Ações de {{ f.nome }}">
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        title="Detalhes e despesas"
+                        hx-get="/fornecedores/{{ f.id }}"
+                        hx-target="#offcanvas-conteudo">
+                    <i class="bi bi-eye"></i>
+                </button>
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        title="Editar"
+                        hx-get="/fornecedores/{{ f.id }}/editar"
+                        hx-target="#modal-conteudo">
+                    <i class="bi bi-pencil"></i>
+                </button>
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        title="{{ 'Desativar' if f.ativo else 'Reativar' }}"
+                        hx-post="/fornecedores/{{ f.id }}/alternar-ativo"
+                        hx-swap="none">
+                    <i class="bi {{ 'bi-pause-circle' if f.ativo else 'bi-play-circle' }}"></i>
+                </button>
+                {{ confirmacao(
+                    '',
+                    'Excluir fornecedor?',
+                    'Deseja excluir permanentemente "' ~ f.nome ~ '"?',
+                    url='/fornecedores/' ~ f.id ~ '/excluir',
+                    texto_botao='Sim, excluir',
+                    classe='btn btn-outline-danger',
+                    icone='bi-trash'
+                ) }}
+            </div>
+        </td>
+    </tr>
+{% endfor %}
+
+{% if url_proxima %}
+    {{ linha_rolagem_infinita(url_proxima, colunas=6) }}
+{% endif %}

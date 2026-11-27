@@ -1,0 +1,109 @@
+{% from "_macros.html" import badge_status, confirmacao %}
+
+<div class="offcanvas-header border-bottom">
+    <div>
+        <h5 class="offcanvas-title fw-bold texto-vinho" id="offcanvas-titulo">{{ cliente.nome }}</h5>
+        <div class="small text-muted">
+            Cadastro #{{ cliente.id }}
+            {% if cliente.criado_em %} · desde {{ cliente.criado_em | data }}{% endif %}
+        </div>
+    </div>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"></button>
+</div>
+
+<div class="offcanvas-body">
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <button type="button"
+                class="btn btn-outline-primary btn-sm"
+                hx-get="/clientes/{{ cliente.id }}/editar"
+                hx-target="#modal-conteudo">
+            <i class="bi bi-pencil me-1"></i>Editar
+        </button>
+        {{ confirmacao(
+            'Excluir',
+            'Excluir cliente?',
+            'Deseja excluir permanentemente "' ~ cliente.nome ~ '"?',
+            url='/clientes/' ~ cliente.id ~ '/excluir',
+            texto_botao='Sim, excluir',
+            classe='btn btn-outline-danger btn-sm'
+        ) }}
+    </div>
+
+    <div class="row g-2 mb-3">
+        <div class="col-4">
+            <div class="card p-2">
+                <span class="text-muted small">Total gasto</span>
+                <strong class="text-success">{{ total_gasto_cent | brl }}</strong>
+            </div>
+        </div>
+        <div class="col-4">
+            <div class="card p-2">
+                <span class="text-muted small">Ticket médio</span>
+                <strong>{{ ticket_medio_cent | brl }}</strong>
+            </div>
+        </div>
+        <div class="col-4">
+            <div class="card p-2">
+                <span class="text-muted small">Frequência</span>
+                <strong class="small">{{ frequencia }}</strong>
+            </div>
+        </div>
+    </div>
+
+    <dl class="row small mb-3">
+        <dt class="col-4 text-muted">Telefone</dt>
+        <dd class="col-8">{{ (cliente.telefone | telefone) or '—' }}</dd>
+        <dt class="col-4 text-muted">CPF</dt>
+        <dd class="col-8">{{ (cliente.cpf | cpf) or '—' }}</dd>
+        <dt class="col-4 text-muted">Nascimento</dt>
+        <dd class="col-8">{{ (cliente.data_nascimento | data) or '—' }}</dd>
+        <dt class="col-4 text-muted">Endereço</dt>
+        <dd class="col-8">
+            {% if cliente.endereco or cliente.bairro or cliente.cidade %}
+                {{ cliente.endereco or '' }}
+                {% if cliente.bairro %}{% if cliente.endereco %} · {% endif %}{{ cliente.bairro }}{% endif %}
+                {% if cliente.cidade %}<br>{{ cliente.cidade }}{% if cliente.estado %}/{{ cliente.estado }}{% endif %}{% endif %}
+                {% if cliente.cep %} · CEP {{ cliente.cep }}{% endif %}
+            {% else %}
+                —
+            {% endif %}
+        </dd>
+        {% if cliente.observacoes %}
+            <dt class="col-4 text-muted">Observações</dt>
+            <dd class="col-8">{{ cliente.observacoes }}</dd>
+        {% endif %}
+    </dl>
+
+    <h6 class="fw-bold mb-2">Histórico de compras ({{ pedidos | length }})</h6>
+
+    {% if pedidos %}
+        <div class="d-flex flex-column gap-2">
+            {% for p in pedidos %}
+                {% set v = p.venda %}
+                <div class="card p-2">
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                        <div>
+                            <a href="/pedidos?q={{ v.numero | pedido }}" class="fw-bold texto-vinho text-decoration-none">
+                                {{ v.numero | pedido }}
+                            </a>
+                            <span class="small text-muted ms-1">{{ v.data_venda | data }}</span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            {{ badge_status(p.status_pagamento) }}
+                            <strong class="small">{{ v.total_cent | brl }}</strong>
+                        </div>
+                    </div>
+                    {% if p.itens %}
+                        <ul class="list-unstyled small text-muted mb-0 ps-1">
+                            {% for it in p.itens %}
+                                <li>{{ it.quantidade }}× {{ it.produto_nome }} — {{ it.subtotal_cent | brl }}</li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="small text-muted mb-0">Este cliente ainda não possui pedidos registrados.</p>
+    {% endif %}
+</div>

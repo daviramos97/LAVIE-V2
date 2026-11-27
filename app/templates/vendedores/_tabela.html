@@ -1,0 +1,38 @@
+{% from "_macros.html" import estado_vazio %}
+
+<div class="card overflow-hidden">
+    <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2 px-3">
+        <span class="small text-muted">
+            Exibindo <strong class="text-body">{{ total }}</strong>
+            {{ 'vendedor' if total == 1 else 'vendedores' }}
+        </span>
+    </div>
+    {% if itens %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Nome</th>
+                        <th>Telefone</th>
+                        <th>Cidade</th>
+                        <th class="num">Comissão</th>
+                        <th class="num">Vendas (mês)</th>
+                        <th class="num">Vendido (mês)</th>
+                        <th class="text-end">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-vendedores">
+                    {% include "vendedores/_linhas.html" %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        {{ estado_vazio(
+            'Nenhum vendedor encontrado com os filtros informados.',
+            icone='bi-person-badge',
+            titulo='Sem vendedores',
+            acao_texto='Cadastrar vendedor',
+            acao_hx_get='/vendedores/novo'
+        ) }}
+    {% endif %}
+</div>

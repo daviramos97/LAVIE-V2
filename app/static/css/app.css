@@ -317,6 +317,31 @@ body.sidebar-recolhida .lavie-sidebar {
 .estado-vazio { padding: 3rem 1.5rem; text-align: center; color: var(--lavie-texto-suave); }
 .estado-vazio-icone { font-size: 2.5rem; color: var(--lavie-cinza); opacity: 0.75; margin-bottom: 0.75rem; }
 
+/* Destaques de estoque e linhas inativas */
+.linha-inativa td { opacity: 0.62; }
+.estoque-negativo {
+    background-color: #dc3545;
+    color: #FFFFFF;
+    font-weight: 700;
+    padding: 0.22rem 0.55rem;
+    border-radius: 0.35rem;
+    display: inline-block;
+}
+.estoque-baixo {
+    color: #dc3545;
+    font-weight: 700;
+}
+.nav-tabs .nav-link.active {
+    color: var(--lavie-vinho-titulo);
+    font-weight: 600;
+}
+.badge-neutro {
+    background-color: var(--lavie-surface-alt);
+    color: var(--lavie-texto);
+    border: 1px solid var(--lavie-borda);
+    font-weight: 500;
+}
+
 /* Impressão base (@media print) */
 @media print {
     body { background: #FFFFFF !important; color: #000000 !important; }

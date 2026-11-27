@@ -1,0 +1,65 @@
+{% from "_macros.html" import confirmacao, linha_rolagem_infinita %}
+
+{% for item in itens %}
+    {% set c = item.cartao %}
+    <tr class="{% if not c.ativo %}linha-inativa{% endif %}">
+        <td>
+            <a href="#"
+               class="text-decoration-none text-body fw-semibold"
+               hx-get="/financeiro/cartoes/{{ c.id }}"
+               hx-target="#offcanvas-conteudo">{{ c.nome }}</a>
+            {% if not c.ativo %}
+                <span class="badge text-bg-secondary ms-1">Inativo</span>
+            {% endif %}
+        </td>
+        <td class="small">{{ c.banco or '—' }}</td>
+        <td class="small text-muted">{{ c.titular or '—' }}</td>
+        <td class="small">
+            {% if c.dia_fechamento or c.dia_vencimento %}
+                Fecha dia <strong>{{ c.dia_fechamento or '—' }}</strong> ·
+                Vence dia <strong>{{ c.dia_vencimento or '—' }}</strong>
+            {% else %}
+                <span class="text-muted">Não configurado</span>
+            {% endif %}
+        </td>
+        <td class="small text-muted">{{ item.conta_nome or '—' }}</td>
+        <td class="text-end text-nowrap">
+            <div class="btn-group btn-group-sm" role="group" aria-label="Ações de {{ c.nome }}">
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        title="Detalhes"
+                        hx-get="/financeiro/cartoes/{{ c.id }}"
+                        hx-target="#offcanvas-conteudo">
+                    <i class="bi bi-eye"></i>
+                </button>
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        title="Editar"
+                        hx-get="/financeiro/cartoes/{{ c.id }}/editar"
+                        hx-target="#modal-conteudo">
+                    <i class="bi bi-pencil"></i>
+                </button>
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        title="{{ 'Desativar' if c.ativo else 'Reativar' }}"
+                        hx-post="/financeiro/cartoes/{{ c.id }}/alternar-ativo"
+                        hx-swap="none">
+                    <i class="bi {{ 'bi-pause-circle' if c.ativo else 'bi-play-circle' }}"></i>
+                </button>
+                {{ confirmacao(
+                    '',
+                    'Excluir cartão?',
+                    'Deseja excluir permanentemente o cartão "' ~ c.nome ~ '"?',
+                    url='/financeiro/cartoes/' ~ c.id ~ '/excluir',
+                    texto_botao='Sim, excluir',
+                    classe='btn btn-outline-danger',
+                    icone='bi-trash'
+                ) }}
+            </div>
+        </td>
+    </tr>
+{% endfor %}
+
+{% if url_proxima %}
+    {{ linha_rolagem_infinita(url_proxima, colunas=6) }}
+{% endif %}

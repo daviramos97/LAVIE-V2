@@ -1,0 +1,43 @@
+{% if erro %}
+    <div class="alert alert-danger py-2 small mb-0">{{ erro }}</div>
+{% elif not itens %}
+    <div class="alert alert-warning py-2 small mb-0">Nenhum produto corresponde aos filtros informados.</div>
+{% else %}
+    <div class="small text-muted mb-2">
+        <strong>{{ itens | length }}</strong> {{ 'produto será alterado' if itens | length == 1 else 'produtos serão alterados' }}:
+    </div>
+    <div class="table-responsive border rounded" style="max-height: 260px; overflow-y: auto;">
+        <table class="table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Produto</th>
+                    {% if alvo in ('CUSTO', 'AMBOS') %}
+                        <th class="num">Custo antes</th>
+                        <th class="num">Custo depois</th>
+                    {% endif %}
+                    {% if alvo in ('PRECO', 'AMBOS') %}
+                        <th class="num">Preço antes</th>
+                        <th class="num">Preço depois</th>
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in itens %}
+                    <tr>
+                        <td class="small">
+                            <span class="text-muted">{{ item.codigo }}</span> · {{ item.nome }}
+                        </td>
+                        {% if alvo in ('CUSTO', 'AMBOS') %}
+                            <td class="num small text-muted">{{ item.custo_antes_cent | brl }}</td>
+                            <td class="num small fw-semibold">{{ item.custo_depois_cent | brl }}</td>
+                        {% endif %}
+                        {% if alvo in ('PRECO', 'AMBOS') %}
+                            <td class="num small text-muted">{{ item.preco_antes_cent | brl }}</td>
+                            <td class="num small fw-semibold text-success">{{ item.preco_depois_cent | brl }}</td>
+                        {% endif %}
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endif %}

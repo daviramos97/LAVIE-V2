@@ -1,0 +1,77 @@
+{% from "_macros.html" import confirmacao %}
+
+<div class="offcanvas-header border-bottom">
+    <div>
+        <h5 class="offcanvas-title fw-bold texto-vinho" id="offcanvas-titulo">{{ fornecedor.nome }}</h5>
+        <div class="small text-muted">
+            {{ fornecedor.tipo_contato or 'Fornecedor' }}
+            {% if not fornecedor.ativo %} · <span class="badge text-bg-secondary">Inativo</span>{% endif %}
+        </div>
+    </div>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"></button>
+</div>
+
+<div class="offcanvas-body">
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <button type="button"
+                class="btn btn-outline-primary btn-sm"
+                hx-get="/fornecedores/{{ fornecedor.id }}/editar"
+                hx-target="#modal-conteudo">
+            <i class="bi bi-pencil me-1"></i>Editar
+        </button>
+        {{ confirmacao(
+            'Excluir',
+            'Excluir fornecedor?',
+            'Deseja excluir permanentemente "' ~ fornecedor.nome ~ '"?',
+            url='/fornecedores/' ~ fornecedor.id ~ '/excluir',
+            texto_botao='Sim, excluir',
+            classe='btn btn-outline-danger btn-sm'
+        ) }}
+    </div>
+
+    <div class="row g-2 mb-3">
+        <div class="col-6">
+            <div class="card p-2">
+                <span class="text-muted small">Total comprado</span>
+                <strong class="text-danger fs-5">{{ total_comprado_cent | brl }}</strong>
+            </div>
+        </div>
+        <div class="col-6">
+            <div class="card p-2">
+                <span class="text-muted small">Despesas registradas</span>
+                <strong class="fs-5">{{ qtd_despesas }}</strong>
+            </div>
+        </div>
+    </div>
+
+    <dl class="row small mb-3">
+        <dt class="col-4 text-muted">Telefone</dt>
+        <dd class="col-8">{{ (fornecedor.telefone | telefone) or '—' }}</dd>
+        <dt class="col-4 text-muted">Endereço</dt>
+        <dd class="col-8">{{ fornecedor.endereco or '—' }}</dd>
+        <dt class="col-4 text-muted">Observações</dt>
+        <dd class="col-8">{{ fornecedor.observacoes or '—' }}</dd>
+    </dl>
+
+    <h6 class="fw-bold mb-2">Despesas do fornecedor</h6>
+
+    {% if despesas %}
+        <div class="table-responsive border rounded">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Data</th>
+                        <th>Categoria / Descrição</th>
+                        <th>Status</th>
+                        <th class="num">Valor</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% include "fornecedores/_despesas_linhas.html" %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="small text-muted mb-0">Nenhuma despesa vinculada a este fornecedor.</p>
+    {% endif %}
+</div>

@@ -1,0 +1,65 @@
+{% from "_macros.html" import cartao_kpi, estado_vazio %}
+
+<div class="row g-3 mb-3">
+    <div class="col-md-4">
+        {{ cartao_kpi(
+            'Itens em estoque',
+            resumo.total_itens,
+            icone='bi-boxes',
+            subtitulo='Soma dos produtos ativos'
+        ) }}
+    </div>
+    <div class="col-md-4">
+        {{ cartao_kpi(
+            'Produtos com estoque baixo',
+            resumo.produtos_estoque_baixo,
+            icone='bi-exclamation-triangle',
+            subtitulo=(resumo.produtos_negativos ~ ' negativos') if resumo.produtos_negativos else 'Abaixo ou igual ao mínimo'
+        ) }}
+    </div>
+    <div class="col-md-4">
+        {{ cartao_kpi(
+            'Valor do estoque (custo)',
+            resumo.valor_custo_cent | brl,
+            icone='bi-currency-dollar',
+            subtitulo='Somente saldos positivos'
+        ) }}
+    </div>
+</div>
+
+<div class="card overflow-hidden">
+    <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2 px-3">
+        <span class="small text-muted">
+            Exibindo <strong class="text-body">{{ total }}</strong>
+            {{ 'movimento' if total == 1 else 'movimentos' }}
+        </span>
+    </div>
+    {% if itens %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Data / Hora</th>
+                        <th>Produto</th>
+                        <th>Motivo</th>
+                        <th class="num">Quantidade</th>
+                        <th>Venda</th>
+                        <th>Observação</th>
+                        <th class="text-end">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-estoque">
+                    {% include "estoque/_linhas.html" %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        {{ estado_vazio(
+            'Nenhum movimento de estoque encontrado para os filtros selecionados.',
+            icone='bi-boxes',
+            titulo='Sem movimentos',
+            acao_texto='Registrar entrada',
+            acao_hx_get='/estoque/entrada'
+        ) }}
+    {% endif %}
+</div>

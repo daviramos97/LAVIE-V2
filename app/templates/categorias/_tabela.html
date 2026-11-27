@@ -1,0 +1,34 @@
+{% from "_macros.html" import estado_vazio %}
+
+<div class="card overflow-hidden">
+    <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2 px-3">
+        <span class="small text-muted">
+            Exibindo <strong class="text-body">{{ total }}</strong>
+            {{ 'categoria' if total == 1 else 'categorias' }}
+        </span>
+    </div>
+    {% if itens %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Nome</th>
+                        <th class="num">Despesas vinculadas</th>
+                        <th class="text-end">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-categorias">
+                    {% include "categorias/_linhas.html" %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        {{ estado_vazio(
+            'Nenhuma categoria encontrada.',
+            icone='bi-tags',
+            titulo='Sem categorias',
+            acao_texto='Cadastrar categoria',
+            acao_hx_get='/financeiro/categorias/novo'
+        ) }}
+    {% endif %}
+</div>

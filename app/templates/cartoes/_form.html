@@ -1,0 +1,48 @@
+{% from "_macros.html" import campo_check, campo_select, campo_texto %}
+
+<div class="modal-header">
+    <h5 class="modal-title fw-bold texto-vinho">
+        <i class="bi bi-credit-card me-2"></i>{{ titulo_modal }}
+    </h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+</div>
+
+<form hx-post="{{ acao }}" hx-target="#modal-conteudo" hx-swap="innerHTML" novalidate>
+    <div class="modal-body">
+        {% if erros.get('_geral') %}
+            <div class="alert alert-danger py-2 small">{{ erros._geral }}</div>
+        {% endif %}
+
+        {{ campo_texto('nome', 'Nome do cartão', valor=form.nome, placeholder='Ex.: Nubank Empresarial', erro=erros.get('nome', ''), required=True) }}
+
+        <div class="row g-2">
+            <div class="col-md-6">
+                {{ campo_texto('banco', 'Banco / Bandeira', valor=form.banco, placeholder='Ex.: Nubank Mastercard', erro=erros.get('banco', '')) }}
+            </div>
+            <div class="col-md-6">
+                {{ campo_texto('titular', 'Titular', valor=form.titular, erro=erros.get('titular', '')) }}
+            </div>
+        </div>
+
+        <div class="row g-2">
+            <div class="col-md-4">
+                {{ campo_texto('dia_fechamento', 'Dia de fechamento', valor=form.dia_fechamento, tipo='number', placeholder='1 a 31', erro=erros.get('dia_fechamento', '')) }}
+            </div>
+            <div class="col-md-4">
+                {{ campo_texto('dia_vencimento', 'Dia de vencimento', valor=form.dia_vencimento, tipo='number', placeholder='1 a 31', erro=erros.get('dia_vencimento', '')) }}
+            </div>
+            <div class="col-md-4">
+                {{ campo_select('conta_pagamento_id', 'Conta de pagamento', opcoes_contas, valor=form.conta_pagamento_id, placeholder='Nenhuma', erro=erros.get('conta_pagamento_id', '')) }}
+            </div>
+        </div>
+
+        {{ campo_check('ativo', 'Cartão ativo', marcado=form.ativo, switch=True) }}
+    </div>
+
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">
+            <i class="bi bi-check2 me-1"></i>Salvar cartão
+        </button>
+    </div>
+</form>

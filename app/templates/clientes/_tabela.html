@@ -1,0 +1,38 @@
+{% from "_macros.html" import estado_vazio %}
+
+<div class="card overflow-hidden">
+    <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2 px-3">
+        <span class="small text-muted">
+            Exibindo <strong class="text-body">{{ total }}</strong>
+            {{ 'cliente' if total == 1 else 'clientes' }}
+        </span>
+    </div>
+    {% if itens %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Nome</th>
+                        <th>Telefone</th>
+                        <th>Cidade</th>
+                        <th class="num">Pedidos</th>
+                        <th class="num">Total gasto</th>
+                        <th>Última compra</th>
+                        <th class="text-end">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-clientes">
+                    {% include "clientes/_linhas.html" %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        {{ estado_vazio(
+            'Nenhum cliente encontrado para a busca informada.',
+            icone='bi-people',
+            titulo='Sem clientes',
+            acao_texto='Cadastrar cliente',
+            acao_hx_get='/clientes/novo'
+        ) }}
+    {% endif %}
+</div>

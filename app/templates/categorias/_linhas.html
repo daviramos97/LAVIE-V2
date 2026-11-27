@@ -1,0 +1,45 @@
+{% from "_macros.html" import confirmacao, linha_rolagem_infinita %}
+
+{% for item in itens %}
+    {% set cat = item.categoria %}
+    <tr class="{% if not cat.ativo %}linha-inativa{% endif %}">
+        <td class="fw-semibold">
+            {{ cat.nome }}
+            {% if not cat.ativo %}
+                <span class="badge text-bg-secondary ms-1">Inativa</span>
+            {% endif %}
+        </td>
+        <td class="num text-muted">{{ item.qtd_despesas }}</td>
+        <td class="text-end text-nowrap">
+            <div class="btn-group btn-group-sm" role="group" aria-label="Ações de {{ cat.nome }}">
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        title="Editar"
+                        hx-get="/financeiro/categorias/{{ cat.id }}/editar"
+                        hx-target="#modal-conteudo">
+                    <i class="bi bi-pencil"></i>
+                </button>
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        title="{{ 'Desativar' if cat.ativo else 'Reativar' }}"
+                        hx-post="/financeiro/categorias/{{ cat.id }}/alternar-ativo"
+                        hx-swap="none">
+                    <i class="bi {{ 'bi-pause-circle' if cat.ativo else 'bi-play-circle' }}"></i>
+                </button>
+                {{ confirmacao(
+                    '',
+                    'Excluir categoria?',
+                    'Deseja excluir permanentemente a categoria "' ~ cat.nome ~ '"?',
+                    url='/financeiro/categorias/' ~ cat.id ~ '/excluir',
+                    texto_botao='Sim, excluir',
+                    classe='btn btn-outline-danger',
+                    icone='bi-trash'
+                ) }}
+            </div>
+        </td>
+    </tr>
+{% endfor %}
+
+{% if url_proxima %}
+    {{ linha_rolagem_infinita(url_proxima, colunas=3) }}
+{% endif %}

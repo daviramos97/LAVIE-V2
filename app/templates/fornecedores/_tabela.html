@@ -1,0 +1,37 @@
+{% from "_macros.html" import estado_vazio %}
+
+<div class="card overflow-hidden">
+    <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2 px-3">
+        <span class="small text-muted">
+            Exibindo <strong class="text-body">{{ total }}</strong>
+            {{ 'fornecedor' if total == 1 else 'fornecedores' }}
+        </span>
+    </div>
+    {% if itens %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Nome</th>
+                        <th>Tipo</th>
+                        <th>Telefone</th>
+                        <th class="num">Despesas</th>
+                        <th class="num">Total comprado</th>
+                        <th class="text-end">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-fornecedores">
+                    {% include "fornecedores/_linhas.html" %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        {{ estado_vazio(
+            'Nenhum fornecedor encontrado com os filtros informados.',
+            icone='bi-truck',
+            titulo='Sem fornecedores',
+            acao_texto='Cadastrar fornecedor',
+            acao_hx_get='/fornecedores/novo'
+        ) }}
+    {% endif %}
+</div>

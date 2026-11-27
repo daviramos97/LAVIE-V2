@@ -1,0 +1,24 @@
+{% set aba = aba_ativa | default('') %}
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item">
+        <a class="nav-link{% if aba == 'contas' %} active{% endif %}"
+           {% if aba == 'contas' %}aria-current="page"{% endif %}
+           href="/financeiro/contas">
+            <i class="bi bi-bank me-1"></i>Contas bancárias
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link{% if aba == 'cartoes' %} active{% endif %}"
+           {% if aba == 'cartoes' %}aria-current="page"{% endif %}
+           href="/financeiro/cartoes">
+            <i class="bi bi-credit-card me-1"></i>Cartões de crédito
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link{% if aba == 'categorias' %} active{% endif %}"
+           {% if aba == 'categorias' %}aria-current="page"{% endif %}
+           href="/financeiro/categorias">
+            <i class="bi bi-tags me-1"></i>Categorias de despesa
+        </a>
+    </li>
+</ul>

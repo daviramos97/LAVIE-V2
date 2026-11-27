@@ -1,0 +1,119 @@
+{% from "_macros.html" import confirmacao %}
+
+<div class="offcanvas-header border-bottom">
+    <div>
+        <h5 class="offcanvas-title fw-bold texto-vinho" id="offcanvas-titulo">{{ produto.nome }}</h5>
+        <div class="small text-muted">
+            Código <strong>{{ produto.codigo }}</strong>
+            {% if not produto.ativo %} · <span class="badge text-bg-secondary">Inativo</span>{% endif %}
+        </div>
+    </div>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"></button>
+</div>
+
+<div class="offcanvas-body">
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <button type="button"
+                class="btn btn-outline-primary btn-sm"
+                hx-get="/produtos/{{ produto.id }}/editar"
+                hx-target="#modal-conteudo">
+            <i class="bi bi-pencil me-1"></i>Editar
+        </button>
+        <button type="button"
+                class="btn btn-outline-secondary btn-sm"
+                hx-get="/produtos/{{ produto.id }}/duplicar"
+                hx-target="#modal-conteudo">
+            <i class="bi bi-copy me-1"></i>Duplicar
+        </button>
+        {{ confirmacao(
+            'Excluir',
+            'Excluir produto?',
+            'Deseja excluir permanentemente o produto "' ~ produto.nome ~ '"?',
+            url='/produtos/' ~ produto.id ~ '/excluir',
+            texto_botao='Sim, excluir',
+            classe='btn btn-outline-danger btn-sm'
+        ) }}
+    </div>
+
+    <div class="row g-2 mb-3">
+        <div class="col-6">
+            <div class="card p-2">
+                <span class="text-muted small">Preço de venda</span>
+                <strong class="fs-5">{{ produto.preco_cent | brl }}</strong>
+            </div>
+        </div>
+        <div class="col-6">
+            <div class="card p-2">
+                <span class="text-muted small">Custo / Margem</span>
+                <strong class="fs-6">
+                    {{ produto.custo_cent | brl }}
+                    {% if margem is not none %}
+                        <span class="text-success small">({{ '%.1f%%' | format(margem) | replace('.', ',') }})</span>
+                    {% endif %}
+                </strong>
+            </div>
+        </div>
+        <div class="col-6">
+            <div class="card p-2">
+                <span class="text-muted small">Estoque atual (mín. {{ produto.estoque_minimo }})</span>
+                <strong class="fs-5 {{ 'text-danger' if produto.estoque <= produto.estoque_minimo else '' }}">
+                    {{ produto.estoque }}
+                </strong>
+            </div>
+        </div>
+        <div class="col-6">
+            <div class="card p-2">
+                <span class="text-muted small">Vendido no histórico</span>
+                <strong class="fs-6">{{ qtd_vendida }} un. ({{ qtd_vendas }} pedidos)</strong>
+            </div>
+        </div>
+    </div>
+
+    <dl class="row small mb-3">
+        <dt class="col-4 text-muted">Inspiração</dt>
+        <dd class="col-8">{{ produto.inspiracao or '—' }}</dd>
+        <dt class="col-4 text-muted">Gênero</dt>
+        <dd class="col-8">{{ produto.genero | rotulo }}</dd>
+        <dt class="col-4 text-muted">NCM / CEST</dt>
+        <dd class="col-8">{{ produto.ncm or '—' }} / {{ produto.cest or '—' }}</dd>
+        <dt class="col-4 text-muted">CFOP Int. / Ext.</dt>
+        <dd class="col-8">{{ produto.cfop_interno or '—' }} / {{ produto.cfop_externo or '—' }}</dd>
+    </dl>
+
+    <div class="d-flex align-items-center justify-content-between mb-2">
+        <h6 class="fw-bold mb-0">Últimos movimentos de estoque</h6>
+        <a href="/estoque?q={{ produto.codigo }}" class="small texto-vinho text-decoration-none">Ver todos</a>
+    </div>
+
+    {% if movimentos %}
+        <div class="table-responsive border rounded">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Data</th>
+                        <th>Motivo</th>
+                        <th class="num">Qtd</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in movimentos %}
+                        <tr>
+                            <td class="small text-muted">{{ item.mov.criado_em | data_hora }}</td>
+                            <td class="small">
+                                {{ item.mov.motivo | rotulo }}
+                                {% if item.pedido_numero %}
+                                    <span class="text-muted">({{ item.pedido_numero | pedido }})</span>
+                                {% endif %}
+                            </td>
+                            <td class="num fw-semibold {{ 'text-success' if item.mov.quantidade > 0 else 'text-danger' }}">
+                                {{ '%+d' | format(item.mov.quantidade) }}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="small text-muted mb-0">Nenhum movimento registrado para este produto.</p>
+    {% endif %}
+</div>

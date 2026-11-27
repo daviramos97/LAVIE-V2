@@ -1,0 +1,108 @@
+{% from "_macros.html" import campo_check, campo_dinheiro, campo_select, campo_texto %}
+
+<div class="modal-header">
+    <h5 class="modal-title fw-bold texto-vinho">
+        <i class="bi bi-box-seam me-2"></i>{{ titulo_modal }}
+    </h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+</div>
+
+<form hx-post="{{ acao }}" hx-target="#modal-conteudo" hx-swap="innerHTML" novalidate>
+    <div class="modal-body">
+        {% if erros.get('_geral') %}
+            <div class="alert alert-danger py-2 small">{{ erros._geral }}</div>
+        {% endif %}
+
+        <div class="row g-2">
+            <div class="col-md-4">
+                {{ campo_texto('codigo', 'Código / SKU', valor=form.codigo, placeholder='Ex.: LEB50', erro=erros.get('codigo', ''), required=True) }}
+            </div>
+            <div class="col-md-8">
+                {{ campo_texto('nome', 'Nome do produto', valor=form.nome, placeholder='Ex.: La Vie Belle 50ml', erro=erros.get('nome', ''), required=True) }}
+            </div>
+        </div>
+
+        <div class="row g-2">
+            <div class="col-md-7">
+                {{ campo_texto('inspiracao', 'Inspiração', valor=form.inspiracao, placeholder='Ex.: 212 VIP', erro=erros.get('inspiracao', '')) }}
+            </div>
+            <div class="col-md-5">
+                {{ campo_select('genero', 'Gênero', Genero, valor=form.genero, placeholder='', erro=erros.get('genero', ''), required=True) }}
+            </div>
+        </div>
+
+        <div class="row g-2">
+            <div class="col-md-4">
+                {{ campo_dinheiro('custo_cent', 'Custo de produção', valor=form.custo_cent, erro=erros.get('custo_cent', '')) }}
+            </div>
+            <div class="col-md-4">
+                {{ campo_dinheiro('preco_cent', 'Preço de venda', valor=form.preco_cent, erro=erros.get('preco_cent', ''), required=True) }}
+            </div>
+            <div class="col-md-4">
+                {{ campo_texto('estoque_minimo', 'Estoque mínimo', valor=form.estoque_minimo, tipo='number', erro=erros.get('estoque_minimo', '')) }}
+            </div>
+        </div>
+
+        <div class="row g-2 align-items-center">
+            {% if not eh_edicao %}
+                <div class="col-md-4">
+                    {{ campo_texto('estoque_inicial', 'Estoque inicial', valor=form.estoque_inicial, tipo='number', ajuda='Lança movimento de saldo inicial.', erro=erros.get('estoque_inicial', '')) }}
+                </div>
+            {% else %}
+                <div class="col-md-6 mb-3">
+                    <div class="small text-muted">
+                        Estoque atual: <strong class="text-body">{{ produto.estoque }}</strong>.
+                        Para alterar, use <a href="/estoque" class="texto-vinho">Movimentações de Estoque</a>.
+                    </div>
+                </div>
+            {% endif %}
+            <div class="col-md-4">
+                {{ campo_check('ativo', 'Produto ativo', marcado=form.ativo, switch=True) }}
+            </div>
+        </div>
+
+        <div class="border rounded p-2 mt-1" x-data="{ aberto: false }">
+            <button type="button"
+                    class="btn btn-link btn-sm text-decoration-none w-100 d-flex align-items-center justify-content-between text-body fw-semibold px-1"
+                    @click="aberto = !aberto"
+                    :aria-expanded="String(aberto)">
+                <span><i class="bi bi-file-earmark-text me-1"></i>Dados fiscais (opcional)</span>
+                <i class="bi" :class="aberto ? 'bi-chevron-up' : 'bi-chevron-down'"></i>
+            </button>
+            <div x-show="aberto" x-cloak class="pt-3 px-1">
+                <div class="row g-2">
+                    <div class="col-md-4">
+                        {{ campo_texto('ncm', 'NCM', valor=form.ncm, maxlength='8', erro=erros.get('ncm', '')) }}
+                    </div>
+                    <div class="col-md-4">
+                        {{ campo_texto('cest', 'CEST', valor=form.cest, maxlength='7', erro=erros.get('cest', '')) }}
+                    </div>
+                    <div class="col-md-4">
+                        {{ campo_select('origem', 'Origem', opcoes_origem, valor=form.origem, placeholder='Não informada', erro=erros.get('origem', '')) }}
+                    </div>
+                </div>
+                <div class="row g-2">
+                    <div class="col-md-3">
+                        {{ campo_texto('csosn', 'CSOSN', valor=form.csosn, maxlength='4', erro=erros.get('csosn', '')) }}
+                    </div>
+                    <div class="col-md-3">
+                        {{ campo_texto('pis_cofins_cst', 'CST PIS/COFINS', valor=form.pis_cofins_cst, maxlength='3', erro=erros.get('pis_cofins_cst', '')) }}
+                    </div>
+                    <div class="col-md-3">
+                        {{ campo_texto('cfop_interno', 'CFOP interno', valor=form.cfop_interno, maxlength='4', erro=erros.get('cfop_interno', '')) }}
+                    </div>
+                    <div class="col-md-3">
+                        {{ campo_texto('cfop_externo', 'CFOP externo', valor=form.cfop_externo, maxlength='4', erro=erros.get('cfop_externo', '')) }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">
+            <i class="bi bi-check2 me-1"></i>Salvar produto
+        </button>
+    </div>
+</form>

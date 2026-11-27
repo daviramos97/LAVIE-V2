@@ -1,0 +1,91 @@
+{% from "_macros.html" import confirmacao, linha_rolagem_infinita %}
+
+{% for item in linhas %}
+    {% set p = item.p %}
+    <tr class="{% if not p.ativo %}linha-inativa{% endif %}">
+        <td class="fw-semibold text-muted small">
+            <a href="#"
+               class="text-decoration-none texto-vinho fw-semibold"
+               hx-get="/produtos/{{ p.id }}"
+               hx-target="#offcanvas-conteudo">{{ p.codigo }}</a>
+        </td>
+        <td>
+            <a href="#"
+               class="text-decoration-none text-body fw-semibold"
+               hx-get="/produtos/{{ p.id }}"
+               hx-target="#offcanvas-conteudo">{{ p.nome }}</a>
+            {% if not p.ativo %}
+                <span class="badge text-bg-secondary ms-1">Inativo</span>
+            {% endif %}
+        </td>
+        <td class="text-muted small">{{ p.inspiracao or '—' }}</td>
+        <td>
+            <span class="badge badge-neutro">{{ p.genero | rotulo }}</span>
+        </td>
+        <td class="num text-muted">{{ p.custo_cent | brl if p.custo_cent else '—' }}</td>
+        <td class="num fw-semibold">{{ p.preco_cent | brl }}</td>
+        <td class="num">
+            {% if item.margem is not none %}
+                <span class="fw-semibold {{ 'text-success' if item.margem >= 0 else 'text-danger' }}">
+                    {{ '%.1f%%' | format(item.margem) | replace('.', ',') }}
+                </span>
+            {% else %}
+                <span class="text-muted">—</span>
+            {% endif %}
+        </td>
+        <td class="num">
+            {% if p.estoque < 0 %}
+                <span class="estoque-negativo" title="Estoque negativo (mínimo {{ p.estoque_minimo }})">{{ p.estoque }}</span>
+            {% elif p.estoque <= p.estoque_minimo %}
+                <span class="estoque-baixo" title="Estoque baixo (mínimo {{ p.estoque_minimo }})">{{ p.estoque }}</span>
+            {% else %}
+                <span class="fw-semibold">{{ p.estoque }}</span>
+            {% endif %}
+        </td>
+        <td class="text-end text-nowrap">
+            <div class="btn-group btn-group-sm" role="group" aria-label="Ações de {{ p.nome }}">
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        title="Detalhes"
+                        hx-get="/produtos/{{ p.id }}"
+                        hx-target="#offcanvas-conteudo">
+                    <i class="bi bi-eye"></i>
+                </button>
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        title="Editar"
+                        hx-get="/produtos/{{ p.id }}/editar"
+                        hx-target="#modal-conteudo">
+                    <i class="bi bi-pencil"></i>
+                </button>
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        title="Duplicar"
+                        hx-get="/produtos/{{ p.id }}/duplicar"
+                        hx-target="#modal-conteudo">
+                    <i class="bi bi-copy"></i>
+                </button>
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        title="{{ 'Desativar' if p.ativo else 'Reativar' }}"
+                        hx-post="/produtos/{{ p.id }}/alternar-ativo"
+                        hx-swap="none">
+                    <i class="bi {{ 'bi-pause-circle' if p.ativo else 'bi-play-circle' }}"></i>
+                </button>
+                {{ confirmacao(
+                    '',
+                    'Excluir produto?',
+                    'Deseja excluir permanentemente o produto "' ~ p.nome ~ '" (' ~ p.codigo ~ ')?',
+                    url='/produtos/' ~ p.id ~ '/excluir',
+                    texto_botao='Sim, excluir',
+                    classe='btn btn-outline-danger',
+                    icone='bi-trash'
+                ) }}
+            </div>
+        </td>
+    </tr>
+{% endfor %}
+
+{% if url_proxima %}
+    {{ linha_rolagem_infinita(url_proxima, colunas=9) }}
+{% endif %}

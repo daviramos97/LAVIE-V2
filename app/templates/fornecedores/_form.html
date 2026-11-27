@@ -1,0 +1,40 @@
+{% from "_macros.html" import campo_check, campo_select, campo_textarea, campo_texto %}
+
+<div class="modal-header">
+    <h5 class="modal-title fw-bold texto-vinho">
+        <i class="bi bi-truck me-2"></i>{{ titulo_modal }}
+    </h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+</div>
+
+<form hx-post="{{ acao }}" hx-target="#modal-conteudo" hx-swap="innerHTML" novalidate>
+    <div class="modal-body">
+        {% if erros.get('_geral') %}
+            <div class="alert alert-danger py-2 small">{{ erros._geral }}</div>
+        {% endif %}
+
+        {{ campo_texto('nome', 'Nome / Razão social', valor=form.nome, erro=erros.get('nome', ''), required=True) }}
+
+        <div class="row g-2">
+            <div class="col-md-6">
+                {{ campo_texto('telefone', 'Telefone / WhatsApp', valor=form.telefone, placeholder='(00) 00000-0000', mascara='telefone', erro=erros.get('telefone', '')) }}
+            </div>
+            <div class="col-md-6">
+                {{ campo_select('tipo_contato', 'Tipo de contato / parceria', opcoes_tipo, valor=form.tipo_contato, placeholder='Selecione...', erro=erros.get('tipo_contato', '')) }}
+            </div>
+        </div>
+
+        {{ campo_texto('endereco', 'Endereço', valor=form.endereco, placeholder='Cidade, Estado ou endereço completo', erro=erros.get('endereco', '')) }}
+
+        {{ campo_textarea('observacoes', 'Observações', valor=form.observacoes, linhas=3, placeholder='Chave Pix, contato do representante, prazo...', erro=erros.get('observacoes', '')) }}
+
+        {{ campo_check('ativo', 'Fornecedor ativo', marcado=form.ativo, switch=True) }}
+    </div>
+
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">
+            <i class="bi bi-check2 me-1"></i>Salvar fornecedor
+        </button>
+    </div>
+</form>

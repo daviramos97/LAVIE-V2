@@ -1,0 +1,55 @@
+{% from "_macros.html" import autocomplete, campo_textarea, campo_texto %}
+
+<div class="modal-header">
+    <h5 class="modal-title fw-bold texto-vinho">
+        <i class="bi bi-sliders2 me-2"></i>Ajuste manual de estoque
+    </h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+</div>
+
+<form hx-post="/estoque/ajuste" hx-target="#modal-conteudo" hx-swap="innerHTML" novalidate>
+    <div class="modal-body">
+        {% if erros.get('_geral') %}
+            <div class="alert alert-danger py-2 small">{{ erros._geral }}</div>
+        {% endif %}
+
+        {{ autocomplete(
+            'produto_id',
+            '/busca/produtos',
+            label='Produto',
+            valor_id=form.produto_id,
+            valor_texto=form.produto_id_texto,
+            placeholder='Buscar produto por código ou nome...',
+            erro=erros.get('produto_id', ''),
+            required=True
+        ) }}
+
+        {{ campo_texto(
+            'quantidade',
+            'Quantidade (+ para entrada, - para saída)',
+            valor=form.quantidade,
+            tipo='number',
+            placeholder='Ex.: -2 ou 5',
+            ajuda='Use número positivo para somar ou negativo para subtrair do saldo atual.',
+            erro=erros.get('quantidade', ''),
+            required=True
+        ) }}
+
+        {{ campo_textarea(
+            'observacao',
+            'Observação / Motivo do ajuste',
+            valor=form.observacao,
+            linhas=3,
+            placeholder='Ex.: Inventário físico, frasco quebrado, amostra...',
+            erro=erros.get('observacao', ''),
+            required=True
+        ) }}
+    </div>
+
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">
+            <i class="bi bi-check2 me-1"></i>Registrar ajuste
+        </button>
+    </div>
+</form>

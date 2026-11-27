@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "_macros.html" import barra_filtros %}
+
+{% block titulo %}Produtos — La Vie en Parfum{% endblock %}
+{% block titulo_pagina %}Produtos{% endblock %}
+
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+        <h2 class="h4 fw-bold mb-0 texto-vinho">
+            <i class="bi bi-box-seam me-2"></i>Produtos cadastrados
+        </h2>
+        <p class="text-muted small mb-0">Fragrâncias, custos, preços de venda e controle de estoque mínimo.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button"
+                class="btn btn-outline-primary btn-sm"
+                hx-get="/produtos/reajuste"
+                hx-target="#modal-conteudo">
+            <i class="bi bi-sliders me-1"></i>Reajuste em massa
+        </button>
+        <button type="button"
+                class="btn btn-primary btn-sm"
+                hx-get="/produtos/novo"
+                hx-target="#modal-conteudo">
+            <i class="bi bi-plus-lg me-1"></i>Novo produto
+        </button>
+    </div>
+</div>
+
+{% call barra_filtros('/produtos', '#lista-produtos-container', busca=filtros.q, placeholder='Buscar por código, nome ou inspiração...') %}
+    <div class="col-6 col-md-2">
+        <label class="form-label small text-muted mb-1" for="filtro-genero">Gênero</label>
+        <select id="filtro-genero" name="genero" class="form-select form-select-sm">
+            <option value="">Todos</option>
+            {% for val, texto in opcoes_select(Genero) %}
+                <option value="{{ val }}"{% if filtros.genero == val %} selected{% endif %}>{{ texto }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-6 col-md-2">
+        <label class="form-label small text-muted mb-1" for="filtro-ativo">Situação</label>
+        <select id="filtro-ativo" name="ativo" class="form-select form-select-sm">
+            <option value="ativos"{% if filtros.ativo == 'ativos' %} selected{% endif %}>Ativos</option>
+            <option value="inativos"{% if filtros.ativo == 'inativos' %} selected{% endif %}>Inativos</option>
+            <option value="todos"{% if filtros.ativo == 'todos' %} selected{% endif %}>Todos</option>
+        </select>
+    </div>
+    <div class="col-12 col-md-4 d-flex align-items-center justify-content-between gap-2 pb-1">
+        <div class="form-check form-switch mb-0">
+            <input class="form-check-input"
+                   type="checkbox"
+                   id="filtro-estoque-baixo"
+                   name="estoque_baixo"
+                   value="1"
+                   {% if filtros.estoque_baixo %}checked{% endif %}>
+            <label class="form-check-label small" for="filtro-estoque-baixo">Somente estoque baixo</label>
+        </div>
+    </div>
+{% endcall %}
+
+<div id="lista-produtos-container">
+    {% include "produtos/_tabela.html" %}
+</div>
+{% endblock %}

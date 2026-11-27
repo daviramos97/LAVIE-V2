@@ -1,0 +1,63 @@
+{% from "_macros.html" import campo_check, campo_select, campo_texto %}
+
+<div class="modal-header">
+    <h5 class="modal-title fw-bold texto-vinho">
+        <i class="bi bi-sliders me-2"></i>Reajuste em massa
+    </h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+</div>
+
+<form id="form-reajuste-massa" hx-post="/produtos/reajuste/aplicar" hx-target="#modal-conteudo" hx-swap="innerHTML">
+    <div class="modal-body">
+        {% if erros.get('_geral') %}
+            <div class="alert alert-danger py-2 small">{{ erros._geral }}</div>
+        {% endif %}
+
+        <div class="row g-2">
+            <div class="col-md-4">
+                {{ campo_select('genero', 'Filtrar gênero', Genero, valor=form.genero, placeholder='Todos os gêneros') }}
+            </div>
+            <div class="col-md-5">
+                {{ campo_texto('termo', 'Termo no nome', valor=form.termo, placeholder='Ex.: 50ML, 100ML') }}
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                {{ campo_check('apenas_ativos', 'Só ativos', marcado=form.apenas_ativos, switch=True) }}
+            </div>
+        </div>
+
+        <div class="row g-2">
+            <div class="col-md-4">
+                {{ campo_select('tipo', 'Tipo de reajuste', [('PERCENTUAL', 'Percentual (%)'), ('VALOR', 'Valor fixo (R$)')], valor=form.tipo, placeholder='') }}
+            </div>
+            <div class="col-md-4">
+                {{ campo_select('alvo', 'Aplicar sobre', [('PRECO', 'Preço de venda'), ('CUSTO', 'Custo'), ('AMBOS', 'Preço e custo')], valor=form.alvo, placeholder='') }}
+            </div>
+            <div class="col-md-4">
+                {{ campo_texto('valor', 'Valor (+ ou -)', valor=form.valor, placeholder='Ex.: 10 ou -5,00', erro=erros.get('valor', ''), required=True) }}
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-end mb-3">
+            <button type="button"
+                    class="btn btn-outline-primary btn-sm"
+                    hx-post="/produtos/reajuste/previa"
+                    hx-include="#form-reajuste-massa"
+                    hx-target="#previa-reajuste-box">
+                <i class="bi bi-eye me-1"></i>Gerar prévia
+            </button>
+        </div>
+
+        <div id="previa-reajuste-box">
+            <div class="alert alert-light border small text-muted mb-0">
+                Defina os filtros e clique em <strong>Gerar prévia</strong> para conferir os valores antes de aplicar.
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">
+            <i class="bi bi-check2-all me-1"></i>Confirmar e aplicar
+        </button>
+    </div>
+</form>

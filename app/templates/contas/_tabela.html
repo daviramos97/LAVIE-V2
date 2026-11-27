@@ -1,0 +1,38 @@
+{% from "_macros.html" import estado_vazio %}
+
+<div class="card overflow-hidden">
+    <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2 px-3">
+        <span class="small text-muted">
+            Exibindo <strong class="text-body">{{ total }}</strong>
+            {{ 'conta' if total == 1 else 'contas' }}
+        </span>
+    </div>
+    {% if itens %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Nome / Apelido</th>
+                        <th>Banco</th>
+                        <th>Titular</th>
+                        <th>Chave Pix</th>
+                        <th class="num">Saldo inicial</th>
+                        <th>Data saldo</th>
+                        <th class="text-end">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-contas">
+                    {% include "contas/_linhas.html" %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        {{ estado_vazio(
+            'Nenhuma conta bancária encontrada.',
+            icone='bi-bank',
+            titulo='Sem contas',
+            acao_texto='Cadastrar conta',
+            acao_hx_get='/financeiro/contas/novo'
+        ) }}
+    {% endif %}
+</div>

@@ -1,0 +1,49 @@
+{% from "_macros.html" import confirmacao, linha_rolagem_infinita %}
+
+{% for item in itens %}
+    {% set mov = item.mov %}
+    <tr>
+        <td class="small text-muted text-nowrap">{{ mov.criado_em | data_hora }}</td>
+        <td>
+            <span class="text-muted small me-1">{{ item.produto_codigo }}</span>
+            <span class="fw-semibold">{{ item.produto_nome }}</span>
+        </td>
+        <td>
+            <span class="badge badge-neutro">{{ mov.motivo | rotulo }}</span>
+        </td>
+        <td class="num">
+            <span class="badge {{ 'text-bg-success' if mov.quantidade > 0 else 'text-bg-danger' }}">
+                {{ '%+d' | format(mov.quantidade) }}
+            </span>
+        </td>
+        <td class="small">
+            {% if item.venda_numero %}
+                <a href="/pedidos?q={{ item.venda_numero | pedido }}" class="texto-vinho fw-semibold text-decoration-none">
+                    {{ item.venda_numero | pedido }}
+                </a>
+            {% else %}
+                <span class="text-muted">—</span>
+            {% endif %}
+        </td>
+        <td class="small text-muted">{{ mov.observacao or '—' }}</td>
+        <td class="text-end">
+            {% if item.pode_excluir %}
+                {{ confirmacao(
+                    '',
+                    'Excluir movimento de estoque?',
+                    'Excluir ' ~ (mov.motivo | rotulo) ~ ' de ' ~ ('%+d' | format(mov.quantidade)) ~ ' un. em "' ~ item.produto_nome ~ '"? O saldo do produto será estornado.',
+                    url='/estoque/' ~ mov.id ~ '/excluir',
+                    texto_botao='Sim, excluir',
+                    classe='btn btn-outline-danger btn-sm',
+                    icone='bi-trash'
+                ) }}
+            {% else %}
+                <span class="text-muted small" title="Controlado pelo pedido ou saldo inicial">—</span>
+            {% endif %}
+        </td>
+    </tr>
+{% endfor %}
+
+{% if url_proxima %}
+    {{ linha_rolagem_infinita(url_proxima, colunas=7) }}
+{% endif %}

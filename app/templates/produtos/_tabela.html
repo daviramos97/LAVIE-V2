@@ -1,0 +1,39 @@
+{% from "_macros.html" import estado_vazio %}
+<div class="card overflow-hidden">
+    <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2 px-3">
+        <span class="small text-muted">
+            Exibindo <strong class="text-body">{{ total }}</strong>
+            {{ 'produto' if total == 1 else 'produtos' }}
+        </span>
+    </div>
+    {% if linhas %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Código</th>
+                        <th>Nome</th>
+                        <th>Inspiração</th>
+                        <th>Gênero</th>
+                        <th class="num">Custo</th>
+                        <th class="num">Preço</th>
+                        <th class="num">Margem</th>
+                        <th class="num">Estoque</th>
+                        <th class="text-end">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-produtos">
+                    {% include "produtos/_linhas.html" %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        {{ estado_vazio(
+            'Nenhum produto encontrado com os filtros informados.',
+            icone='bi-box-seam',
+            titulo='Sem produtos',
+            acao_texto='Cadastrar produto',
+            acao_hx_get='/produtos/novo'
+        ) }}
+    {% endif %}
+</div>

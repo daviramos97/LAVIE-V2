@@ -46,29 +46,3 @@ def fluxo_caixa(request: Request) -> Response:
             "descricao": "O fluxo de caixa realizado e projetado será entregue na Parte 8.",
         },
     )
-
-
-@router.get("/contas")
-def contas_bancarias(request: Request) -> Response:
-    return render(
-        request,
-        "componentes/em_construcao.html",
-        {
-            "titulo_pagina": "Contas Bancárias",
-            "icone": "bi-bank",
-            "descricao": "O cadastro de contas bancárias, saldos e extratos será entregue na Parte 4 e Parte 8.",
-        },
-    )
-
-
-@router.get("/cartoes")
-def cartoes_credito(request: Request) -> Response:
-    return render(
-        request,
-        "componentes/em_construcao.html",
-        {
-            "titulo_pagina": "Cartões de Crédito",
-            "icone": "bi-credit-card",
-            "descricao": "O cadastro de cartões de crédito e faturas será entregue na Parte 4 e Parte 8.",
-        },
-    )

@@ -1,6 +1,6 @@
 {# Macros reutilizáveis do ERP La Vie en Parfum v2 (PROJETO §9) #}
 
-{% macro campo_texto(nome, label, valor='', tipo='text', placeholder='', erro='', required=False, ajuda='', id_campo='', autocomplete='off') %}
+{% macro campo_texto(nome, label, valor='', tipo='text', placeholder='', erro='', required=False, ajuda='', id_campo='', autocomplete='off', mascara='', maxlength='') %}
 {% set cid = id_campo or ('campo-' ~ nome) %}
 <div class="mb-3">
     <label for="{{ cid }}" class="form-label fw-medium">
@@ -12,6 +12,8 @@
            value="{{ valor if valor is not none else '' }}"
            placeholder="{{ placeholder }}"
            autocomplete="{{ autocomplete }}"
+           {% if mascara %}data-mascara="{{ mascara }}"{% endif %}
+           {% if maxlength %}maxlength="{{ maxlength }}"{% endif %}
            class="form-control{% if erro %} is-invalid{% endif %}"
            {% if required %}required{% endif %}>
     {% if erro %}
@@ -23,9 +25,9 @@
 {% endmacro %}
 
 
-{% macro campo_dinheiro(nome, label, valor='', placeholder='0,00', erro='', required=False, ajuda='', id_campo='') %}
+{% macro campo_dinheiro(nome, label, valor='', placeholder='0,00', erro='', required=False, ajuda='', id_campo='', permitir_negativo=False) %}
 {% set cid = id_campo or ('campo-' ~ nome) %}
-<div class="mb-3" x-data="campoDinheiro({{ (valor if valor is not none else '') | string | tojson | forceescape }})">
+<div class="mb-3" x-data="campoDinheiro({{ (valor if valor is not none else '') | string | tojson | forceescape }}{% if permitir_negativo %}, true{% endif %})">
     <label for="{{ cid }}" class="form-label fw-medium">
         {{ label }}{% if required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}
     </label>
@@ -184,11 +186,11 @@
 {% endmacro %}
 
 
-{% macro barra_filtros(url, alvo, busca='', placeholder='Buscar...', nome_busca='q') %}
+{% macro barra_filtros(url, alvo, busca='', placeholder='Buscar...', nome_busca='q', evento_atualizar='atualizarLista') %}
 <form class="card mb-3 no-print"
       hx-get="{{ url }}"
       hx-target="{{ alvo }}"
-      hx-trigger="submit, input changed delay:300ms from:find input[type='search'], change from:find select, change from:find input[type='date']">
+      hx-trigger="submit, input changed delay:300ms from:find input[type='search'], change from:find select, change from:find input[type='date'], change from:find input[type='checkbox']{% if evento_atualizar %}, {{ evento_atualizar }} from:body{% endif %}">
     <div class="card-body py-2 px-3">
         <div class="row g-2 align-items-end">
             <div class="col-12 col-md-4">
@@ -300,8 +302,9 @@
         </label>
     {% endif %}
     <input type="hidden" name="{{ nome }}" :value="valorId">
+    <input type="hidden" name="{{ nome }}_texto" :value="valorTexto">
     <input id="{{ cid }}"
-           name="{{ nome }}_texto"
+           name="q"
            type="text"
            x-model="valorTexto"
            @input="aoDigitar()"
@@ -318,8 +321,7 @@
            hx-get="{{ url_busca }}{% if '?' in url_busca %}&{% else %}?{% endif %}permitir_criar={{ '1' if permitir_criar else '0' }}"
            hx-trigger="input changed delay:220ms, focus"
            hx-target="#{{ lista_id }}"
-           hx-params="{{ nome }}_texto"
-           hx-vals='js:{"q": document.getElementById("{{ cid }}").value}'
+           hx-params="q"
            {% if required %}required{% endif %}>
     {% if erro %}
         <div class="invalid-feedback">{{ erro }}</div>

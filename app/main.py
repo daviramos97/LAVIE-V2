@@ -21,9 +21,13 @@ from app.erros import NaoEncontradoError, RegraNegocioError
 from app.migrar import aplicar_migracoes
 from app.routes import (
     auth,
+    busca,
+    cartoes,
+    categorias,
     clientes,
     comissoes,
     configuracoes,
+    contas,
     custos_fixos,
     dashboard,
     despesas,
@@ -182,6 +186,7 @@ app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 for _router in (
     auth.router,
+    busca.router,
     dashboard.router,
     pdv.router,
     pedidos.router,
@@ -192,6 +197,9 @@ for _router in (
     fornecedores.router,
     despesas.router,
     custos_fixos.router,
+    contas.router,
+    cartoes.router,
+    categorias.router,
     financeiro.router,
     comissoes.router,
     configuracoes.router,

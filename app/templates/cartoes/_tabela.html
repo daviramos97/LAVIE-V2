@@ -1,0 +1,37 @@
+{% from "_macros.html" import estado_vazio %}
+
+<div class="card overflow-hidden">
+    <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2 px-3">
+        <span class="small text-muted">
+            Exibindo <strong class="text-body">{{ total }}</strong>
+            {{ 'cartão' if total == 1 else 'cartões' }}
+        </span>
+    </div>
+    {% if itens %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Nome</th>
+                        <th>Banco / Bandeira</th>
+                        <th>Titular</th>
+                        <th>Fechamento / Vencimento</th>
+                        <th>Conta de pagamento</th>
+                        <th class="text-end">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-cartoes">
+                    {% include "cartoes/_linhas.html" %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        {{ estado_vazio(
+            'Nenhum cartão de crédito encontrado.',
+            icone='bi-credit-card',
+            titulo='Sem cartões',
+            acao_texto='Cadastrar cartão',
+            acao_hx_get='/financeiro/cartoes/novo'
+        ) }}
+    {% endif %}
+</div>

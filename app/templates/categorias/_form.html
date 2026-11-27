@@ -1,0 +1,27 @@
+{% from "_macros.html" import campo_check, campo_texto %}
+
+<div class="modal-header">
+    <h5 class="modal-title fw-bold texto-vinho">
+        <i class="bi bi-tags me-2"></i>{{ titulo_modal }}
+    </h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+</div>
+
+<form hx-post="{{ acao }}" hx-target="#modal-conteudo" hx-swap="innerHTML" novalidate>
+    <div class="modal-body">
+        {% if erros.get('_geral') %}
+            <div class="alert alert-danger py-2 small">{{ erros._geral }}</div>
+        {% endif %}
+
+        {{ campo_texto('nome', 'Nome da categoria', valor=form.nome, placeholder='Ex.: Essências, Frascos, Embalagens', erro=erros.get('nome', ''), required=True) }}
+
+        {{ campo_check('ativo', 'Categoria ativa', marcado=form.ativo, switch=True) }}
+    </div>
+
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">
+            <i class="bi bi-check2 me-1"></i>Salvar categoria
+        </button>
+    </div>
+</form>
