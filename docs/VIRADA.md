@@ -100,13 +100,28 @@ GERAR_CUSTOS_FIXOS_INICIO=1
 ---
 
 ### Passo 8 — Configurar o 2º computador
-> Faça este passo somente depois que o 1º PC tiver fechado o sistema e o Google Drive tiver sincronizado `G:\Meu Drive\LaVie_Dados\lavie.db`.
+> Faça este passo somente depois que o 1º PC tiver enviado o código atualizado para o GitHub, fechado o sistema e o Google Drive tiver sincronizado `LaVie_Dados\lavie.db`.
 
-- [ ] Confirme que o **Google Drive** está instalado no 2º PC e que a pasta `G:\Meu Drive\LaVie_Dados\lavie.db` já aparece lá (se a letra da unidade do Drive for diferente de `G:`, anote a letra correta — ex.: `H:\Meu Drive\LaVie_Dados`).
-- [ ] Confirme que **Python 3.12+** e **Git** estão instalados no 2º PC.
+#### Jeito mais fácil (usando o Antigravity no 2º PC — sem digitar nenhum comando!)
+1. Abra o **Antigravity** no 2º PC.
+2. Copie e cole exatamente o texto abaixo no chat do Antigravity e aperte Enter:
+
+```text
+Configure o ERP La Vie en Parfum v2 neste computador automaticamente para mim:
+1. Clone o repositório https://github.com/daviramos97/LAVIE-V2.git em C:\LaVie_ERP
+2. Entre em C:\LaVie_ERP e rode setup.bat
+3. Descubra em qual letra de unidade está a pasta "Meu Drive\LaVie_Dados" do Google Drive neste computador (normalmente G:\Meu Drive\LaVie_Dados)
+4. Configure o arquivo C:\LaVie_ERP\.env com MODO=prod, DATA_DIR apontando para essa pasta LaVie_Dados, PORTA=8765, JANELA=tela_cheia e GERAR_CUSTOS_FIXOS_INICIO=1
+5. Rode .venv\Scripts\python scripts\criar_atalho.py para criar o atalho "La Vie en Parfum" na minha Área de Trabalho
+6. Me avise quando o atalho estiver pronto para eu clicar e abrir.
+```
+
+3. Assim que o Antigravity avisar que terminou, dê duplo clique no atalho **"La Vie en Parfum"** na Área de Trabalho do 2º PC e entre com a sua senha!
+
+#### (Alternativa manual via terminal, caso prefira)
 - [ ] Clone o projeto do GitHub no 2º PC:
   ```bat
-  git clone <URL_DO_REPOSITORIO_NO_GITHUB> "C:\LaVie_ERP"
+  git clone https://github.com/daviramos97/LAVIE-V2.git "C:\LaVie_ERP"
   ```
 - [ ] Entre na pasta `C:\LaVie_ERP` e dê duplo clique em **`setup.bat`**.
 - [ ] Edite o arquivo **`.env`** no 2º PC apontando para a **mesma pasta do Google Drive**:

@@ -35,7 +35,7 @@ Sistema de gestão local, simples e confiável feito sob medida para a perfumari
 Abra o Prompt de Comando (ou PowerShell) na pasta onde deseja deixar o sistema e rode:
 
 ```bat
-git clone <URL_DO_REPOSITORIO_NO_GITHUB> "C:\LaVie_ERP"
+git clone https://github.com/daviramos97/LAVIE-V2.git "C:\LaVie_ERP"
 cd "C:\LaVie_ERP"
 ```
 
