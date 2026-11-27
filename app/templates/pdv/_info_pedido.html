@@ -1,0 +1,87 @@
+{# Bloco de informações do pedido no PDV #}
+{% from "_macros.html" import autocomplete %}
+<div class="card">
+    <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2 px-3">
+        <h2 class="h6 fw-bold mb-0 d-flex align-items-center gap-2">
+            <i class="bi bi-receipt texto-vinho"></i>
+            <span>Informações do pedido</span>
+        </h2>
+        <span class="badge badge-neutro fw-semibold" title="Número previsto do próximo pedido">
+            Próximo: <span x-text="proximoCodigo"></span>
+        </span>
+    </div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-12 col-md-4">
+                <label for="pdv-data-venda" class="form-label fw-medium mb-1">Data da venda</label>
+                <input id="pdv-data-venda"
+                       type="date"
+                       class="form-control"
+                       x-model="dataVenda"
+                       @change="aoAlterarDataVenda()">
+            </div>
+
+            <div class="col-12 col-md-5">
+                <label for="pdv-vendedor" class="form-label fw-medium mb-1">Vendedor</label>
+                <select id="pdv-vendedor"
+                        class="form-select"
+                        x-model="vendedorId"
+                        @change="aoSelecionarVendedor($event)">
+                    <option value="">Sem vendedor (venda direta)</option>
+                    {% for v in vendedores %}
+                        <option value="{{ v.id }}" data-comissao="{{ '%g' | format(v.percentual_comissao) }}">
+                            {{ v.nome }} ({{ '%g' | format(v.percentual_comissao) | replace('.', ',') }}%)
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-12 col-md-3">
+                <label for="pdv-comissao" class="form-label fw-medium mb-1">Comissão (%)</label>
+                <div class="input-group">
+                    <input id="pdv-comissao"
+                           type="text"
+                           inputmode="decimal"
+                           class="form-control text-end num"
+                           placeholder="0"
+                           x-model="percentualComissao">
+                    <span class="input-group-text">%</span>
+                </div>
+            </div>
+
+            <div class="col-12 col-md-7"
+                 x-ref="clienteBox"
+                 @autocomplete-selecionado="aoSelecionarCliente($event.detail)"
+                 @input="aoDigitarCliente($event)">
+                {{ autocomplete(
+                    'cliente_id',
+                    '/busca/clientes',
+                    permitir_criar=True,
+                    label='Cliente',
+                    placeholder='Digite para buscar ou cadastrar novo (vazio = Balcão / Avulso)',
+                    id_campo='pdv-cliente'
+                ) }}
+                <div class="small mt-n2 mb-1">
+                    <template x-if="!clienteNome.trim()">
+                        <span class="text-muted"><i class="bi bi-person me-1"></i>Venda avulsa (Balcão / Avulso)</span>
+                    </template>
+                    <template x-if="clienteNome.trim() && clienteId">
+                        <span class="text-success"><i class="bi bi-person-check-fill me-1"></i>Cliente cadastrado selecionado</span>
+                    </template>
+                    <template x-if="clienteNome.trim() && !clienteId">
+                        <span class="texto-vinho fw-medium"><i class="bi bi-person-plus-fill me-1"></i>Se não existir igual, será cadastrado automaticamente ao finalizar</span>
+                    </template>
+                </div>
+            </div>
+
+            <div class="col-12 col-md-5">
+                <label for="pdv-observacoes" class="form-label fw-medium mb-1">Observações</label>
+                <textarea id="pdv-observacoes"
+                          rows="2"
+                          class="form-control"
+                          placeholder="Entrega, embalagem, recado..."
+                          x-model="observacoes"></textarea>
+            </div>
+        </div>
+    </div>
+</div>

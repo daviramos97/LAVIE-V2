@@ -1,0 +1,190 @@
+{% set venda = detalhe.venda %}
+{% set sit = detalhe.situacao %}
+{% set cliente = detalhe.cliente %}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recibo {{ venda.numero | pedido }} — {{ detalhe.empresa_nome }}</title>
+    <link rel="icon" type="image/x-icon" href="/static/img/icone.ico">
+    <link rel="stylesheet" href="/static/vendor/inter/inter.css">
+    <link rel="stylesheet" href="/static/vendor/bootstrap/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/static/vendor/bootstrap-icons/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="/static/css/recibo.css">
+</head>
+<body>
+    <div class="recibo-toolbar no-print">
+        <div class="d-flex align-items-center gap-2">
+            <a href="/pdv" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Voltar ao PDV
+            </a>
+            <a href="/pedidos" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-receipt-cutoff me-1"></i>Pedidos
+            </a>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <div class="btn-group btn-group-sm" role="group" aria-label="Formato de impressão">
+                <button type="button" id="btn-formato-a4" class="btn btn-secondary active" onclick="definirFormatoRecibo('a4')">
+                    Folha A4
+                </button>
+                <button type="button" id="btn-formato-80" class="btn btn-outline-secondary" onclick="definirFormatoRecibo('80mm')">
+                    80mm
+                </button>
+            </div>
+            <button type="button" class="btn btn-sm btn-vinho" onclick="window.print()">
+                <i class="bi bi-printer me-1"></i>Imprimir / Salvar PDF
+            </button>
+        </div>
+    </div>
+
+    <div class="recibo-container">
+        <article class="recibo-folha">
+            <header class="recibo-cabecalho">
+                <div class="d-flex align-items-center gap-3">
+                    <img src="/static/img/logo.png" alt="{{ detalhe.empresa_nome }}" class="recibo-logo">
+                    <div>
+                        <h1 class="recibo-empresa">{{ detalhe.empresa_nome }}</h1>
+                        <div class="small text-muted">Comprovante de Pedido</div>
+                    </div>
+                </div>
+                <div class="text-end">
+                    <div class="recibo-pedido-num">{{ venda.numero | pedido }}</div>
+                    <div class="small text-muted">{{ venda.data_venda | data_hora }}</div>
+                </div>
+            </header>
+
+            {% if venda.status == 'CANCELADA' %}
+            <div class="recibo-cancelada">
+                PEDIDO CANCELADO{% if venda.cancelada_em %} EM {{ venda.cancelada_em | data_hora }}{% endif %}
+            </div>
+            {% endif %}
+
+            <section class="recibo-meta">
+                <div>
+                    <div class="recibo-meta-rotulo">Cliente</div>
+                    <div class="fw-semibold">{{ detalhe.cliente_nome }}</div>
+                    {% if cliente and cliente.telefone %}
+                        <div class="small text-muted">{{ cliente.telefone | telefone }}</div>
+                    {% endif %}
+                </div>
+                <div>
+                    <div class="recibo-meta-rotulo">Atendimento</div>
+                    <div class="fw-semibold">{{ detalhe.vendedor_nome or 'Venda direta' }}</div>
+                    <div class="small text-muted">
+                        Pagamento: {{ venda.forma_pagamento | rotulo }} · {{ sit.status_exibicao | rotulo }}
+                    </div>
+                </div>
+            </section>
+
+            <table class="recibo-tabela">
+                <thead>
+                    <tr>
+                        <th>Produto</th>
+                        <th class="num" style="width: 52px;">Qtd</th>
+                        <th class="num recibo-col-ocultar-80mm" style="width: 96px;">Unit.</th>
+                        {% if tem_desconto_item %}
+                            <th class="num recibo-col-ocultar-80mm" style="width: 88px;">Desc.</th>
+                        {% endif %}
+                        <th class="num" style="width: 102px;">Subtotal</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for it in detalhe.itens %}
+                    {% set prod = detalhe.produtos_por_id.get(it.produto_id) %}
+                    <tr>
+                        <td>
+                            <div class="fw-medium">
+                                {% if prod %}<span class="text-muted">[{{ prod.codigo }}]</span> {% endif %}{{ it.produto_nome }}
+                            </div>
+                        </td>
+                        <td class="num">{{ it.quantidade }}</td>
+                        <td class="num recibo-col-ocultar-80mm">{{ it.preco_unit_cent | brl }}</td>
+                        {% if tem_desconto_item %}
+                            <td class="num recibo-col-ocultar-80mm">
+                                {{ ('- ' ~ (it.desconto_cent | brl)) if it.desconto_cent > 0 else '—' }}
+                            </td>
+                        {% endif %}
+                        <td class="num fw-semibold">{{ it.subtotal_cent | brl }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <div class="recibo-totais-box">
+                <div class="recibo-total-linha">
+                    <span class="text-muted">Subtotal</span>
+                    <span class="num">{{ venda.subtotal_cent | brl }}</span>
+                </div>
+                {% if venda.desconto_cent > 0 %}
+                <div class="recibo-total-linha text-success">
+                    <span>Desconto</span>
+                    <span class="num">- {{ venda.desconto_cent | brl }}</span>
+                </div>
+                {% endif %}
+                {% if venda.frete_cent > 0 %}
+                <div class="recibo-total-linha">
+                    <span class="text-muted">Frete</span>
+                    <span class="num">+ {{ venda.frete_cent | brl }}</span>
+                </div>
+                {% endif %}
+                <div class="recibo-total-linha recibo-total-final">
+                    <span>TOTAL</span>
+                    <span class="num">{{ venda.total_cent | brl }}</span>
+                </div>
+            </div>
+
+            <section class="recibo-secao">
+                <div class="recibo-secao-titulo">Pagamento e Parcelas</div>
+                <table class="recibo-tabela mb-0">
+                    <thead>
+                        <tr>
+                            <th style="width: 48px;">Parc.</th>
+                            <th class="recibo-col-ocultar-80mm">Forma</th>
+                            <th>Vencimento</th>
+                            <th class="recibo-col-ocultar-80mm">Situação</th>
+                            <th class="num" style="width: 88px;">Valor</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in detalhe.parcelas %}
+                        <tr>
+                            <td>{{ p.numero }}/{{ p.total_parcelas }}</td>
+                            <td class="recibo-col-ocultar-80mm">{{ p.forma_pagamento | rotulo }}</td>
+                            <td>
+                                <div>{{ p.vencimento | data }}</div>
+                                <div class="recibo-so-80mm">{{ p.forma_pagamento | rotulo }} · {{ p.status | rotulo }}</div>
+                            </td>
+                            <td class="recibo-col-ocultar-80mm">
+                                {{ p.status | rotulo }}{% if p.pago_em %} ({{ p.pago_em | data }}){% endif %}
+                            </td>
+                            <td class="num fw-medium">{{ p.valor_cent | brl }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </section>
+
+            {% if venda.observacoes %}
+            <section class="recibo-secao">
+                <div class="recibo-secao-titulo">Observações</div>
+                <div style="white-space: pre-line;">{{ venda.observacoes }}</div>
+            </section>
+            {% endif %}
+
+            <footer class="recibo-rodape">
+                Obrigado pela preferência! · {{ detalhe.empresa_nome }}
+            </footer>
+        </article>
+    </div>
+
+    <script>
+        function definirFormatoRecibo(formato) {
+            const eh80 = formato === '80mm';
+            document.body.classList.toggle('formato-80mm', eh80);
+            document.getElementById('btn-formato-a4').className = eh80 ? 'btn btn-outline-secondary' : 'btn btn-secondary active';
+            document.getElementById('btn-formato-80').className = eh80 ? 'btn btn-secondary active' : 'btn btn-outline-secondary';
+        }
+    </script>
+</body>
+</html>

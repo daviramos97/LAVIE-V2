@@ -1,0 +1,54 @@
+{# Parcial renderizada por POST /pdv/calcular — única fonte da verdade financeira no PDV #}
+<div data-pdv-calculo="{{ calculo_json | forceescape }}">
+    {% if erro_calculo %}
+        <div class="alert alert-warning py-2 px-3 small mb-2 d-flex align-items-center gap-2" role="alert">
+            <i class="bi bi-exclamation-triangle-fill flex-shrink-0"></i>
+            <span>{{ erro_calculo }}</span>
+        </div>
+    {% endif %}
+
+    <div class="d-flex justify-content-between align-items-center small text-muted mb-1">
+        <span>Subtotal</span>
+        <span class="num fw-semibold text-body">{{ (totais.subtotal_cent if totais else 0) | brl }}</span>
+    </div>
+
+    {% if totais and totais.desconto_cent > 0 %}
+    <div class="d-flex justify-content-between align-items-center small text-success mb-1">
+        <span>Desconto geral</span>
+        <span class="num fw-semibold">- {{ totais.desconto_cent | brl }}</span>
+    </div>
+    {% endif %}
+
+    {% if totais and totais.frete_cent > 0 %}
+    <div class="d-flex justify-content-between align-items-center small text-muted mb-1">
+        <span>Frete</span>
+        <span class="num fw-semibold text-body">+ {{ totais.frete_cent | brl }}</span>
+    </div>
+    {% endif %}
+
+    <hr class="my-2">
+
+    <div class="d-flex justify-content-between align-items-baseline">
+        <span class="fw-bold text-uppercase small text-muted">Total a pagar</span>
+        <span class="pdv-total-destaque" id="pdv-total-valor">{{ (totais.total_cent if totais else 0) | brl }}</span>
+    </div>
+
+    {% if custom_info %}
+        <div class="mt-2 small d-flex align-items-center gap-1 {{ 'text-success' if custom_info.ok else 'text-danger fw-semibold' }}">
+            <i class="bi {{ 'bi-check-circle-fill' if custom_info.ok else 'bi-exclamation-circle-fill' }}"></i>
+            <span>{{ custom_info.mensagem }}</span>
+        </div>
+    {% elif parcelas_sugeridas and parcelas_sugeridas | length > 1 %}
+        <div class="mt-2 pt-2 border-top">
+            <div class="small text-muted fw-semibold mb-1">Parcelas sugeridas</div>
+            <div class="d-flex flex-column gap-1 small">
+                {% for p in parcelas_sugeridas %}
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted">{{ p.numero }}/{{ p.total_parcelas }} · {{ p.vencimento | data }}</span>
+                    <span class="num fw-medium">{{ p.valor_cent | brl }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    {% endif %}
+</div>

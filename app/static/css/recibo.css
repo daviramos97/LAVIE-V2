@@ -1,0 +1,206 @@
+/* Estilos de visualização e impressão do Recibo de Pedido (A4 e 80mm) */
+
+:root {
+    --recibo-vinho: #870812;
+    --recibo-bg: #F4EDE5;
+    --recibo-borda: #ded6ce;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    font-family: 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--recibo-bg);
+    color: #1a1a1a;
+    margin: 0;
+    padding: 0;
+}
+
+.num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+
+.recibo-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: #ffffff;
+    border-bottom: 1px solid var(--recibo-borda);
+    padding: 0.65rem 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.btn-vinho {
+    background-color: var(--recibo-vinho);
+    border-color: var(--recibo-vinho);
+    color: #ffffff;
+    font-weight: 600;
+}
+.btn-vinho:hover {
+    background-color: #6a060e;
+    border-color: #6a060e;
+    color: #ffffff;
+}
+
+.recibo-container {
+    padding: 1.5rem 1rem 2.5rem;
+    display: flex;
+    justify-content: center;
+}
+
+.recibo-folha {
+    background: #ffffff;
+    width: 100%;
+    max-width: 780px;
+    padding: 2rem 2.25rem;
+    border-radius: 0.65rem;
+    border: 1px solid var(--recibo-borda);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.07);
+}
+
+/* Modo cupom 80mm */
+.recibo-so-80mm { display: none; }
+body.formato-80mm .recibo-folha { max-width: 315px; padding: 1rem 0.85rem; font-size: 0.78rem; }
+body.formato-80mm .recibo-cabecalho { flex-direction: column; text-align: center; gap: 0.5rem; }
+body.formato-80mm .recibo-logo { height: 42px; }
+body.formato-80mm .recibo-col-ocultar-80mm { display: none; }
+body.formato-80mm .recibo-so-80mm { display: block; font-size: 0.7rem; color: #647781; }
+body.formato-80mm .recibo-meta { grid-template-columns: 1fr; }
+body.formato-80mm .recibo-totais-box { max-width: 100%; }
+body.formato-80mm .recibo-tabela { font-size: 0.75rem; table-layout: fixed; }
+body.formato-80mm .recibo-tabela th,
+body.formato-80mm .recibo-tabela td { padding: 0.32rem 0.25rem; word-break: break-word; }
+
+.recibo-cabecalho {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 2px solid var(--recibo-vinho);
+    margin-bottom: 1rem;
+}
+.recibo-logo { height: 54px; width: auto; object-fit: contain; }
+.recibo-empresa { font-size: 1.2rem; font-weight: 700; color: var(--recibo-vinho); margin: 0; }
+.recibo-pedido-num { font-size: 1.25rem; font-weight: 800; color: #1a1a1a; letter-spacing: 0.02em; }
+
+.recibo-meta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem 1.25rem;
+    background: #faf7f3;
+    border: 1px solid #ece5dd;
+    border-radius: 0.45rem;
+    padding: 0.75rem 1rem;
+    margin-bottom: 1rem;
+    font-size: 0.88rem;
+}
+.recibo-meta-rotulo {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #647781;
+    font-weight: 600;
+}
+
+.recibo-tabela {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 1rem;
+    font-size: 0.88rem;
+}
+.recibo-tabela th {
+    text-align: left;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #647781;
+    border-bottom: 1px solid #d8d0c8;
+    padding: 0.45rem 0.4rem;
+}
+.recibo-tabela td {
+    border-bottom: 1px solid #f0ebe5;
+    padding: 0.48rem 0.4rem;
+    vertical-align: top;
+}
+.recibo-tabela tbody tr:last-child td { border-bottom: 1px solid #d8d0c8; }
+
+.recibo-totais-box {
+    margin-left: auto;
+    max-width: 300px;
+    font-size: 0.9rem;
+    margin-bottom: 1rem;
+}
+.recibo-total-linha { display: flex; justify-content: space-between; padding: 0.22rem 0; }
+.recibo-total-final {
+    border-top: 2px solid var(--recibo-vinho);
+    margin-top: 0.35rem;
+    padding-top: 0.45rem;
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: var(--recibo-vinho);
+}
+
+.recibo-secao {
+    border-top: 1px dashed #d8d0c8;
+    padding-top: 0.75rem;
+    margin-top: 0.75rem;
+    font-size: 0.85rem;
+    break-inside: avoid;
+}
+.recibo-secao-titulo {
+    font-size: 0.73rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 700;
+    color: #647781;
+    margin-bottom: 0.45rem;
+}
+.recibo-rodape {
+    text-align: center;
+    margin-top: 1.25rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid #ece5dd;
+    font-size: 0.78rem;
+    color: #647781;
+}
+.recibo-cancelada {
+    border: 2px solid #dc3545;
+    color: #dc3545;
+    background: #fff5f5;
+    padding: 0.45rem 0.75rem;
+    border-radius: 0.4rem;
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: 1rem;
+    font-size: 0.88rem;
+}
+
+@page { size: auto; margin: 10mm; }
+
+@media print {
+    html, body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    .no-print { display: none !important; }
+    .recibo-container { padding: 0 !important; display: block !important; }
+    .recibo-folha {
+        max-width: 100% !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+    body.formato-80mm .recibo-folha { width: 74mm !important; margin: 0 auto !important; }
+    .recibo-tabela tr, .recibo-totais-box, .recibo-secao, .recibo-cabecalho {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+}

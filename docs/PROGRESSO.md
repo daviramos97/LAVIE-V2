@@ -8,7 +8,7 @@
 | 2 | Migração dos dados legados | ✅ concluída | 2026-11-26 |
 | 3 | Interface base + login | ✅ concluída | 2026-11-26 |
 | 4 | Cadastros | ✅ concluída | 2026-11-26 |
-| 5 | Vendas: núcleo + PDV | ⏳ | |
+| 5 | Vendas: núcleo + PDV | ✅ concluída | 2026-11-27 |
 | 6 | Central de pedidos | ⏳ | |
 | 7 | Despesas + custos fixos | ⏳ | |
 | 8 | Financeiro + comissões | ⏳ | |
@@ -51,6 +51,9 @@ Depois, abrir `http://127.0.0.1:8765/saude`.
 - **2026-11-26 (Parte 4):** Contas bancárias (`/financeiro/contas`), Cartões de crédito (`/financeiro/cartoes`) e Categorias de despesa (`/financeiro/categorias`) foram implementadas em routers próprios com navegação por abas compartilhadas (`componentes/abas_financeiros.html`) e atalho `/cadastros/financeiros` → `/financeiro/contas`.
 - **2026-11-26 (Parte 4):** Verificações de unicidade (código de produto e nome de vendedor/fornecedor/categoria) usam `func.norm()` para comparação insensível a acentos e maiúsculas Unicode (suprindo a limitação ASCII-only do `lower()` do SQLite).
 - **2026-11-26 (Parte 4):** Após commits de movimentos de estoque (que atualizam `produtos.estoque` via trigger), o service chama `db.expire_all()` para manter o identity map SQLAlchemy sincronizado com `expire_on_commit=False`.
+- **2026-11-27 (Parte 5):** Criada migração `migrations/0002_trigger_mov_update_fk_set_null.sql` refinando `trg_mov_update` para permitir exclusivamente o `ON DELETE SET NULL` de `movimentos_estoque.venda_id` ao excluir uma venda (mantendo todos os demais campos imutáveis e preservando o histórico completo do estoque com o `ESTORNO`).
+- **2026-11-27 (Parte 5):** Todo o ciclo de vida de vendas (`calcular_totais`, `criar_venda`, `obter_venda_detalhada`, `editar_venda`, `alternar_entrega`, `cancelar_venda`, `reverter_cancelamento`, `excluir_venda`) foi consolidado em `app/services/vendas.py` (< 350 linhas), com modelos Pydantic em `_vendas_modelos.py` e helpers internos em `_vendas_aux.py`, pronto para a Central de Pedidos (Parte 6).
+- **2026-11-27 (Parte 5):** No PDV, o JavaScript não faz nenhum cálculo monetário final: subtotais por item, desconto geral (R$ ou %), frete, total, rateio de parcelas sugeridas e diferença em tempo real de parcelas customizadas são todos calculados no servidor via `POST /pdv/calcular`.
 
 ---
 
@@ -58,6 +61,7 @@ Depois, abrir `http://127.0.0.1:8765/saude`.
 
 - Na execução do `pytest`, o Starlette 1.10 emite `StarletteDeprecationWarning` sugerindo `httpx2` em vez de `httpx`; mantido `httpx` conforme a Stack definida em `PROJETO.md §3` (avaliar apenas se o usuário aprovar troca futura).
 - `cartoes_credito.dia_fechamento` e `dia_vencimento` foram migrados como `NULL` e deverão ser configurados pelo usuário após a Parte 4.
+- Ajustes visuais menores fora do escopo da Parte 5 observados na validação no navegador: trocar ícone `bi-calendar-repeat` do item "Custos fixos" na sidebar (não existe no Bootstrap Icons 1.11.3) e melhorar contraste do texto do logo na tela `/login` em modo escuro.
 
 ---
 
@@ -141,4 +145,21 @@ setup.bat
 .venv\Scripts\python -m pytest
 .venv\Scripts\python -m uvicorn app.main:app --port 8765 --reload
 # abrir http://127.0.0.1:8765/produtos, /estoque, /clientes, /vendedores, /fornecedores, /financeiro/contas, /financeiro/cartoes e /financeiro/categorias
+```
+
+### Parte 5 — Vendas: núcleo de negócio + PDV ágil
+
+**O que foi feito:**
+- **Serviço de parcelas (`app/services/parcelas.py`):** `gerar_parcelas` (com `ratear()` e `add_meses()`, mínimo 1 parcela mesmo para total zero), `validar_parcelas` (exige soma exata informando diferença em `brl()`), `marcar_paga`, `estornar_pagamento` (bloqueia `CANCELADO`), `pagar_em_lote` atômico, `montar_descricao_parcela` (`"PED-0910 · Fulano · 2/3"` / `"NY Perfumes · Insumos · 2/6"`) e `status_pagamento_exibicao`.
+- **Serviço de vendas (`app/services/vendas.py`, `_vendas_modelos.py`, `_vendas_aux.py`):** `calcular_totais` como fonte única da verdade (desconto por item R$/%, desconto geral R$/%, frete), `criar_venda` transacional (resolução de cliente `[DECISÃO 7]`, numeração sequencial monotônica via `config.proximo_numero_pedido`, hora de Brasília, snapshots de `produto_nome`/`custo_unit_cent`, herança de comissão do vendedor, pagamento flexível e regra `"Recebido agora"`, baixas via `movimentos_estoque`), `obter_venda_detalhada` (com `vw_situacao_venda`) e ciclo de vida completo (`editar_venda`, `alternar_entrega`, `cancelar_venda`, `reverter_cancelamento`, `excluir_venda`).
+- **Migração `migrations/0002_trigger_mov_update_fk_set_null.sql`:** ajusta `trg_mov_update` para permitir exclusivamente o `ON DELETE SET NULL` de `movimentos_estoque.venda_id` durante `excluir_venda`.
+- **Rotas do PDV e Recibo (`app/routes/pdv.py`, `_pdv_parse.py`, `app/routes/pedidos.py`):** `GET /pdv`, `GET /pdv/produtos.json`, `POST /pdv/calcular` (parcial HTML com resumo + parcelas + validação em tempo real), `POST /pdv/finalizar` (modal pós-venda em 200 ou erro inline 422 mantendo o carrinho) e `GET /pedidos/{id}/recibo`.
+- **Interface do PDV e Recibo (`app/templates/pdv/`, `app/templates/pedidos/recibo.html`, `app/static/js/componentes/pdv.js`, `app/static/css/pdv.css`, `app/static/css/recibo.css`):** layout em 2 colunas com busca instantânea sem acentos (`F4`, setas + `Enter`, `Esc`), carrinho com aviso de estoque ≤ 0, autocomplete de cliente com criação automática, sidebar fixa de pagamento com `"Recebido agora"` padrão `[DECISÃO 4]`, editor flexível de parcelas com validação em tempo real, atalho `F2` para finalizar, modal pós-venda e recibo imprimível limpo em folha única A4 ou cupom 80mm.
+- **Testes e validação:** criadas suítes `tests/test_parcelas.py` e `tests/test_vendas_pdv.py` (123 testes passando; todos os arquivos abaixo de 400 linhas e `services/vendas.py` com 326 linhas; validado visualmente e por teclado no navegador em modo claro/escuro e recibo A4/80mm com 0 erros de console).
+
+**Como testar:**
+```bat
+.venv\Scripts\python -m pytest
+.venv\Scripts\python -m uvicorn app.main:app --port 8765 --reload
+# abrir http://127.0.0.1:8765/pdv, usar F4 para buscar produto, testar pagamento flexível, finalizar com F2 e imprimir o recibo
 ```

@@ -1,0 +1,65 @@
+{% from "_macros.html" import badge_status %}
+{% set venda = detalhe.venda %}
+{% set sit = detalhe.situacao %}
+<div class="modal-header border-bottom-0 pb-0">
+    <h5 class="modal-title fw-bold d-flex align-items-center gap-2 text-success">
+        <i class="bi bi-check-circle-fill fs-4"></i>
+        <span>Venda {{ venda.numero | pedido }} registrada!</span>
+    </h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+</div>
+<div class="modal-body pt-3">
+    <div class="card bg-body-tertiary border-0 mb-3">
+        <div class="card-body py-3">
+            <div class="row g-2 small">
+                <div class="col-6">
+                    <div class="text-muted">Pedido</div>
+                    <div class="fw-bold fs-6">{{ venda.numero | pedido }}</div>
+                </div>
+                <div class="col-6 text-end">
+                    <div class="text-muted">Total</div>
+                    <div class="fw-bold fs-5 texto-vinho num">{{ venda.total_cent | brl }}</div>
+                </div>
+                <div class="col-6">
+                    <div class="text-muted">Cliente</div>
+                    <div class="fw-medium">{{ detalhe.cliente_nome }}</div>
+                </div>
+                <div class="col-6 text-end">
+                    <div class="text-muted">Pagamento</div>
+                    <div>
+                        <span class="me-1">{{ venda.forma_pagamento | rotulo }}</span>
+                        {{ badge_status(sit.status_exibicao) }}
+                    </div>
+                </div>
+                <div class="col-12 pt-1 border-top mt-2 d-flex justify-content-between text-muted">
+                    <span>{{ detalhe.itens | length }} {{ 'item' if detalhe.itens | length == 1 else 'itens' }} · {{ detalhe.parcelas | length }} {{ 'parcela' if detalhe.parcelas | length == 1 else 'parcelas' }}</span>
+                    <span>{{ venda.data_venda | data_hora }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-grid gap-2 d-sm-flex justify-content-sm-between">
+        <a href="/pedidos/{{ venda.id }}/recibo"
+           target="_blank"
+           rel="noopener"
+           class="btn btn-outline-primary d-inline-flex align-items-center justify-content-center gap-2">
+            <i class="bi bi-printer"></i>
+            <span>Ver / Imprimir recibo</span>
+        </a>
+        <div class="d-flex gap-2">
+            <a href="/pedidos?abrir={{ venda.id }}"
+               class="btn btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-2">
+                <i class="bi bi-receipt-cutoff"></i>
+                <span>Ir para o pedido</span>
+            </a>
+            <button type="button"
+                    class="btn btn-primary d-inline-flex align-items-center justify-content-center gap-2"
+                    data-bs-dismiss="modal"
+                    onclick="window.dispatchEvent(new CustomEvent('pdv:nova-venda'))">
+                <i class="bi bi-plus-circle"></i>
+                <span>Nova venda</span>
+            </button>
+        </div>
+    </div>
+</div>

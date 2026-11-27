@@ -11,6 +11,11 @@ document.addEventListener('alpine:init', () => {
         indiceAtivo: -1,
 
         init() {
+            this.$el.addEventListener('autocomplete-limpar', () => {
+                this.valorId = '';
+                this.valorTexto = '';
+                this.fechar();
+            });
             this.$nextTick(() => {
                 if (this.$refs.lista) {
                     this.$refs.lista.addEventListener('htmx:afterSwap', () => this.aoAtualizarLista());

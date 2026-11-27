@@ -217,13 +217,25 @@ body.sidebar-recolhida .lavie-sidebar {
 }
 .form-check-input:checked { background-color: var(--lavie-vinho); border-color: var(--lavie-vinho); }
 
-/* Cartões e KPI */
+/* Cartões, modais e KPI */
 .card {
     background-color: var(--lavie-surface);
     border: 1px solid var(--lavie-borda);
     border-radius: 0.65rem;
     box-shadow: var(--lavie-sombra);
 }
+.modal {
+    --bs-modal-bg: var(--lavie-surface);
+    --bs-modal-color: var(--lavie-texto);
+    --bs-modal-border-color: var(--lavie-borda);
+}
+.modal-content, .offcanvas {
+    background-color: var(--lavie-surface);
+    color: var(--lavie-texto);
+    border-color: var(--lavie-borda);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+}
+[data-theme="dark"] .modal-backdrop.show { opacity: 0.72; }
 .cartao-kpi { transition: transform 0.18s ease, box-shadow 0.18s ease; }
 .cartao-kpi:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.09); }
 .cartao-kpi-icone {

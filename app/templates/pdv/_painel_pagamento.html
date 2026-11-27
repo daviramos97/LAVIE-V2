@@ -1,0 +1,212 @@
+{# Barra lateral fixa de pagamento e fechamento do PDV #}
+<div class="card pdv-sidebar-pagamento">
+    <div class="card-header bg-transparent py-2 px-3 d-flex align-items-center justify-content-between">
+        <h2 class="h6 fw-bold mb-0 d-flex align-items-center gap-2">
+            <i class="bi bi-credit-card-2-back texto-vinho"></i>
+            <span>Pagamento e fechamento</span>
+        </h2>
+        <span class="spinner-border spinner-border-sm text-muted" x-show="calculando" x-cloak aria-hidden="true"></span>
+    </div>
+
+    <div class="card-body d-flex flex-column gap-3">
+        <!-- Ajustes: Desconto geral + Frete -->
+        <div class="row g-2">
+            <div class="col-6">
+                <label for="pdv-desconto-geral" class="form-label small fw-medium mb-1">Desconto geral</label>
+                <div class="input-group input-group-sm">
+                    <button type="button"
+                            class="btn btn-outline-secondary px-2"
+                            @click="alternarTipoDescontoGeral()"
+                            title="Alternar entre R$ e %"
+                            x-text="descontoGeralTipo === 'PERCENTUAL' ? '%' : 'R$'"></button>
+                    <input id="pdv-desconto-geral"
+                           type="text"
+                           inputmode="decimal"
+                           class="form-control text-end num"
+                           :placeholder="descontoGeralTipo === 'PERCENTUAL' ? '0' : '0,00'"
+                           x-model="descontoGeralValor"
+                           @input="agendarCalculo()">
+                </div>
+            </div>
+            <div class="col-6">
+                <label for="pdv-frete" class="form-label small fw-medium mb-1">Frete</label>
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text">R$</span>
+                    <input id="pdv-frete"
+                           type="text"
+                           inputmode="decimal"
+                           class="form-control text-end num"
+                           placeholder="0,00"
+                           x-model="frete"
+                           @input="agendarCalculo()">
+                </div>
+            </div>
+        </div>
+
+        <!-- Resumo de totais calculado pelo servidor -->
+        <div id="pdv-resumo-totais" x-ref="resumoTotais" class="p-3 rounded border bg-body-tertiary">
+            <div class="d-flex justify-content-between align-items-center small text-muted mb-1">
+                <span>Subtotal</span>
+                <span class="num fw-semibold text-body">R$ 0,00</span>
+            </div>
+            <hr class="my-2">
+            <div class="d-flex justify-content-between align-items-baseline">
+                <span class="fw-bold text-uppercase small text-muted">Total a pagar</span>
+                <span class="pdv-total-destaque" id="pdv-total-valor">R$ 0,00</span>
+            </div>
+        </div>
+
+        <!-- Forma principal + Parcelas + 1º vencimento -->
+        <div class="row g-2">
+            <div class="col-12">
+                <label for="pdv-forma" class="form-label small fw-medium mb-1">Forma de pagamento</label>
+                <select id="pdv-forma"
+                        class="form-select form-select-sm"
+                        x-model="formaPagamento"
+                        @change="aoAlterarFormaPagamento()">
+                    {% for val, rot in formas_pagamento %}
+                        <option value="{{ val }}">{{ rot }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-6">
+                <label for="pdv-qtd-parcelas" class="form-label small fw-medium mb-1">Parcelas</label>
+                <input id="pdv-qtd-parcelas"
+                       type="number"
+                       min="1"
+                       max="60"
+                       class="form-control form-control-sm"
+                       x-model.number="qtdParcelas"
+                       @input="aoAlterarQtdParcelas()">
+            </div>
+
+            <div class="col-6">
+                <label for="pdv-primeiro-venc" class="form-label small fw-medium mb-1">1º vencimento</label>
+                <input id="pdv-primeiro-venc"
+                       type="date"
+                       class="form-control form-control-sm"
+                       x-model="primeiroVencimento"
+                       @change="aoAlterarPrimeiroVencimento()">
+            </div>
+        </div>
+
+        <!-- Recebido agora + conta bancária -->
+        <div class="p-2 px-3 rounded border">
+            <div class="form-check form-switch mb-2">
+                <input id="pdv-recebido-agora"
+                       type="checkbox"
+                       class="form-check-input"
+                       x-model="recebidoAgora">
+                <label for="pdv-recebido-agora" class="form-check-label small fw-medium">
+                    Recebido agora
+                </label>
+                <div class="form-text mt-0" style="font-size: 0.73rem;">
+                    Quita parcelas com vencimento até a data da venda.
+                </div>
+            </div>
+
+            <div x-show="recebidoAgora" x-cloak>
+                <label for="pdv-conta" class="form-label small text-muted mb-1">Conta bancária (opcional)</label>
+                <select id="pdv-conta" class="form-select form-select-sm" x-model="contaId">
+                    <option value="">Sem conta específica</option>
+                    {% for c in contas %}
+                        <option value="{{ c.id }}">{{ c.nome }}{% if c.banco %} · {{ c.banco }}{% endif %}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+
+        <!-- Editor flexível de parcelas -->
+        <div>
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <button type="button"
+                        class="btn btn-sm btn-link p-0 text-decoration-none fw-medium"
+                        @click="alternarModoCustomizado()">
+                    <i class="bi" :class="usarParcelasCustom ? 'bi-chevron-down' : 'bi-sliders'"></i>
+                    <span x-text="usarParcelasCustom ? 'Parcelas personalizadas (ativas)' : 'Personalizar parcelas / dividir formas'"></span>
+                </button>
+                <button type="button"
+                        class="btn btn-sm btn-outline-secondary py-0 px-2"
+                        style="font-size: 0.75rem;"
+                        x-show="usarParcelasCustom"
+                        x-cloak
+                        @click="recalcularParcelasIguais()">
+                    Recalcular iguais
+                </button>
+            </div>
+
+            <div x-show="usarParcelasCustom" x-cloak>
+                <div class="d-flex flex-column gap-2">
+                <div class="pdv-parcelas-lista d-flex flex-column gap-2">
+                    <template x-for="(parc, pidx) in parcelasCustom" :key="pidx">
+                        <div class="pdv-parcela-linha">
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                                <span class="small fw-semibold text-muted" x-text="'Parcela ' + (pidx + 1)"></span>
+                                <button type="button"
+                                        class="btn btn-sm btn-link text-danger p-0"
+                                        x-show="parcelasCustom.length > 1"
+                                        @click="removerParcelaCustom(pidx)"
+                                        title="Remover parcela">
+                                    <i class="bi bi-x-circle"></i>
+                                </button>
+                            </div>
+                            <div class="row g-1">
+                                <div class="col-5">
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text px-1">R$</span>
+                                        <input type="text"
+                                               inputmode="decimal"
+                                               class="form-control text-end num px-1"
+                                               x-model="parc.valor"
+                                               @input="aoEditarParcelaCustom()"
+                                               aria-label="Valor da parcela">
+                                    </div>
+                                </div>
+                                <div class="col-7">
+                                    <input type="date"
+                                           class="form-control form-control-sm"
+                                           x-model="parc.vencimento"
+                                           @change="aoEditarParcelaCustom()"
+                                           aria-label="Vencimento da parcela">
+                                </div>
+                                <div class="col-12">
+                                    <select class="form-select form-select-sm"
+                                            x-model="parc.forma_pagamento"
+                                            @change="aoEditarParcelaCustom()"
+                                            aria-label="Forma de pagamento da parcela">
+                                        <template x-for="opt in formasOpcoes" :key="opt[0]">
+                                            <option :value="opt[0]" x-text="opt[1]"></option>
+                                        </template>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+
+                <button type="button"
+                        class="btn btn-sm btn-outline-secondary w-100"
+                        @click="adicionarParcelaCustom()">
+                    <i class="bi bi-plus-lg me-1"></i>Adicionar parcela
+                </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Erro de validação 422 ao finalizar (sem perder o carrinho) -->
+        <div id="pdv-erro-finalizar" x-ref="erroFinalizar"></div>
+
+        <!-- Botão finalizar (F2) -->
+        <button type="button"
+                id="btn-finalizar-venda"
+                class="btn btn-primary btn-lg w-100 py-2 d-flex align-items-center justify-content-center gap-2"
+                :disabled="itens.length === 0 || finalizando"
+                @click="finalizarVenda()">
+            <span class="spinner-border spinner-border-sm" x-show="finalizando" x-cloak aria-hidden="true"></span>
+            <i class="bi bi-check2-circle fs-5" x-show="!finalizando"></i>
+            <span>Finalizar Venda</span>
+            <kbd class="pdv-atalho-kbd ms-1 bg-white text-dark border-0">F2</kbd>
+        </button>
+    </div>
+</div>

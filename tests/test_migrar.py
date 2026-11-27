@@ -7,23 +7,24 @@ from pathlib import Path
 
 import pytest
 
-from app.migrar import aplicar_migracoes
+from app.migrar import MIGRATIONS_DIR, _listar_migracoes, aplicar_migracoes
 
 
 def test_migracao_inicial_idempotencia_e_seed(tmp_path: Path) -> None:
     banco = tmp_path / "lavie.db"
+    ultima_versao = _listar_migracoes(MIGRATIONS_DIR)[-1][0]
 
     v1 = aplicar_migracoes(banco)
-    assert v1 == 1
+    assert v1 == ultima_versao
 
     # Rodar novamente não altera nada e não gera backup desnecessário
     v2 = aplicar_migracoes(banco)
-    assert v2 == 1
-    assert not (tmp_path / "lavie.db.antes-v1.bak").exists()
+    assert v2 == ultima_versao
+    assert not (tmp_path / f"lavie.db.antes-v{ultima_versao}.bak").exists()
 
     with sqlite3.connect(banco) as conn:
         user_version = conn.execute("PRAGMA user_version").fetchone()[0]
-        assert user_version == 1
+        assert user_version == ultima_versao
 
         configs = dict(conn.execute("SELECT chave, valor FROM config").fetchall())
         assert configs["empresa_nome"] == "La Vie en Parfum"

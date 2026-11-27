@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+
+{% block titulo %}PDV — Nova Venda · La Vie en Parfum{% endblock %}
+
+{% block estilos %}
+<link rel="stylesheet" href="/static/css/pdv.css">
+{% endblock %}
+
+{% block conteudo %}
+<div x-data="pdvTela({
+        dataHoje: {{ data_hoje | tojson | forceescape }},
+        proximoCodigo: {{ (proximo_numero | pedido) | tojson | forceescape }},
+        formasRecebidoPadrao: {{ formas_recebido_padrao | tojson | forceescape }},
+        formasOpcoes: {{ formas_pagamento | tojson | forceescape }}
+     })"
+     x-init="init()"
+     @keydown.window="tratarAtalhoGlobal($event)"
+     @pdv:nova-venda.window="resetarParaNovaVenda()">
+
+    <div class="row g-3 align-items-start">
+        <!-- COLUNA ESQUERDA: Busca + Carrinho + Informações do pedido -->
+        <div class="col-12 col-lg-8 d-flex flex-column gap-3">
+
+            <!-- 1. Busca rápida de produto -->
+            <div class="card">
+                <div class="card-body py-3">
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <label for="pdv-busca-produto" class="form-label fw-semibold mb-0 d-flex align-items-center gap-2">
+                            <i class="bi bi-search texto-vinho"></i>
+                            <span>Adicionar produto</span>
+                        </label>
+                        <div class="d-flex align-items-center gap-2 small text-muted">
+                            <span><kbd class="pdv-atalho-kbd">F4</kbd> Buscar</span>
+                            <span><kbd class="pdv-atalho-kbd">↑↓</kbd> + <kbd class="pdv-atalho-kbd">Enter</kbd> Incluir</span>
+                            <span><kbd class="pdv-atalho-kbd">Esc</kbd> Limpar</span>
+                            <span><kbd class="pdv-atalho-kbd">F2</kbd> Finalizar</span>
+                        </div>
+                    </div>
+
+                    <div class="pdv-busca-wrapper" @click.outside="fecharBusca()">
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
+                            <input id="pdv-busca-produto"
+                                   x-ref="buscaProduto"
+                                   type="text"
+                                   class="form-control form-control-lg"
+                                   placeholder="Digite código, nome ou inspiração..."
+                                   autocomplete="off"
+                                   x-model="termoBusca"
+                                   @input="aoDigitarBusca()"
+                                   @focus="abrirBuscaSeHouver()"
+                                   @keydown.arrow-down.prevent="moverBusca(1)"
+                                   @keydown.arrow-up.prevent="moverBusca(-1)"
+                                   @keydown.enter.prevent="confirmarBusca()"
+                                   @keydown.escape.prevent="limparBusca()">
+                            <button type="button"
+                                    class="btn btn-outline-secondary"
+                                    x-show="termoBusca.length > 0"
+                                    @click="limparBusca()"
+                                    title="Limpar busca (Esc)">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </div>
+
+                        <ul class="pdv-busca-dropdown"
+                            x-ref="listaBusca"
+                            x-show="buscaAberta"
+                            x-cloak
+                            role="listbox"
+                            aria-label="Resultados de produtos">
+                            <template x-if="produtosFiltrados.length === 0">
+                                <li class="px-3 py-2 text-muted small">Nenhum produto ativo encontrado.</li>
+                            </template>
+                            <template x-for="(prod, idx) in produtosFiltrados" :key="prod.id">
+                                <li>
+                                    <button type="button"
+                                            class="pdv-busca-item"
+                                            :class="{ ativo: idx === indiceBusca }"
+                                            @mouseenter="indiceBusca = idx"
+                                            @mousedown.prevent="adicionarProduto(prod)">
+                                        <div class="min-w-0">
+                                            <div class="fw-semibold text-truncate">
+                                                <span class="badge badge-neutro me-1" x-text="prod.codigo"></span>
+                                                <span x-text="prod.nome"></span>
+                                            </div>
+                                            <div class="small text-muted text-truncate" x-show="prod.inspiracao" x-text="'Insp.: ' + prod.inspiracao"></div>
+                                        </div>
+                                        <div class="text-end flex-shrink-0">
+                                            <div class="fw-bold num" x-text="formatarCentavosBRL(prod.preco_cent)"></div>
+                                            <div class="small"
+                                                 :class="prod.estoque <= 0 ? 'text-danger fw-semibold' : (prod.estoque <= prod.estoque_minimo ? 'text-warning-emphasis' : 'text-muted')"
+                                                 x-text="'Est: ' + prod.estoque"></div>
+                                        </div>
+                                    </button>
+                                </li>
+                            </template>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. Tabela do carrinho -->
+            <div class="card">
+                <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2 px-3">
+                    <h2 class="h6 fw-bold mb-0 d-flex align-items-center gap-2">
+                        <i class="bi bi-cart3 texto-vinho"></i>
+                        <span>Itens do pedido</span>
+                        <span class="badge badge-neutro" x-text="itens.length + (itens.length === 1 ? ' item' : ' itens')"></span>
+                    </h2>
+                    <button type="button"
+                            class="btn btn-sm btn-outline-secondary"
+                            x-show="itens.length > 0"
+                            x-cloak
+                            @click="limparCarrinho()">
+                        <i class="bi bi-trash me-1"></i>Limpar carrinho
+                    </button>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle pdv-tabela-carrinho">
+                        <thead>
+                            <tr>
+                                <th>Produto</th>
+                                <th style="width: 120px;">Qtd</th>
+                                <th style="width: 132px;">Preço unit.</th>
+                                <th style="width: 165px;">Desconto item</th>
+                                <th class="text-end" style="width: 118px;">Subtotal</th>
+                                <th style="width: 44px;"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template x-if="itens.length === 0">
+                                <tr>
+                                    <td colspan="6" class="text-center text-muted py-5">
+                                        <i class="bi bi-bag-plus fs-2 d-block mb-2 opacity-50"></i>
+                                        <div class="fw-medium">Carrinho vazio</div>
+                                        <div class="small">Busque um produto acima ou pressione <kbd class="pdv-atalho-kbd">F4</kbd> para começar.</div>
+                                    </td>
+                                </tr>
+                            </template>
+
+                            <template x-for="(item, idx) in itens" :key="item.chave">
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold">
+                                            <span class="badge badge-neutro me-1" x-text="item.codigo"></span>
+                                            <span x-text="item.nome"></span>
+                                        </div>
+                                        <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+                                            <span class="small text-muted" x-text="'Estoque atual: ' + item.estoque_atual"></span>
+                                            <template x-if="estoqueAposVenda(item) <= 0">
+                                                <span class="badge rounded-pill pdv-aviso-estoque"
+                                                      :class="estoqueAposVenda(item) < 0 ? 'text-bg-danger' : 'text-bg-warning'"
+                                                      x-text="estoqueAposVenda(item) < 0 ? ('Estoque ficará ' + estoqueAposVenda(item)) : 'Estoque ficará zerado'">
+                                                </span>
+                                            </template>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="input-group input-group-sm pdv-qtd-grupo">
+                                            <button type="button" class="btn btn-outline-secondary" @click="alterarQuantidade(idx, -1)" aria-label="Diminuir quantidade">−</button>
+                                            <input type="number" min="1" class="form-control" x-model.number="item.quantidade" @input="aoAlterarItem()">
+                                            <button type="button" class="btn btn-outline-secondary" @click="alterarQuantidade(idx, 1)" aria-label="Aumentar quantidade">+</button>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="input-group input-group-sm">
+                                            <span class="input-group-text">R$</span>
+                                            <input type="text" inputmode="decimal" class="form-control text-end num" x-model="item.preco_unit" @input="aoAlterarItem()" aria-label="Preço unitário">
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="input-group input-group-sm">
+                                            <button type="button" class="btn btn-outline-secondary px-2" @click="alternarTipoDescontoItem(idx)" title="Trocar entre R$ e %" x-text="item.desconto_tipo === 'PERCENTUAL' ? '%' : 'R$'"></button>
+                                            <input type="text" inputmode="decimal" class="form-control text-end num" :placeholder="item.desconto_tipo === 'PERCENTUAL' ? '0' : '0,00'" x-model="item.desconto_valor" @input="aoAlterarItem()" aria-label="Desconto do item">
+                                        </div>
+                                    </td>
+                                    <td class="num fw-bold" x-text="item.subtotal_fmt || '—'"></td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-sm btn-outline-danger border-0" @click="removerItem(idx)" title="Remover item" aria-label="Remover item">
+                                            <i class="bi bi-x-lg"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 3. Informações do pedido -->
+            {% include "pdv/_info_pedido.html" %}
+        </div>
+
+        <!-- COLUNA DIREITA: Barra lateral fixa de pagamento -->
+        <div class="col-12 col-lg-4">
+            {% include "pdv/_painel_pagamento.html" %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/componentes/pdv.js"></script>
+{% endblock %}
