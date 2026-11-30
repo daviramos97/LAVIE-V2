@@ -24,7 +24,7 @@
     <link rel="stylesheet" href="/static/vendor/inter/inter.css">
     <link rel="stylesheet" href="/static/vendor/bootstrap/css/bootstrap.min.css">
     <link rel="stylesheet" href="/static/vendor/bootstrap-icons/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="/static/css/app.css">
+    <link rel="stylesheet" href="{{ asset_url('css/app.css') }}">
     {% block estilos %}{% endblock %}
 </head>
 <body hx-indicator="#indicador-htmx">
@@ -164,12 +164,12 @@
 
     <script src="/static/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
     <script src="/static/vendor/htmx/htmx.min.js"></script>
-    <script src="/static/js/app.js"></script>
-    <script src="/static/js/componentes/privacidade.js"></script>
-    <script src="/static/js/componentes/campo_dinheiro.js"></script>
-    <script src="/static/js/componentes/autocomplete.js"></script>
-    <script src="/static/js/componentes/mascaras.js"></script>
-    <script src="/static/js/componentes/pedido_editar.js"></script>
+    <script src="{{ asset_url('js/app.js') }}"></script>
+    <script src="{{ asset_url('js/componentes/privacidade.js') }}"></script>
+    <script src="{{ asset_url('js/componentes/campo_dinheiro.js') }}"></script>
+    <script src="{{ asset_url('js/componentes/autocomplete.js') }}"></script>
+    <script src="{{ asset_url('js/componentes/mascaras.js') }}"></script>
+    <script src="{{ asset_url('js/componentes/pedido_editar.js') }}"></script>
     <script defer src="/static/vendor/alpine/alpine.min.js"></script>
     {% block scripts %}{% endblock %}
 </body>

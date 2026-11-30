@@ -126,7 +126,18 @@ def _eh_modo_dev() -> bool:
     return app.config.settings.modo == "dev"
 
 
+def asset_url(caminho: str) -> str:
+    """Retorna /static/<caminho>?v=<mtime> para evitar cache obsoleto no navegador."""
+    limpo = caminho.lstrip("/")
+    arq = APP_DIR / "static" / limpo
+    try:
+        return f"/static/{limpo}?v={int(arq.stat().st_mtime)}"
+    except OSError:
+        return f"/static/{limpo}"
+
+
 templates.env.globals["modo_dev"] = _eh_modo_dev
+templates.env.globals["asset_url"] = asset_url
 
 
 def eh_htmx(request: Request) -> bool:

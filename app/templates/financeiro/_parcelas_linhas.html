@@ -1,7 +1,7 @@
 {% from "_macros.html" import badge_status, confirmacao, linha_rolagem_infinita %}
 
 {% for item in itens %}
-    <tr class="{% if item.atrasada %}table-danger bg-opacity-10{% elif item.vence_7_dias %}table-warning bg-opacity-10{% endif %}">
+    <tr>
         <td class="text-center">
             {% if item.status == 'PENDENTE' %}
                 <input type="checkbox"

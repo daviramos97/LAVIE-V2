@@ -3,7 +3,7 @@
 {% block titulo %}Dashboard — La Vie en Parfum{% endblock %}
 
 {% block estilos %}
-<link rel="stylesheet" href="/static/css/dashboard.css">
+<link rel="stylesheet" href="{{ asset_url('css/dashboard.css') }}">
 {% endblock %}
 
 {% block conteudo %}
@@ -14,5 +14,5 @@
 
 {% block scripts %}
 <script src="/static/vendor/chartjs/chart.umd.min.js"></script>
-<script src="/static/js/componentes/graficos.js"></script>
+<script src="{{ asset_url('js/componentes/graficos.js') }}"></script>
 {% endblock %}

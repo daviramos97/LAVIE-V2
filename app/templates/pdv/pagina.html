@@ -3,7 +3,7 @@
 {% block titulo %}PDV — Nova Venda · La Vie en Parfum{% endblock %}
 
 {% block estilos %}
-<link rel="stylesheet" href="/static/css/pdv.css">
+<link rel="stylesheet" href="{{ asset_url('css/pdv.css') }}">
 {% endblock %}
 
 {% block conteudo %}
@@ -201,5 +201,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/componentes/pdv.js"></script>
+<script src="{{ asset_url('js/componentes/pdv.js') }}"></script>
 {% endblock %}

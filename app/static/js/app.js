@@ -285,6 +285,7 @@
     });
 
     // Componente Alpine do modal único de confirmação
+    let callbackConfirmacao = null;
     document.addEventListener('alpine:init', () => {
         Alpine.data('confirmacaoModal', () => ({
             titulo: 'Confirmar ação',
@@ -296,7 +297,6 @@
             metodo: 'POST',
             alvo: '',
             swap: 'none',
-            aoConfirmar: null,
 
             get podeConfirmar() {
                 if (!this.textoConfirmacao) return true;
@@ -313,15 +313,17 @@
                 this.metodo = (opcoes.metodo || 'POST').toUpperCase();
                 this.alvo = opcoes.alvo || '';
                 this.swap = opcoes.swap || 'none';
-                this.aoConfirmar = typeof opcoes.aoConfirmar === 'function' ? opcoes.aoConfirmar : null;
+                callbackConfirmacao = typeof opcoes.aoConfirmar === 'function' ? opcoes.aoConfirmar : null;
                 abrirModal('modal-confirmacao');
             },
 
             executar() {
                 if (!this.podeConfirmar) return;
+                const fn = callbackConfirmacao;
+                callbackConfirmacao = null;
                 fecharModal('modal-confirmacao');
-                if (this.aoConfirmar) {
-                    this.aoConfirmar();
+                if (fn) {
+                    fn();
                     return;
                 }
                 if (this.url && window.htmx) {
