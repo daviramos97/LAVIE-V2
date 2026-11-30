@@ -74,6 +74,10 @@
         <dd class="col-8">{{ produto.inspiracao or '—' }}</dd>
         <dt class="col-4 text-muted">Gênero</dt>
         <dd class="col-8">{{ produto.genero | rotulo }}</dd>
+        <dt class="col-4 text-muted">Coleção</dt>
+        <dd class="col-8">{{ produto.colecao or '—' }}</dd>
+        <dt class="col-4 text-muted">Família Olfativa</dt>
+        <dd class="col-8">{{ produto.familia_olfativa or '—' }}</dd>
         <dt class="col-4 text-muted">NCM / CEST</dt>
         <dd class="col-8">{{ produto.ncm or '—' }} / {{ produto.cest or '—' }}</dd>
         <dt class="col-4 text-muted">CFOP Int. / Ext.</dt>

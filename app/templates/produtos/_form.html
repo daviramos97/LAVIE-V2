@@ -32,6 +32,15 @@
         </div>
 
         <div class="row g-2">
+            <div class="col-md-5">
+                {{ campo_texto('colecao', 'Coleção', valor=form.colecao, placeholder='Ex.: CRUSH, DREAM, SIGNATURE', erro=erros.get('colecao', '')) }}
+            </div>
+            <div class="col-md-7">
+                {{ campo_texto('familia_olfativa', 'Família Olfativa', valor=form.familia_olfativa, placeholder='Ex.: Oriental Floral, Woody Aromatic', erro=erros.get('familia_olfativa', '')) }}
+            </div>
+        </div>
+
+        <div class="row g-2">
             <div class="col-md-4">
                 {{ campo_dinheiro('custo_cent', 'Custo de produção', valor=form.custo_cent, erro=erros.get('custo_cent', '')) }}
             </div>

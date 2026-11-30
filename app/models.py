@@ -60,6 +60,8 @@ class Produto(Base):
         Text, nullable=False, default=agora, server_default=_DEFAULT_CRIADO_EM
     )
     atualizado_em: Mapped[str | None] = mapped_column(Text, nullable=True)
+    colecao: Mapped[str | None] = mapped_column(Text, nullable=True)
+    familia_olfativa: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     movimentos: Mapped[list[MovimentoEstoque]] = relationship(
         back_populates="produto", passive_deletes=True

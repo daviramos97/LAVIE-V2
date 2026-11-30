@@ -40,6 +40,8 @@ class ProdutoEntrada(BaseModel):
     nome: str
     genero: Genero = Genero.NAO_INFORMADO
     inspiracao: str | None = None
+    colecao: str | None = None
+    familia_olfativa: str | None = None
     custo_cent: int = 0
     preco_cent: int = 0
     estoque_inicial: int = 0
@@ -92,14 +94,8 @@ class ProdutoEntrada(BaseModel):
         return 5 if res is None else res
 
     @field_validator(
-        "inspiracao",
-        "ncm",
-        "cest",
-        "origem",
-        "csosn",
-        "pis_cofins_cst",
-        "cfop_interno",
-        "cfop_externo",
+        "inspiracao", "colecao", "familia_olfativa",
+        "ncm", "cest", "origem", "csosn", "pis_cofins_cst", "cfop_interno", "cfop_externo",
         mode="before",
     )
     @classmethod
@@ -153,6 +149,8 @@ def _aplicar_filtros_stmt(stmt, filtros: ProdutosFiltro):
                 func.norm(Produto.codigo).like("%" + termo_like + "%"),
                 func.norm(Produto.nome).like("%" + termo_like + "%"),
                 func.norm(func.coalesce(Produto.inspiracao, "")).like("%" + termo_like + "%"),
+                func.norm(func.coalesce(Produto.colecao, "")).like("%" + termo_like + "%"),
+                func.norm(func.coalesce(Produto.familia_olfativa, "")).like("%" + termo_like + "%"),
             )
         )
     if filtros.genero:
@@ -239,6 +237,8 @@ def criar(db: Session, dados: ProdutoEntrada) -> Produto:
             nome=dados.nome,
             genero=dados.genero.value,
             inspiracao=dados.inspiracao,
+            colecao=dados.colecao,
+            familia_olfativa=dados.familia_olfativa,
             custo_cent=dados.custo_cent,
             preco_cent=dados.preco_cent,
             estoque_minimo=dados.estoque_minimo,
@@ -275,6 +275,8 @@ def atualizar(db: Session, produto_id: int, dados: ProdutoEntrada) -> Produto:
         produto.nome = dados.nome
         produto.genero = dados.genero.value
         produto.inspiracao = dados.inspiracao
+        produto.colecao = dados.colecao
+        produto.familia_olfativa = dados.familia_olfativa
         produto.custo_cent = dados.custo_cent
         produto.preco_cent = dados.preco_cent
         produto.estoque_minimo = dados.estoque_minimo
