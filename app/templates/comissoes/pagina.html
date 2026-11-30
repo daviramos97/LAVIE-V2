@@ -13,34 +13,16 @@
             Calculadas sobre o total da venda <strong>sem frete</strong> e liberadas somente após a <strong>quitação completa</strong> do pedido.
         </p>
     </div>
-    <a href="/vendedores" class="btn btn-outline-secondary btn-sm">
-        <i class="bi bi-person-badge me-1"></i>Cadastro de vendedores
-    </a>
 </div>
 
-<ul class="nav nav-tabs mb-3">
-    <li class="nav-item">
-        <a class="nav-link{% if aba == 'resumo' %} active{% endif %}"
-           {% if aba == 'resumo' %}aria-current="page"{% endif %}
-           href="/comissoes?mes={{ mes }}&ano={{ ano }}{% if vendedor_id %}&vendedor_id={{ vendedor_id }}{% endif %}">
-            <i class="bi bi-calculator me-1"></i>Fechamento por vendedor
-        </a>
-    </li>
-    <li class="nav-item">
-        <a class="nav-link{% if aba == 'historico' %} active{% endif %}"
-           {% if aba == 'historico' %}aria-current="page"{% endif %}
-           href="/comissoes?aba=historico&mes={{ mes }}&ano={{ ano }}{% if vendedor_id %}&vendedor_id={{ vendedor_id }}{% endif %}">
-            <i class="bi bi-clock-history me-1"></i>Histórico de fechamentos
-            <span class="badge badge-neutro ms-1">{{ fechamentos | length }}</span>
-        </a>
-    </li>
-</ul>
+{% set aba_vendedores = 'resumo' if aba == 'resumo' else 'historico' %}
+{% include "componentes/abas_vendedores.html" %}
 
 {% if aba == 'resumo' %}
     <form class="card mb-3 no-print"
           hx-get="/comissoes"
           hx-target="#comissoes-conteudo"
-          hx-trigger="submit, change from:find select, atualizarComissoes from:body">
+          hx-trigger="submit, change, atualizarComissoes from:body">
         <input type="hidden" name="aba" value="resumo">
         <div class="card-body py-2 px-3">
             <div class="row g-2 align-items-end">
@@ -87,7 +69,7 @@
     <form class="card mb-3 no-print"
           hx-get="/comissoes/historico"
           hx-target="#comissoes-historico-conteudo"
-          hx-trigger="submit, change from:find select, atualizarComissoes from:body">
+          hx-trigger="submit, change, atualizarComissoes from:body">
         <div class="card-body py-2 px-3">
             <div class="row g-2 align-items-end">
                 <div class="col-12 col-md-4">

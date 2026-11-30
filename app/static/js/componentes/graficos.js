@@ -7,12 +7,12 @@
     'use strict';
 
     const instancias = new Map();
-    const fmtMoeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-    const fmtMoedaCurta = new Intl.NumberFormat('pt-BR', {
-        style: 'currency',
-        currency: 'BRL',
-        maximumFractionDigits: 0,
-    });
+    let rafRenderId = null;
+    const modoPrivado = () => document.documentElement.getAttribute('data-privacidade') === '1';
+    const _fmtM = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+    const _fmtMC = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+    const fmtMoeda = { format: (v) => (modoPrivado() ? 'R$ ••••' : _fmtM.format(v)) };
+    const fmtMoedaCurta = { format: (v) => (modoPrivado() ? 'R$ ••••' : _fmtMC.format(v)) };
 
     function lerCoresTema() {
         const dark = document.documentElement.getAttribute('data-theme') === 'dark';
@@ -31,38 +31,39 @@
         return { dark, vinho, cinza, texto, textoSuave, grade, verde, azul, amarelo, laranja, ciano, neutro };
     }
 
+    function limparCanvas(canvas) {
+        if (!canvas) return;
+        const existente = window.Chart && window.Chart.getChart(canvas);
+        if (existente) { try { existente.destroy(); } catch (_) {} }
+        canvas.removeAttribute('style');
+        canvas.removeAttribute('width');
+        canvas.removeAttribute('height');
+    }
+
     function destruirGraficos() {
-        instancias.forEach((chart) => {
-            try { chart.destroy(); } catch (_) {}
-        });
+        if (rafRenderId !== null) { cancelAnimationFrame(rafRenderId); rafRenderId = null; }
+        instancias.forEach((chart) => { try { chart.destroy(); } catch (_) {} });
         instancias.clear();
+        document.querySelectorAll('#dashboard-conteudo canvas').forEach(limparCanvas);
     }
 
     function registrarGrafico(canvasId, config) {
         const canvas = document.getElementById(canvasId);
         if (!canvas || typeof window.Chart === 'undefined') return;
-        const existente = window.Chart.getChart(canvas);
-        if (existente) existente.destroy();
-        const chart = new window.Chart(canvas.getContext('2d'), config);
-        instancias.set(canvasId, chart);
+        limparCanvas(canvas);
+        instancias.set(canvasId, new window.Chart(canvas, config));
     }
 
     function opcoesEscalaYMoeda(c) {
         return {
             beginAtZero: true,
             grid: { color: c.grade },
-            ticks: {
-                color: c.textoSuave,
-                callback: (v) => fmtMoedaCurta.format(v),
-            },
+            ticks: { color: c.textoSuave, callback: (v) => fmtMoedaCurta.format(v) },
         };
     }
 
     function opcoesEscalaX(c) {
-        return {
-            grid: { display: false },
-            ticks: { color: c.textoSuave, maxRotation: 45, autoSkip: true },
-        };
+        return { grid: { display: false }, ticks: { color: c.textoSuave, maxRotation: 45, autoSkip: true } };
     }
 
     function renderizarAbaVendas(dados, c) {
@@ -357,36 +358,37 @@
         const tag = document.getElementById('dashboard-graficos-dados');
         if (!tag) return;
         let dados;
-        try {
-            dados = JSON.parse(tag.textContent || '{}');
-        } catch (err) {
-            console.error('Erro ao ler dados dos gráficos do dashboard:', err);
-            return;
-        }
+        try { dados = JSON.parse(tag.textContent || '{}'); }
+        catch (err) { console.error('Erro ao ler dados dos gráficos do dashboard:', err); return; }
         const cores = lerCoresTema();
-        if (dados.aba === 'despesas') {
-            renderizarAbaDespesas(dados, cores);
-        } else if (dados.aba === 'resultado') {
-            renderizarAbaResultado(dados, cores);
-        } else {
-            renderizarAbaVendas(dados, cores);
-        }
+        if (dados.aba === 'despesas') renderizarAbaDespesas(dados, cores);
+        else if (dados.aba === 'resultado') renderizarAbaResultado(dados, cores);
+        else renderizarAbaVendas(dados, cores);
     }
 
-    document.addEventListener('DOMContentLoaded', inicializarGraficosDashboard);
+    function agendarRenderizacao() {
+        if (rafRenderId !== null) cancelAnimationFrame(rafRenderId);
+        rafRenderId = requestAnimationFrame(() => {
+            rafRenderId = null;
+            inicializarGraficosDashboard();
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', agendarRenderizacao);
+    document.body.addEventListener('htmx:beforeHistorySave', () => { limparTooltips(); destruirGraficos(); });
     document.body.addEventListener('htmx:beforeSwap', (ev) => {
         const alvo = ev.detail && ev.detail.target;
-        if (alvo && alvo.id === 'dashboard-conteudo') {
-            limparTooltips();
-            destruirGraficos();
-        }
+        if (alvo && alvo.id === 'dashboard-conteudo') { limparTooltips(); destruirGraficos(); }
     });
-    document.body.addEventListener('htmx:afterSwap', (ev) => {
+    document.body.addEventListener('htmx:afterSettle', (ev) => {
         const alvo = ev.detail && ev.detail.target;
-        if (!alvo) return;
-        if (alvo.id === 'dashboard-conteudo' || alvo.querySelector('#dashboard-graficos-dados')) {
-            inicializarGraficosDashboard();
+        if (alvo && (alvo.id === 'dashboard-conteudo' || alvo.querySelector('#dashboard-graficos-dados'))) {
+            agendarRenderizacao();
         }
     });
-    window.addEventListener('lavie:tema-alterado', inicializarGraficosDashboard);
+    document.body.addEventListener('htmx:historyRestore', () => {
+        if (document.getElementById('dashboard-graficos-dados')) agendarRenderizacao();
+    });
+    window.addEventListener('lavie:tema-alterado', agendarRenderizacao);
+    window.addEventListener('lavie:privacidade-alterada', agendarRenderizacao);
 })();

@@ -54,7 +54,8 @@
                         <select id="editar-pedido-forma"
                                 class="form-select form-select-sm"
                                 x-model="formaPagamento"
-                                :disabled="bloqueadoComissao">
+                                :disabled="bloqueadoComissao"
+                                @change="agendarCalculo(0)">
                             {% for val, texto in formas_pagamento %}
                                 <option value="{{ val }}">{{ texto }}</option>
                             {% endfor %}
@@ -144,7 +145,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <template x-for="(it, idx) in itens" :key="it.chave">
+                            <template x-for="it in itens" :key="it.chave">
                                 <tr>
                                     <td class="small">
                                         <div class="fw-medium" x-text="it.nome"></div>
@@ -152,24 +153,24 @@
                                     </td>
                                     <td>
                                         <div class="input-group input-group-sm">
-                                            <button type="button" class="btn btn-outline-secondary px-1" :disabled="bloqueadoComissao" @click="alterarQuantidade(idx, -1)">-</button>
-                                            <input type="number" min="1" class="form-control text-center px-1" x-model.number="it.quantidade" :disabled="bloqueadoComissao" @input="agendarCalculo(160)">
-                                            <button type="button" class="btn btn-outline-secondary px-1" :disabled="bloqueadoComissao" @click="alterarQuantidade(idx, 1)">+</button>
+                                            <button type="button" class="btn btn-outline-secondary px-1" :disabled="bloqueadoComissao" @click="alterarQuantidade(it.chave, -1)">-</button>
+                                            <input type="number" min="1" class="form-control text-center px-1" x-model.number="it.quantidade" :disabled="bloqueadoComissao" @input="agendarCalculo(160)" @change="agendarCalculo(0)">
+                                            <button type="button" class="btn btn-outline-secondary px-1" :disabled="bloqueadoComissao" @click="alterarQuantidade(it.chave, 1)">+</button>
                                         </div>
                                     </td>
                                     <td>
-                                        <input type="text" class="form-control form-control-sm text-end num" x-model="it.preco_unit" :disabled="bloqueadoComissao" @input="agendarCalculo(180)">
+                                        <input type="text" class="form-control form-control-sm text-end num" x-model="it.preco_unit" :disabled="bloqueadoComissao" @input="agendarCalculo(180)" @change="agendarCalculo(0)">
                                     </td>
                                     <td>
                                         <div class="input-group input-group-sm">
-                                            <button type="button" class="btn btn-outline-secondary px-1" :disabled="bloqueadoComissao" @click="alternarTipoDescontoItem(idx)" x-text="it.desconto_tipo === 'PERCENTUAL' ? '%' : 'R$'"></button>
-                                            <input type="text" class="form-control text-end num" x-model="it.desconto_valor" :disabled="bloqueadoComissao" placeholder="0" @input="agendarCalculo(180)">
+                                            <button type="button" class="btn btn-outline-secondary px-1" :disabled="bloqueadoComissao" @click="alternarTipoDescontoItem(it.chave)" x-text="it.desconto_tipo === 'PERCENTUAL' ? '%' : 'R$'"></button>
+                                            <input type="text" class="form-control text-end num" x-model="it.desconto_valor" :disabled="bloqueadoComissao" placeholder="0" @input="agendarCalculo(180)" @change="agendarCalculo(0)">
                                         </div>
                                     </td>
                                     <td class="num small fw-semibold" x-text="it.subtotal_fmt || '—'"></td>
                                     {% if not bloqueado_comissao %}
                                     <td class="text-end">
-                                        <button type="button" class="btn btn-sm btn-link text-danger p-0" title="Remover item" @click="removerItem(idx)">
+                                        <button type="button" class="btn btn-sm btn-link text-danger p-0" title="Remover item" @click="removerItem(it.chave)">
                                             <i class="bi bi-x-lg"></i>
                                         </button>
                                     </td>

@@ -139,7 +139,7 @@
                                 </tr>
                             </template>
 
-                            <template x-for="(item, idx) in itens" :key="item.chave">
+                            <template x-for="item in itens" :key="item.chave">
                                 <tr>
                                     <td>
                                         <div class="fw-semibold">
@@ -158,26 +158,26 @@
                                     </td>
                                     <td>
                                         <div class="input-group input-group-sm pdv-qtd-grupo">
-                                            <button type="button" class="btn btn-outline-secondary" @click="alterarQuantidade(idx, -1)" aria-label="Diminuir quantidade">−</button>
-                                            <input type="number" min="1" class="form-control" x-model.number="item.quantidade" @input="aoAlterarItem()">
-                                            <button type="button" class="btn btn-outline-secondary" @click="alterarQuantidade(idx, 1)" aria-label="Aumentar quantidade">+</button>
+                                            <button type="button" class="btn btn-outline-secondary" @click="alterarQuantidade(item.chave, -1)" aria-label="Diminuir quantidade">−</button>
+                                            <input type="number" min="1" class="form-control" x-model.number="item.quantidade" @input="aoAlterarItem()" @change="agendarCalculo(0)">
+                                            <button type="button" class="btn btn-outline-secondary" @click="alterarQuantidade(item.chave, 1)" aria-label="Aumentar quantidade">+</button>
                                         </div>
                                     </td>
                                     <td>
                                         <div class="input-group input-group-sm">
                                             <span class="input-group-text">R$</span>
-                                            <input type="text" inputmode="decimal" class="form-control text-end num" x-model="item.preco_unit" @input="aoAlterarItem()" aria-label="Preço unitário">
+                                            <input type="text" inputmode="decimal" class="form-control text-end num" x-model="item.preco_unit" @input="aoAlterarItem()" @change="agendarCalculo(0)" aria-label="Preço unitário">
                                         </div>
                                     </td>
                                     <td>
                                         <div class="input-group input-group-sm">
-                                            <button type="button" class="btn btn-outline-secondary px-2" @click="alternarTipoDescontoItem(idx)" title="Trocar entre R$ e %" x-text="item.desconto_tipo === 'PERCENTUAL' ? '%' : 'R$'"></button>
-                                            <input type="text" inputmode="decimal" class="form-control text-end num" :placeholder="item.desconto_tipo === 'PERCENTUAL' ? '0' : '0,00'" x-model="item.desconto_valor" @input="aoAlterarItem()" aria-label="Desconto do item">
+                                            <button type="button" class="btn btn-outline-secondary px-2" @click="alternarTipoDescontoItem(item.chave)" title="Trocar entre R$ e %" x-text="item.desconto_tipo === 'PERCENTUAL' ? '%' : 'R$'"></button>
+                                            <input type="text" inputmode="decimal" class="form-control text-end num" :placeholder="item.desconto_tipo === 'PERCENTUAL' ? '0' : '0,00'" x-model="item.desconto_valor" @input="aoAlterarItem()" @change="agendarCalculo(0)" aria-label="Desconto do item">
                                         </div>
                                     </td>
                                     <td class="num fw-bold" x-text="item.subtotal_fmt || '—'"></td>
                                     <td class="text-end">
-                                        <button type="button" class="btn btn-sm btn-outline-danger border-0" @click="removerItem(idx)" title="Remover item" aria-label="Remover item">
+                                        <button type="button" class="btn btn-sm btn-outline-danger border-0" @click="removerItem(item.chave)" title="Remover item" aria-label="Remover item">
                                             <i class="bi bi-x-lg"></i>
                                         </button>
                                     </td>

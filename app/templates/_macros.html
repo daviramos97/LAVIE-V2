@@ -190,7 +190,7 @@
 <form class="card mb-3 no-print"
       hx-get="{{ url }}"
       hx-target="{{ alvo }}"
-      hx-trigger="submit, input changed delay:300ms from:find input[type='search'], change from:find select, change from:find input[type='date'], change from:find input[type='checkbox']{% if evento_atualizar %}, {{ evento_atualizar }} from:body{% endif %}">
+      hx-trigger="submit, input changed delay:300ms from:find input[type='search'], change[event.target.type!='search']{% if evento_atualizar %}, {{ evento_atualizar }} from:body{% endif %}">
     <div class="card-body py-2 px-3">
         <div class="row g-2 align-items-end">
             <div class="col-12 col-md-4">

@@ -1,0 +1,29 @@
+{% set aba_v = aba_vendedores | default('cadastro') %}
+{% set qs_com = ('?mes=' ~ mes ~ '&ano=' ~ ano ~ ('&vendedor_id=' ~ vendedor_id if vendedor_id else '')) if mes is defined and ano is defined else '' %}
+{% set qs_hist = ('?aba=historico&mes=' ~ mes ~ '&ano=' ~ ano ~ ('&vendedor_id=' ~ vendedor_id if vendedor_id else '')) if mes is defined and ano is defined else '?aba=historico' %}
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item">
+        <a class="nav-link{% if aba_v == 'cadastro' %} active{% endif %}"
+           {% if aba_v == 'cadastro' %}aria-current="page"{% endif %}
+           href="/vendedores">
+            <i class="bi bi-people me-1"></i>Cadastro de vendedores
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link{% if aba_v == 'resumo' %} active{% endif %}"
+           {% if aba_v == 'resumo' %}aria-current="page"{% endif %}
+           href="/comissoes{{ qs_com }}">
+            <i class="bi bi-calculator me-1"></i>Fechamento de comissões
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link{% if aba_v == 'historico' %} active{% endif %}"
+           {% if aba_v == 'historico' %}aria-current="page"{% endif %}
+           href="/comissoes{{ qs_hist }}">
+            <i class="bi bi-clock-history me-1"></i>Histórico de fechamentos
+            {% if fechamentos is defined %}
+                <span class="badge badge-neutro ms-1">{{ fechamentos | length }}</span>
+            {% endif %}
+        </a>
+    </li>
+</ul>

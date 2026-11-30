@@ -63,7 +63,7 @@
     <form class="row g-2 mb-2"
           hx-get="/financeiro/contas/{{ conta.id }}/extrato"
           hx-target="#offcanvas-extrato-conta"
-          hx-trigger="change from:find input[type='date']">
+          hx-trigger="change">
         <div class="col-6">
             <label class="form-label small text-muted mb-0" for="off-ext-ini">Início</label>
             <input id="off-ext-ini" name="inicio" type="date" value="{{ extrato.inicio }}" class="form-control form-control-sm">

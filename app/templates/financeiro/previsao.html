@@ -17,7 +17,7 @@
         <form class="d-flex align-items-center gap-2"
               hx-get="/financeiro/previsao"
               hx-target="#previsao-conteudo"
-              hx-trigger="change from:find select, atualizarPrevisao from:body">
+              hx-trigger="change, atualizarPrevisao from:body">
             <label for="filtro-meses-futuros" class="small text-muted text-nowrap mb-0">Horizonte:</label>
             <select id="filtro-meses-futuros" name="meses_futuros" class="form-select form-select-sm" style="width: auto;">
                 {% for n in (3, 6, 12) %}

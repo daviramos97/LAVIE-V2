@@ -139,6 +139,45 @@
             btnSidebar.addEventListener('click', alternarSidebar);
         }
 
+        const sidebarEl = document.getElementById('sidebar');
+        if (sidebarEl) {
+            const salvarScrollSidebar = () => {
+                try { sessionStorage.setItem('lavie_sidebar_scroll', String(sidebarEl.scrollTop)); } catch (_) {}
+            };
+            sidebarEl.addEventListener('scroll', salvarScrollSidebar, { passive: true });
+            sidebarEl.addEventListener('click', (ev) => {
+                if (ev.target.closest('a.lavie-nav-link')) salvarScrollSidebar();
+            });
+        }
+
+        const btnSair = document.getElementById('btn-sair-sistema');
+        if (btnSair) {
+            btnSair.addEventListener('click', () => {
+                confirmar({
+                    titulo: 'Sair do sistema?',
+                    texto: 'Deseja sair e fechar o ERP La Vie en Parfum? Todas as alterações pendentes serão sincronizadas automaticamente.',
+                    textoBotao: 'Sim, sair e fechar',
+                    aoConfirmar: async () => {
+                        try {
+                            const resp = await fetch('/sair-e-fechar', {
+                                method: 'POST',
+                                credentials: 'same-origin',
+                            });
+                            const dados = resp.ok ? await resp.json() : {};
+                            window.close();
+                            if (!dados.encerrando) {
+                                window.location.href = '/login';
+                            } else {
+                                document.body.innerHTML = '<div class="d-flex vh-100 align-items-center justify-content-center text-center p-4"><div><h5 class="fw-bold mb-2">Sistema encerrado com segurança</h5><p class="text-muted mb-0">Você já pode fechar esta janela.</p></div></div>';
+                            }
+                        } catch (_) {
+                            window.close();
+                        }
+                    },
+                });
+            });
+        }
+
         const limparConteudoAoFechar = (idWrapper, idConteudo) => {
             const wrapper = document.getElementById(idWrapper);
             if (!wrapper) return;

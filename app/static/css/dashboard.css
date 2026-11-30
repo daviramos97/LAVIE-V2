@@ -140,9 +140,9 @@
 }
 
 /* Containers dos gráficos */
-.dash-chart-lg { position: relative; height: 300px; width: 100%; }
-.dash-chart-md { position: relative; height: 260px; width: 100%; }
-.dash-chart-sm { position: relative; height: 220px; width: 100%; }
+.dash-chart-lg { position: relative; height: 300px; width: 100%; min-width: 0; overflow: hidden; }
+.dash-chart-md { position: relative; height: 260px; width: 100%; min-width: 0; overflow: hidden; }
+.dash-chart-sm { position: relative; height: 220px; width: 100%; min-width: 0; overflow: hidden; }
 
 /* Tabela DRE */
 .dash-dre-linha td { padding: 0.55rem 0.85rem; }

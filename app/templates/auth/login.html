@@ -1,8 +1,10 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme="light" data-bs-theme="light">
+<html lang="pt-BR" translate="no" data-theme="light" data-bs-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="google" content="notranslate">
+    <meta http-equiv="Content-Language" content="pt-BR">
     <title>Entrar — La Vie en Parfum</title>
     <link rel="icon" type="image/x-icon" href="/static/img/icone.ico">
 
@@ -41,7 +43,7 @@
                        type="password"
                        class="form-control form-control-lg{% if erro %} is-invalid{% endif %}"
                        placeholder="Digite sua senha"
-                       autocomplete="current-password"
+                       autocomplete="one-time-code"
                        autofocus
                        required>
                 {% if erro %}

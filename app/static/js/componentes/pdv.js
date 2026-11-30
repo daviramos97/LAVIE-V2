@@ -35,7 +35,7 @@ document.addEventListener('alpine:init', () => {
         formasOpcoes: cfg.formasOpcoes || [],
         recebidoAgora: true, contaId: '', qtdParcelas: 1, primeiroVencimento: cfg.dataHoje || '',
         usarParcelasCustom: false, parcelasEditadasManualmente: false, parcelasCustom: [], ultimasSugeridas: [],
-        calculando: false, finalizando: false, _timerCalculo: null, _reqCalculoId: 0,
+        calculando: false, finalizando: false, _timerCalculo: null, _reqCalculoId: 0, _abortCtrl: null,
 
         formatarCentavosBRL: centBRL,
 
@@ -101,8 +101,10 @@ document.addEventListener('alpine:init', () => {
             }
             this.limparErroFinalizar();
             this.limparBusca();
-            this.$nextTick(() => this.$refs.buscaProduto?.focus());
-            this.agendarCalculo(0);
+            this.$nextTick(() => {
+                this.$refs.buscaProduto?.focus();
+                this.agendarCalculo(0);
+            });
         },
 
         estoqueAposVenda(item) {
@@ -112,22 +114,34 @@ document.addEventListener('alpine:init', () => {
             return item.estoque_atual - somaQtd;
         },
 
-        alterarQuantidade(idx, delta) {
-            const item = this.itens[idx];
+        _indicePorChave(chave) { return this.itens.findIndex((i) => i.chave === chave); },
+
+        alterarQuantidade(chave, delta) {
+            const idx = this._indicePorChave(chave);
+            const item = idx >= 0 ? this.itens[idx] : null;
             if (!item) return;
             const nova = (parseInt(item.quantidade, 10) || 1) + delta;
-            if (nova >= 1) { item.quantidade = nova; this.aoAlterarItem(); }
+            if (nova >= 1) { item.quantidade = nova; this.limparErroFinalizar(); this.agendarCalculo(0); }
         },
 
-        alternarTipoDescontoItem(idx) {
-            const item = this.itens[idx];
+        alternarTipoDescontoItem(chave) {
+            const idx = this._indicePorChave(chave);
+            const item = idx >= 0 ? this.itens[idx] : null;
             if (!item) return;
             item.desconto_tipo = item.desconto_tipo === 'PERCENTUAL' ? 'VALOR' : 'PERCENTUAL';
             item.desconto_valor = '';
-            this.aoAlterarItem();
+            this.limparErroFinalizar();
+            this.agendarCalculo(0);
         },
 
-        removerItem(idx) { this.itens.splice(idx, 1); this.limparErroFinalizar(); this.agendarCalculo(0); },
+        removerItem(chave) {
+            const idx = this._indicePorChave(chave);
+            if (idx < 0) return;
+            this.itens.splice(idx, 1);
+            if (this.itens.length === 0 && !this.parcelasEditadasManualmente) this.parcelasCustom = [];
+            this.limparErroFinalizar();
+            this.$nextTick(() => this.agendarCalculo(0));
+        },
         limparCarrinho() {
             this.itens = []; this.parcelasCustom = [];
             this.usarParcelasCustom = false; this.parcelasEditadasManualmente = false;
@@ -248,17 +262,21 @@ document.addEventListener('alpine:init', () => {
         },
 
         async calcularNoServidor() {
+            if (this._abortCtrl) this._abortCtrl.abort();
+            const ctrl = new AbortController();
+            this._abortCtrl = ctrl;
             const reqId = ++this._reqCalculoId;
             this.calculando = true;
             try {
                 const resp = await fetch('/pdv/calcular', {
                     method: 'POST', credentials: 'same-origin',
+                    signal: ctrl.signal,
                     headers: { 'Content-Type': 'application/json', 'HX-Request': 'true' },
                     body: JSON.stringify(this.montarPayload()),
                 });
                 if (reqId !== this._reqCalculoId) return;
                 const html = await resp.text();
-                if (!this.$refs.resumoTotais) return;
+                if (reqId !== this._reqCalculoId || !this.$refs.resumoTotais) return;
                 this.$refs.resumoTotais.innerHTML = html;
                 const nodo = this.$refs.resumoTotais.querySelector('[data-pdv-calculo]');
                 if (!nodo) return;
@@ -268,14 +286,15 @@ document.addEventListener('alpine:init', () => {
                 }
                 if (Array.isArray(dados.parcelas_sugeridas)) {
                     this.ultimasSugeridas = dados.parcelas_sugeridas;
-                    if (this.usarParcelasCustom && !this.parcelasEditadasManualmente && dados.parcelas_sugeridas.length > 0) {
+                    if (this.usarParcelasCustom && !this.parcelasEditadasManualmente) {
                         this.parcelasCustom = dados.parcelas_sugeridas.map((p) => ({
                             valor: p.valor_input, vencimento: p.vencimento,
                             forma_pagamento: p.forma_pagamento || this.formaPagamento,
                         }));
                     }
                 }
-            } catch (_) {
+            } catch (err) {
+                if (err && err.name === 'AbortError') return;
                 window.LaVie?.mostrarToast('Erro ao calcular totais no servidor.', 'erro');
             } finally {
                 if (reqId === this._reqCalculoId) this.calculando = false;

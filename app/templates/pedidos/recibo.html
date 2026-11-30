@@ -2,10 +2,12 @@
 {% set sit = detalhe.situacao %}
 {% set cliente = detalhe.cliente %}
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" translate="no">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="google" content="notranslate">
+    <meta http-equiv="Content-Language" content="pt-BR">
     <title>Recibo {{ venda.numero | pedido }} — {{ detalhe.empresa_nome }}</title>
     <link rel="icon" type="image/x-icon" href="/static/img/icone.ico">
     <link rel="stylesheet" href="/static/vendor/inter/inter.css">

@@ -7,12 +7,12 @@
         <label class="form-label small fw-medium mb-1" for="editar-pedido-desc">Desconto geral</label>
         <div class="input-group input-group-sm">
             <button type="button" class="btn btn-outline-secondary" @click="alternarTipoDescontoGeral()" x-text="descontoGeralTipo === 'PERCENTUAL' ? '%' : 'R$'"></button>
-            <input id="editar-pedido-desc" type="text" class="form-control text-end num" x-model="descontoGeralValor" placeholder="0,00" @input="agendarCalculo(180)">
+            <input id="editar-pedido-desc" type="text" class="form-control text-end num" x-model="descontoGeralValor" placeholder="0,00" @input="agendarCalculo(180)" @change="agendarCalculo(0)">
         </div>
     </div>
     <div class="col-6">
         <label class="form-label small fw-medium mb-1" for="editar-pedido-frete">Frete (R$)</label>
-        <input id="editar-pedido-frete" type="text" class="form-control form-control-sm text-end num" x-model="frete" placeholder="0,00" @input="agendarCalculo(180)">
+        <input id="editar-pedido-frete" type="text" class="form-control form-control-sm text-end num" x-model="frete" placeholder="0,00" @input="agendarCalculo(180)" @change="agendarCalculo(0)">
     </div>
 </div>
 {% endif %}

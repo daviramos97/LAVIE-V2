@@ -234,7 +234,17 @@ app = FastAPI(title="ERP La Vie en Parfum", lifespan=lifespan)
 app.add_middleware(_AutenticacaoMiddleware)
 app.add_middleware(_SessaoBancoMiddleware, fastapi_app=app)
 
-app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+class _StaticFilesAtualizados(StaticFiles):
+    """Evita cache heurístico obsoleto em JS/CSS próprios do app (mantém vendor em cache)."""
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        resp = await super().get_response(path, scope)
+        if not path.startswith("vendor/"):
+            resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
+
+app.mount("/static", _StaticFilesAtualizados(directory=str(STATIC_DIR)), name="static")
 
 for _router in (
     auth.router,

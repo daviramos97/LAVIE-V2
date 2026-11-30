@@ -105,7 +105,13 @@
                             <td class="small text-muted">{{ item.mov.criado_em | data_hora }}</td>
                             <td class="small">
                                 {{ item.mov.motivo | rotulo }}
-                                {% if item.pedido_numero %}
+                                {% if item.pedido_numero and item.mov.venda_id %}
+                                    <a href="#"
+                                       class="texto-vinho fw-semibold text-decoration-none ms-1"
+                                       title="Visualizar pedido {{ item.pedido_numero | pedido }}"
+                                       hx-get="/pedidos/{{ item.mov.venda_id }}"
+                                       hx-target="#offcanvas-conteudo">({{ item.pedido_numero | pedido }})</a>
+                                {% elif item.pedido_numero %}
                                     <span class="text-muted">({{ item.pedido_numero | pedido }})</span>
                                 {% endif %}
                             </td>

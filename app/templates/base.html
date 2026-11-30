@@ -1,8 +1,10 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme="light" data-bs-theme="light">
+<html lang="pt-BR" translate="no" data-theme="light" data-bs-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="google" content="notranslate">
+    <meta http-equiv="Content-Language" content="pt-BR">
     <title>{% block titulo %}La Vie en Parfum — ERP{% endblock %}</title>
     <link rel="icon" type="image/x-icon" href="/static/img/icone.ico">
 
@@ -12,6 +14,9 @@
                 var tema = localStorage.getItem('lavie_tema') === 'dark' ? 'dark' : 'light';
                 document.documentElement.setAttribute('data-theme', tema);
                 document.documentElement.setAttribute('data-bs-theme', tema);
+                if (localStorage.getItem('lavie_privacidade') === '1') {
+                    document.documentElement.setAttribute('data-privacidade', '1');
+                }
             } catch (_) {}
         })();
     </script>
@@ -70,6 +75,15 @@
                 </ul>
             </nav>
         </aside>
+        <script>
+            (function () {
+                try {
+                    var sb = document.getElementById('sidebar');
+                    var y = parseInt(sessionStorage.getItem('lavie_sidebar_scroll') || '0', 10);
+                    if (sb && y > 0) sb.scrollTop = y;
+                } catch (_) {}
+            })();
+        </script>
 
         <div class="lavie-area-principal">
             <header class="lavie-topbar no-print">
@@ -111,6 +125,15 @@
                     </div>
 
                     <button type="button"
+                            id="btn-alternar-privacidade"
+                            class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
+                            title="Ocultar valores financeiros (Modo Privacidade)"
+                            aria-pressed="false">
+                        <i class="bi bi-eye" aria-hidden="true"></i>
+                        <span data-privacidade-rotulo class="d-none d-md-inline">Valores</span>
+                    </button>
+
+                    <button type="button"
                             id="btn-alternar-tema"
                             class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
                             title="Alternar tema">
@@ -118,10 +141,13 @@
                         <span data-tema-rotulo class="d-none d-md-inline">Escuro</span>
                     </button>
 
-                    <a href="/sair" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1" title="Sair do sistema">
+                    <button type="button"
+                            id="btn-sair-sistema"
+                            class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
+                            title="Sair e fechar o sistema">
                         <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
                         <span class="d-none d-md-inline">Sair</span>
-                    </a>
+                    </button>
                 </div>
             </header>
 
@@ -139,9 +165,11 @@
     <script src="/static/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
     <script src="/static/vendor/htmx/htmx.min.js"></script>
     <script src="/static/js/app.js"></script>
+    <script src="/static/js/componentes/privacidade.js"></script>
     <script src="/static/js/componentes/campo_dinheiro.js"></script>
     <script src="/static/js/componentes/autocomplete.js"></script>
     <script src="/static/js/componentes/mascaras.js"></script>
+    <script src="/static/js/componentes/pedido_editar.js"></script>
     <script defer src="/static/vendor/alpine/alpine.min.js"></script>
     {% block scripts %}{% endblock %}
 </body>

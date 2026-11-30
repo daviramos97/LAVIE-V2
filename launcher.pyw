@@ -12,6 +12,7 @@ Fluxo em MODO=prod:
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import secrets
@@ -95,6 +96,67 @@ def localizar_navegador() -> Path | None:
     return None
 
 
+def _atualizar_json_perfil(caminho: Path, aplicar) -> None:
+    """Carrega, atualiza e salva um JSON de preferências do perfil Chromium sem perder chaves."""
+    dados: dict[str, object] = {}
+    if caminho.is_file():
+        try:
+            lido = json.loads(caminho.read_text(encoding="utf-8"))
+            if isinstance(lido, dict):
+                dados = lido
+        except (OSError, json.JSONDecodeError):
+            dados = {}
+    aplicar(dados)
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    caminho.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
+
+
+def configurar_perfil_navegador(perfil_dir: Path) -> None:
+    """Força pt-BR (datas dd/mm/aaaa) e desativa pop-ups de tradução e salvar senha."""
+    try:
+        def _ajustar_local_state(dados: dict[str, object]) -> None:
+            intl = dados.get("intl")
+            if not isinstance(intl, dict):
+                intl = {}
+                dados["intl"] = intl
+            intl["app_locale"] = "pt-BR"
+
+        def _ajustar_prefs(dados: dict[str, object]) -> None:
+            intl = dados.get("intl")
+            if not isinstance(intl, dict):
+                intl = {}
+                dados["intl"] = intl
+            intl["accept_languages"] = "pt-BR,pt"
+            intl["selected_languages"] = "pt-BR,pt"
+
+            translate = dados.get("translate")
+            if not isinstance(translate, dict):
+                translate = {}
+                dados["translate"] = translate
+            translate["enabled"] = False
+
+            dados["credentials_enable_service"] = False
+            dados["credentials_enable_autosignin"] = False
+
+            profile = dados.get("profile")
+            if not isinstance(profile, dict):
+                profile = {}
+                dados["profile"] = profile
+            profile["password_manager_enabled"] = False
+
+            autofill = dados.get("autofill")
+            if not isinstance(autofill, dict):
+                autofill = {}
+                dados["autofill"] = autofill
+            autofill["profile_enabled"] = False
+            autofill["credit_card_enabled"] = False
+
+        _atualizar_json_perfil(perfil_dir / "Local State", _ajustar_local_state)
+        _atualizar_json_perfil(perfil_dir / "Default" / "Preferences", _ajustar_prefs)
+    except OSError as exc:
+        logger.warning("Não foi possível ajustar preferências do perfil do navegador: %s", exc)
+
+
 def montar_comando_navegador(
     executavel: Path,
     porta: int,
@@ -106,6 +168,9 @@ def montar_comando_navegador(
         str(executavel),
         f"--app=http://127.0.0.1:{porta}",
         f"--user-data-dir={perfil_dir}",
+        "--lang=pt-BR",
+        "--disable-translate",
+        "--disable-features=Translate,AutofillServerCommunication,PasswordManagerOnboarding",
         "--no-first-run",
         "--no-default-browser-check",
     ]
@@ -275,10 +340,33 @@ def main() -> int:
             )
             return 1
 
+        configurar_perfil_navegador(perfil_nav)
         cmd_nav = montar_comando_navegador(navegador, cfg.porta, perfil_nav, cfg.janela)
         logger.info("Abrindo navegador: %s", navegador)
         proc_nav = subprocess.Popen(cmd_nav)
-        proc_nav.wait()
+        while proc_nav.poll() is None and proc_servidor.poll() is None:
+            time.sleep(0.25)
+        if proc_nav.poll() is None:
+            logger.info("Servidor encerrado pelo usuário; fechando janela do navegador.")
+            if os.name == "nt":
+                subprocess.run(
+                    ["taskkill", "/PID", str(proc_nav.pid)],
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    creationflags=creationflags,
+                    check=False,
+                )
+            else:
+                proc_nav.terminate()
+            try:
+                proc_nav.wait(timeout=4.0)
+            except subprocess.TimeoutExpired:
+                proc_nav.terminate()
+                try:
+                    proc_nav.wait(timeout=2.0)
+                except subprocess.TimeoutExpired:
+                    proc_nav.kill()
         return 0
     except Exception:
         logger.exception("Erro inesperado no launcher.")

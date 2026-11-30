@@ -94,8 +94,10 @@ async def calcular_pdv(request: Request, db: Session = Depends(get_db)) -> Respo
         entrada = montar_venda_entrada(payload)
 
         if not entrada.itens:
+            valor_ja_pago_vazio = max(0, int(payload.get("valor_ja_pago_cent") or 0))
             vazio = {
                 "subtotal_cent": 0, "desconto_cent": 0, "frete_cent": 0, "total_cent": 0,
+                "valor_ja_pago_cent": valor_ja_pago_vazio, "restante_cent": 0,
                 "itens_subtotais": [], "parcelas_sugeridas": [],
                 "custom_ok": True, "custom_diff_cent": 0, "custom_diff_msg": "",
             }

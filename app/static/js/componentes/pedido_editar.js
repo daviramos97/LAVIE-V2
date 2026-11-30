@@ -71,6 +71,7 @@
             salvando: false,
             _timer: null,
             _reqId: 0,
+            _abortCtrl: null,
 
             async init() {
                 await this.carregarProdutos(cfg.produtosExtras || []);
@@ -123,29 +124,37 @@
                 }
                 this.termoBusca = '';
                 this.buscaAberta = false;
-                this.agendarCalculo(0);
+                this.$nextTick(() => this.agendarCalculo(0));
             },
 
-            alterarQuantidade(idx, delta) {
+            _indicePorChave(chave) {
+                return this.itens.findIndex((i) => i.chave === chave);
+            },
+
+            alterarQuantidade(chave, delta) {
                 if (this.bloqueadoComissao) return;
-                const it = this.itens[idx];
+                const idx = this._indicePorChave(chave);
+                const it = idx >= 0 ? this.itens[idx] : null;
                 if (!it) return;
                 const nova = (parseInt(it.quantidade, 10) || 1) + delta;
                 if (nova >= 1) {
                     it.quantidade = nova;
-                    this.agendarCalculo(140);
+                    this.agendarCalculo(0);
                 }
             },
 
-            removerItem(idx) {
+            removerItem(chave) {
                 if (this.bloqueadoComissao) return;
+                const idx = this._indicePorChave(chave);
+                if (idx < 0) return;
                 this.itens.splice(idx, 1);
-                this.agendarCalculo(0);
+                this.$nextTick(() => this.agendarCalculo(0));
             },
 
-            alternarTipoDescontoItem(idx) {
+            alternarTipoDescontoItem(chave) {
                 if (this.bloqueadoComissao) return;
-                const it = this.itens[idx];
+                const idx = this._indicePorChave(chave);
+                const it = idx >= 0 ? this.itens[idx] : null;
                 if (!it) return;
                 it.desconto_tipo = it.desconto_tipo === 'PERCENTUAL' ? 'VALOR' : 'PERCENTUAL';
                 it.desconto_valor = '';
@@ -207,7 +216,7 @@
                 await this.calcularNoServidor(true);
             },
 
-            montarPayload(paraRedistribuir = false) {
+            montarPayload(paraRedistribuir = false, incluirParcelasManuais = false) {
                 if (this.bloqueadoComissao) {
                     return {
                         observacoes: this.observacoes,
@@ -215,6 +224,12 @@
                     };
                 }
                 const precisaPendentes = this.restanteCent > 0 || this.valorJaPagoCent === 0;
+                const enviarCustom = (
+                    !paraRedistribuir
+                    && precisaPendentes
+                    && this.parcelasPendentes.length > 0
+                    && (incluirParcelasManuais || this.parcelasEditadasManualmente)
+                );
                 return {
                     data_venda: this.dataVenda,
                     cliente_id: this.clienteId || null,
@@ -238,9 +253,7 @@
                     primeiro_vencimento: this.primeiroVencimento || this.dataVenda,
                     valor_ja_pago_cent: this.valorJaPagoCent,
                     mostrar_status_parcelas: true,
-                    parcelas_customizadas: (!paraRedistribuir && precisaPendentes && this.parcelasPendentes.length > 0)
-                        ? this.parcelasPendentes
-                        : null,
+                    parcelas_customizadas: enviarCustom ? this.parcelasPendentes : null,
                 };
             },
 
@@ -252,18 +265,22 @@
 
             async calcularNoServidor(aplicarSugeridas = false) {
                 if (this.bloqueadoComissao) return;
+                if (this._abortCtrl) this._abortCtrl.abort();
+                const ctrl = new AbortController();
+                this._abortCtrl = ctrl;
                 const reqId = ++this._reqId;
                 this.calculando = true;
                 try {
                     const resp = await fetch('/pdv/calcular', {
                         method: 'POST',
                         credentials: 'same-origin',
+                        signal: ctrl.signal,
                         headers: { 'Content-Type': 'application/json', 'HX-Request': 'true' },
-                        body: JSON.stringify(this.montarPayload(aplicarSugeridas)),
+                        body: JSON.stringify(this.montarPayload(aplicarSugeridas, false)),
                     });
                     if (reqId !== this._reqId) return;
                     const html = await resp.text();
-                    if (!this.$refs.resumoCalculo) return;
+                    if (reqId !== this._reqId || !this.$refs.resumoCalculo) return;
                     this.$refs.resumoCalculo.innerHTML = html;
                     const nodo = this.$refs.resumoCalculo.querySelector('[data-pdv-calculo]');
                     if (!nodo) return;
@@ -272,28 +289,34 @@
                         this.itens.forEach((it, idx) => { it.subtotal_fmt = dados.itens_subtotais[idx] || '—'; });
                     }
                     if (typeof dados.restante_cent === 'number') this.restanteCent = dados.restante_cent;
+                    if (this.itens.length === 0) {
+                        this.restanteCent = 0;
+                        this.parcelasPendentes = [];
+                        return;
+                    }
                     if (Array.isArray(dados.parcelas_sugeridas)) {
                         this.ultimasSugeridas = dados.parcelas_sugeridas;
-                        if (aplicarSugeridas || (this.parcelasPendentes.length === 0 && dados.parcelas_sugeridas.length > 0)) {
+                        if (this.valorJaPagoCent > 0 && this.restanteCent === 0) {
+                            const tinhaPendentes = this.parcelasPendentes.length > 0;
+                            this.parcelasPendentes = [];
+                            if (tinhaPendentes && this.parcelasEditadasManualmente) {
+                                this.parcelasEditadasManualmente = false;
+                                await this.calcularNoServidor(false);
+                            }
+                        } else if (
+                            aplicarSugeridas
+                            || !this.parcelasEditadasManualmente
+                            || (this.parcelasPendentes.length === 0 && dados.parcelas_sugeridas.length > 0)
+                        ) {
                             this.parcelasPendentes = dados.parcelas_sugeridas.map((p) => ({
                                 valor: p.valor_input,
                                 vencimento: p.vencimento,
                                 forma_pagamento: p.forma_pagamento || this.formaPagamento,
                             }));
-                            if (aplicarSugeridas) await this.calcularNoServidor(false);
-                        } else if (
-                            !this.parcelasEditadasManualmente
-                            && this.parcelasPendentes.length === 1
-                            && dados.parcelas_sugeridas.length === 1
-                            && this.parcelasPendentes[0].valor !== dados.parcelas_sugeridas[0].valor_input
-                        ) {
-                            this.parcelasPendentes[0].valor = dados.parcelas_sugeridas[0].valor_input;
-                            await this.calcularNoServidor(false);
-                        } else if (this.valorJaPagoCent > 0 && this.restanteCent === 0) {
-                            this.parcelasPendentes = [];
                         }
                     }
-                } catch (_) {
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return;
                     window.LaVie?.mostrarToast('Erro ao recalcular pedido.', 'erro');
                 } finally {
                     if (reqId === this._reqId) this.calculando = false;
@@ -309,7 +332,7 @@
                         method: 'POST',
                         credentials: 'same-origin',
                         headers: { 'Content-Type': 'application/json', 'HX-Request': 'true' },
-                        body: JSON.stringify(this.montarPayload(false)),
+                        body: JSON.stringify(this.montarPayload(false, true)),
                     });
                     const html = await resp.text();
                     dispararTriggersResposta(resp);

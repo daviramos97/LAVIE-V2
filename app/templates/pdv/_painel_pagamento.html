@@ -25,7 +25,8 @@
                            class="form-control text-end num"
                            :placeholder="descontoGeralTipo === 'PERCENTUAL' ? '0' : '0,00'"
                            x-model="descontoGeralValor"
-                           @input="agendarCalculo()">
+                           @input="agendarCalculo()"
+                           @change="agendarCalculo(0)">
                 </div>
             </div>
             <div class="col-6">
@@ -38,7 +39,8 @@
                            class="form-control text-end num"
                            placeholder="0,00"
                            x-model="frete"
-                           @input="agendarCalculo()">
+                           @input="agendarCalculo()"
+                           @change="agendarCalculo(0)">
                 </div>
             </div>
         </div>

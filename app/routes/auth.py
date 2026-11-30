@@ -2,14 +2,22 @@
 
 from __future__ import annotations
 
+import logging
+import os
+from typing import Any
+
 from fastapi import APIRouter, Depends, Form, Request, Response
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy.orm import Session
+from starlette.background import BackgroundTask
 
 from app.db import get_db
 from app.erros import RegraNegocioError
+from app.routes.sistema import _solicitar_encerramento_servidor
 from app.services.auth import autenticar_senha, segundos_bloqueio
 from app.web import render
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["auth"])
 
@@ -61,3 +69,24 @@ def sair(request: Request) -> Response:
     """Encerra a sessão do usuário e redireciona para o login."""
     request.session.clear()
     return RedirectResponse(url="/login", status_code=303)
+
+
+@router.post("/sair-e-fechar")
+def sair_e_fechar(request: Request) -> JSONResponse:
+    """Encerra a sessão, sincroniza o Drive e fecha o aplicativo desktop."""
+    request.session.clear()
+
+    gerenciador = getattr(request.app.state, "sync_manager", None)
+    resultado_sync: dict[str, Any] | None = None
+    if gerenciador is not None:
+        resultado_sync = gerenciador.encerrar()
+
+    tem_launcher = bool(
+        getattr(request.app.state, "launcher_token", "") or os.getenv("LAUNCHER_TOKEN", "").strip()
+    )
+    bg = BackgroundTask(_solicitar_encerramento_servidor, request.app) if tem_launcher else None
+    logger.info("Saída e encerramento solicitados pelo usuário (launcher=%s).", tem_launcher)
+    return JSONResponse(
+        {"ok": True, "encerrando": tem_launcher, "sync": resultado_sync},
+        background=bg,
+    )
