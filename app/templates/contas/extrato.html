@@ -32,7 +32,7 @@
 <form class="card mb-3 no-print"
       hx-get="/financeiro/contas/{{ extrato.conta.id }}/extrato"
       hx-target="#pagina-extrato-conta"
-      hx-trigger="submit, change">
+      hx-trigger="submit, change, atualizarLista from:body">
     <div class="card-body py-2 px-3">
         <div class="row g-2 align-items-end">
             <div class="col-6 col-md-3">

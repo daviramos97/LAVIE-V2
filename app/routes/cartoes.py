@@ -278,7 +278,11 @@ def confirmar_pagar_fatura(
 
     return fechar_modal(
         mensagem=f"Fatura paga! {len(pagas)} parcela(s) quitada(s).",
-        eventos={"atualizarLista": True, "atualizarFaturas": True},
+        eventos={
+            "atualizarLista": True,
+            "atualizarFaturas": True,
+            "atualizarOffcanvas": {"url": f"/financeiro/cartoes/{cartao_id}"},
+        },
     )
 
 
@@ -337,7 +341,11 @@ def atualizar_cartao(
 
     return fechar_modal(
         mensagem=f"Cartão '{cartao.nome}' atualizado!",
-        eventos={"atualizarLista": True},
+        eventos={
+            "atualizarLista": True,
+            "atualizarFaturas": True,
+            "atualizarOffcanvas": {"url": f"/financeiro/cartoes/{cartao.id}"},
+        },
     )
 
 
@@ -348,6 +356,8 @@ def alternar_ativo_cartao(cartao_id: int, db: Session = Depends(get_db)) -> Resp
     resp = Response(status_code=200)
     toast(resp, f"Cartão '{cartao.nome}' {acao}.", tipo="sucesso")
     adicionar_hx_trigger(resp, "atualizarLista", True)
+    adicionar_hx_trigger(resp, "atualizarFaturas", True)
+    adicionar_hx_trigger(resp, "atualizarOffcanvas", {"url": f"/financeiro/cartoes/{cartao.id}"})
     return resp
 
 

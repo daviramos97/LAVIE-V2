@@ -277,7 +277,7 @@ def atualizar_cliente(
 
     return fechar_modal(
         mensagem=f"Cliente '{cliente.nome}' atualizado!",
-        eventos={"atualizarLista": True},
+        eventos={"atualizarLista": True, "atualizarOffcanvas": {"url": f"/clientes/{cliente.id}"}},
     )
 
 

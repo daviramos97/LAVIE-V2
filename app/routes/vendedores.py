@@ -255,7 +255,7 @@ def atualizar_vendedor(
 
     return fechar_modal(
         mensagem=f"Vendedor '{vendedor.nome}' atualizado!",
-        eventos={"atualizarLista": True},
+        eventos={"atualizarLista": True, "atualizarOffcanvas": {"url": f"/vendedores/{vendedor.id}"}},
     )
 
 
@@ -266,6 +266,7 @@ def alternar_ativo_vendedor(vendedor_id: int, db: Session = Depends(get_db)) -> 
     resp = Response(status_code=200)
     toast(resp, f"Vendedor '{vendedor.nome}' {acao}.", tipo="sucesso")
     adicionar_hx_trigger(resp, "atualizarLista", True)
+    adicionar_hx_trigger(resp, "atualizarOffcanvas", {"url": f"/vendedores/{vendedor.id}"})
     return resp
 
 

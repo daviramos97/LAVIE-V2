@@ -4,7 +4,7 @@
 {% set cancelada = (v.status == 'CANCELADA') %}
 {% set codigo_ped = v.numero | pedido %}
 
-<div class="d-flex flex-column h-100" data-pedido-detalhe-id="{{ v.id }}">
+<div class="d-flex flex-column h-100" data-pedido-detalhe-id="{{ v.id }}" data-offcanvas-url="/pedidos/{{ v.id }}">
     <div class="offcanvas-header border-bottom">
         <div>
             <div class="d-flex align-items-center gap-2 flex-wrap">

@@ -14,17 +14,6 @@
 
             init() {
                 document.body.addEventListener('limparSelecaoDespesas', () => this.limpar());
-                document.body.addEventListener('despesaAtualizada', (ev) => {
-                    const id = ev.detail && ev.detail.despesa_id;
-                    if (!id || !window.htmx) return;
-                    const painel = document.querySelector('#offcanvas-conteudo [data-despesa-detalhe-id]');
-                    if (painel && String(painel.getAttribute('data-despesa-detalhe-id')) === String(id)) {
-                        window.htmx.ajax('GET', '/despesas/' + id, {
-                            target: '#offcanvas-conteudo',
-                            swap: 'innerHTML',
-                        });
-                    }
-                });
                 document.body.addEventListener('htmx:afterSwap', (ev) => {
                     if (ev.detail && ev.detail.target && ev.detail.target.id === 'lista-despesas-container') {
                         this.limpar();

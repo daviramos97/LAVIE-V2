@@ -282,7 +282,7 @@ def confirmar_pagar_parcela(
     msg = "Recebimento registrado!" if parcela.venda_id else "Pagamento registrado!"
     return fechar_modal(
         mensagem=msg,
-        eventos={"atualizarLista": True, "atualizarPrevisao": True},
+        eventos={"atualizarLista": True, "atualizarPrevisao": True, "atualizarOffcanvas": True},
     )
 
 
@@ -293,6 +293,7 @@ def estornar_parcela_route(parcela_id: int, db: Session = Depends(get_db)) -> Re
     toast(resp, "Pagamento estornado. Parcela voltou para pendente.", tipo="aviso")
     adicionar_hx_trigger(resp, "atualizarLista", True)
     adicionar_hx_trigger(resp, "atualizarPrevisao", True)
+    adicionar_hx_trigger(resp, "atualizarOffcanvas", True)
     return resp
 
 
@@ -312,6 +313,8 @@ def pagar_parcelas_lote_route(
     resp = Response(status_code=200)
     toast(resp, f"{len(atualizadas)} parcela(s) marcada(s) como paga(s)!", tipo="sucesso")
     adicionar_hx_trigger(resp, "atualizarLista", True)
+    adicionar_hx_trigger(resp, "atualizarPrevisao", True)
+    adicionar_hx_trigger(resp, "atualizarOffcanvas", True)
     adicionar_hx_trigger(resp, "limparSelecaoParcelas", True)
     return resp
 

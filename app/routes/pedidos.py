@@ -171,7 +171,11 @@ async def salvar_edicao_pedido(
 
     return fechar_modal(
         mensagem=f"Pedido {formatar_pedido(venda.numero)} atualizado com sucesso!",
-        eventos={"atualizarLista": True, "pedidoAtualizado": {"venda_id": venda.id}},
+        eventos={
+            "atualizarLista": True,
+            "pedidoAtualizado": {"venda_id": venda.id},
+            "atualizarOffcanvas": {"url": f"/pedidos/{venda.id}"},
+        },
     )
 
 
@@ -198,6 +202,8 @@ def alternar_entrega_pedido(
         linha = obter_linha_venda(db, venda_id)
         resp = render(request, "pedidos/_linha.html", {"item": linha, "oob": False})
         adicionar_hx_trigger(resp, "pedidoAtualizado", {"venda_id": venda_id})
+        adicionar_hx_trigger(resp, "atualizarOffcanvas", {"url": f"/pedidos/{venda_id}"})
+    adicionar_hx_trigger(resp, "atualizarLista", True)
     return toast(resp, msg, tipo="sucesso")
 
 
@@ -222,6 +228,7 @@ def pagar_parcela_route(
         return erro_json_htmx(exc.mensagem)
 
     resp = render_detalhe_com_linha(request, db, venda_id, incluir_linha_oob=True)
+    adicionar_hx_trigger(resp, "atualizarLista", True)
     return toast(resp, f"Parcela {parcela.numero}/{parcela.total_parcelas} marcada como paga!", tipo="sucesso")
 
 
@@ -238,6 +245,7 @@ def estornar_parcela_route(
         return erro_json_htmx(exc.mensagem)
 
     resp = render_detalhe_com_linha(request, db, venda_id, incluir_linha_oob=True)
+    adicionar_hx_trigger(resp, "atualizarLista", True)
     return toast(resp, f"Pagamento da parcela {parcela.numero}/{parcela.total_parcelas} estornado.", tipo="aviso")
 
 
@@ -260,6 +268,7 @@ def pagar_tudo_route(
         return erro_json_htmx(exc.mensagem)
 
     resp = render_detalhe_com_linha(request, db, venda_id, incluir_linha_oob=True)
+    adicionar_hx_trigger(resp, "atualizarLista", True)
     qtd = len(pagas)
     msg = "Pedido quitado!" if qtd == 1 else f"{qtd} parcelas quitadas com sucesso!"
     return toast(resp, msg, tipo="sucesso")

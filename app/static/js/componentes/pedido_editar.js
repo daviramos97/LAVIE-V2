@@ -18,23 +18,18 @@
         try {
             const dados = JSON.parse(raw);
             Object.entries(dados).forEach(([nome, detalhe]) => {
-                document.body.dispatchEvent(new CustomEvent(nome, { detail: detalhe, bubbles: true }));
+                const payload = (detalhe !== null && typeof detalhe === 'object') ? { ...detalhe } : { value: detalhe };
+                if (window.htmx) {
+                    window.htmx.trigger(document.body, nome, payload);
+                } else {
+                    document.body.dispatchEvent(new CustomEvent(nome, { detail: payload, bubbles: true }));
+                }
             });
             return dados;
         } catch (_) {
             return {};
         }
     }
-
-    // Recarrega o offcanvas automaticamente se o pedido aberto foi atualizado em outro lugar
-    document.body.addEventListener('pedidoAtualizado', (ev) => {
-        const vendaId = ev.detail && ev.detail.venda_id;
-        if (!vendaId || !window.htmx) return;
-        const painel = document.querySelector('#offcanvas-conteudo [data-pedido-detalhe-id]');
-        if (painel && String(painel.getAttribute('data-pedido-detalhe-id')) === String(vendaId)) {
-            window.htmx.ajax('GET', `/pedidos/${vendaId}`, { target: '#offcanvas-conteudo', swap: 'innerHTML' });
-        }
-    });
 
     document.addEventListener('alpine:init', () => {
         Alpine.data('pedidoEditarModal', (cfg = {}) => ({

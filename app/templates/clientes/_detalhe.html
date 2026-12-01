@@ -1,6 +1,6 @@
 {% from "_macros.html" import badge_status, confirmacao %}
 
-<div class="offcanvas-header border-bottom">
+<div class="offcanvas-header border-bottom" data-offcanvas-url="/clientes/{{ cliente.id }}">
     <div>
         <h5 class="offcanvas-title fw-bold texto-vinho" id="offcanvas-titulo">{{ cliente.nome }}</h5>
         <div class="small text-muted">

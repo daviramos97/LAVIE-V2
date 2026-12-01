@@ -212,6 +212,19 @@
     document.body.addEventListener('fecharModal', () => fecharModal());
     document.body.addEventListener('abrirOffcanvas', () => abrirOffcanvas());
     document.body.addEventListener('fecharOffcanvas', () => fecharOffcanvas());
+    document.body.addEventListener('atualizarOffcanvas', (ev) => {
+        if (!window.htmx) return;
+        const offcanvasEl = document.getElementById('offcanvas-principal');
+        if (!offcanvasEl || !offcanvasEl.classList.contains('show')) return;
+        const painel = document.querySelector('#offcanvas-conteudo [data-offcanvas-url]');
+        if (!painel) return;
+        const urlAtual = painel.getAttribute('data-offcanvas-url');
+        if (!urlAtual) return;
+        const det = ev.detail;
+        const alvo = typeof det === 'string' ? det : (det && (det.url || (typeof det.value === 'string' ? det.value : '')));
+        if (alvo && alvo !== urlAtual) return;
+        window.htmx.ajax('GET', urlAtual, { target: '#offcanvas-conteudo', swap: 'innerHTML' });
+    });
 
     // Abertura automática de modal/offcanvas quando HTMX carrega conteúdo neles
     document.body.addEventListener('htmx:afterSwap', (ev) => {

@@ -4,7 +4,7 @@
 {% set eh_comissao = (d.tipo == 'COMISSAO') %}
 {% set parcelas_pendentes = detalhe.parcelas | selectattr('status', 'equalto', 'PENDENTE') | list %}
 
-<div class="d-flex flex-column h-100" data-despesa-detalhe-id="{{ d.id }}">
+<div class="d-flex flex-column h-100" data-despesa-detalhe-id="{{ d.id }}" data-offcanvas-url="/despesas/{{ d.id }}">
     <div class="offcanvas-header border-bottom">
         <div>
             <div class="d-flex align-items-center gap-2 flex-wrap">

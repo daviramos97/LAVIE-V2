@@ -272,7 +272,7 @@ def atualizar_conta(
 
     return fechar_modal(
         mensagem=f"Conta '{conta.nome}' atualizada!",
-        eventos={"atualizarLista": True},
+        eventos={"atualizarLista": True, "atualizarOffcanvas": {"url": f"/financeiro/contas/{conta.id}"}},
     )
 
 
@@ -283,6 +283,7 @@ def alternar_ativo_conta(conta_id: int, db: Session = Depends(get_db)) -> Respon
     resp = Response(status_code=200)
     toast(resp, f"Conta '{conta.nome}' {acao}.", tipo="sucesso")
     adicionar_hx_trigger(resp, "atualizarLista", True)
+    adicionar_hx_trigger(resp, "atualizarOffcanvas", {"url": f"/financeiro/contas/{conta.id}"})
     return resp
 
 

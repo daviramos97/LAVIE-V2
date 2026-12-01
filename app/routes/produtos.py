@@ -68,11 +68,7 @@ def _url_proxima_pagina(filtros: svc.ProdutosFiltro, offset: int, total: int) ->
 
 def _enriquecer_produtos(itens: list) -> list[dict]:
     return [
-        {
-            "p": p,
-            "margem": svc.calcular_margem(p.custo_cent, p.preco_cent),
-            "lucro_cent": p.preco_cent - p.custo_cent,
-        }
+        {"p": p, "margem": svc.calcular_margem(p.custo_cent, p.preco_cent), "lucro_cent": p.preco_cent - p.custo_cent}
         for p in itens
     ]
 
@@ -372,17 +368,19 @@ async def atualizar_produto(request: Request, produto_id: int, db: Session = Dep
         )
         return resposta_erro_formulario(request, "produtos/_form.html", ctx, mensagem_toast=exc.mensagem)
 
-    return fechar_modal(mensagem=f"Produto '{produto.nome}' atualizado!", eventos={"atualizarLista": True})
+    return fechar_modal(
+        mensagem=f"Produto '{produto.nome}' atualizado!",
+        eventos={"atualizarLista": True, "atualizarOffcanvas": {"url": f"/produtos/{produto.id}"}},
+    )
 
 
 @router.post("/{produto_id}/alternar-ativo")
 def alternar_ativo_produto(produto_id: int, db: Session = Depends(get_db)) -> Response:
     produto = svc.alternar_ativo(db, produto_id)
     acao = "reativado" if produto.ativo else "desativado"
-    resp = Response(status_code=200)
-    toast(resp, f"Produto '{produto.nome}' {acao}.", tipo="sucesso")
+    resp = toast(Response(status_code=200), f"Produto '{produto.nome}' {acao}.", tipo="sucesso")
     adicionar_hx_trigger(resp, "atualizarLista", True)
-    return resp
+    return adicionar_hx_trigger(resp, "atualizarOffcanvas", {"url": f"/produtos/{produto.id}"})
 
 
 @router.post("/{produto_id}/excluir")

@@ -312,7 +312,7 @@ async def salvar_edicao_despesa(despesa_id: int, request: Request, db: Session =
 
     return fechar_modal(
         mensagem="Despesa atualizada com sucesso!",
-        eventos={"atualizarLista": True, "despesaAtualizada": {"despesa_id": despesa_id}},
+        eventos={"atualizarLista": True, "despesaAtualizada": {"despesa_id": despesa_id}, "atualizarOffcanvas": {"url": f"/despesas/{despesa_id}"}},
     )
 
 

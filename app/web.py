@@ -172,12 +172,14 @@ def render(
     """Renderiza template Jinja2, escolhendo a parcial automaticamente em requisições HTMX."""
     escolhido = parcial if (parcial and eh_htmx(request)) else nome_template
     dados = dict(contexto) if contexto else {}
-    return templates.TemplateResponse(
+    resp = templates.TemplateResponse(
         request=request,
         name=escolhido,
         context=dados,
         status_code=status,
     )
+    resp.headers.setdefault("Cache-Control", "no-store")
+    return resp
 
 
 def toast(response: Response, mensagem: str, tipo: str = "sucesso") -> Response:

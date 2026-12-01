@@ -1,6 +1,6 @@
 {% from "_macros.html" import confirmacao %}
 
-<div class="offcanvas-header border-bottom">
+<div class="offcanvas-header border-bottom" data-offcanvas-url="/produtos/{{ produto.id }}">
     <div>
         <h5 class="offcanvas-title fw-bold texto-vinho" id="offcanvas-titulo">{{ produto.nome }}</h5>
         <div class="small text-muted">

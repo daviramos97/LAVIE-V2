@@ -235,7 +235,7 @@ def atualizar_fornecedor(
 
     return fechar_modal(
         mensagem=f"Fornecedor '{fornecedor.nome}' atualizado!",
-        eventos={"atualizarLista": True},
+        eventos={"atualizarLista": True, "atualizarOffcanvas": {"url": f"/fornecedores/{fornecedor.id}"}},
     )
 
 
@@ -246,6 +246,7 @@ def alternar_ativo_fornecedor(fornecedor_id: int, db: Session = Depends(get_db))
     resp = Response(status_code=200)
     toast(resp, f"Fornecedor '{fornecedor.nome}' {acao}.", tipo="sucesso")
     adicionar_hx_trigger(resp, "atualizarLista", True)
+    adicionar_hx_trigger(resp, "atualizarOffcanvas", {"url": f"/fornecedores/{fornecedor.id}"})
     return resp
 
 
