@@ -29,6 +29,7 @@ document.addEventListener('alpine:init', () => {
         dataVenda: cfg.dataHoje || '', _ultimaDataVenda: cfg.dataHoje || '',
         proximoCodigo: cfg.proximoCodigo || 'PED-0001',
         clienteId: '', clienteNome: '', vendedorId: '', percentualComissao: '', observacoes: '',
+        canal: 'PRESENCIAL', pedidoExterno: '', taxaPlataforma: '',
         descontoGeralTipo: 'VALOR', descontoGeralValor: '', frete: '',
         formaPagamento: 'PIX',
         formasRecebidoPadrao: cfg.formasRecebidoPadrao || ['PIX', 'DINHEIRO', 'CARTAO_DEBITO'],
@@ -250,6 +251,9 @@ document.addEventListener('alpine:init', () => {
                 primeiro_vencimento: this.primeiroVencimento || this.dataVenda,
                 recebido_agora: this.recebidoAgora,
                 conta_id: this.recebidoAgora && this.contaId ? this.contaId : null,
+                canal: this.canal || 'PRESENCIAL',
+                pedido_externo: this.canal !== 'PRESENCIAL' ? this.pedidoExterno : '',
+                taxa_plataforma: (this.canal === 'SITE' || this.canal === 'MARKETPLACE') ? this.taxaPlataforma : '',
                 mostrar_status_parcelas: this.usarParcelasCustom,
                 parcelas_customizadas: (this.usarParcelasCustom && this.parcelasEditadasManualmente) ? this.parcelasCustom : null,
             };
@@ -345,6 +349,7 @@ document.addEventListener('alpine:init', () => {
             this.itens = []; this.clienteId = ''; this.clienteNome = '';
             this.$refs.clienteBox?.querySelector('.lavie-autocomplete')?.dispatchEvent(new CustomEvent('autocomplete-limpar'));
             this.vendedorId = ''; this.percentualComissao = ''; this.observacoes = '';
+            this.canal = 'PRESENCIAL'; this.pedidoExterno = ''; this.taxaPlataforma = '';
             this.descontoGeralTipo = 'VALOR'; this.descontoGeralValor = ''; this.frete = '';
             this.formaPagamento = 'PIX'; this.recebidoAgora = this.formasRecebidoPadrao.includes('PIX');
             this.contaId = ''; this.qtdParcelas = 1; this.primeiroVencimento = this.dataVenda;

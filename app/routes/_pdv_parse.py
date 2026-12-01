@@ -131,6 +131,10 @@ def montar_venda_entrada(payload: dict[str, Any]) -> VendaEntrada:
         else str(recebido_raw).strip().lower() in ("1", "true", "on", "sim")
     )
 
+    taxa_raw = payload.get("taxa_plataforma_cent")
+    if taxa_raw is None or taxa_raw == "":
+        taxa_raw = payload.get("taxa_plataforma", 0)
+
     return VendaEntrada(
         data_venda=payload.get("data_venda"),
         cliente_id=payload.get("cliente_id"),
@@ -148,6 +152,9 @@ def montar_venda_entrada(payload: dict[str, Any]) -> VendaEntrada:
         recebido_agora=recebido,
         conta_id=payload.get("conta_id"),
         observacoes=payload.get("observacoes"),
+        canal=payload.get("canal") or "PRESENCIAL",
+        pedido_externo=payload.get("pedido_externo"),
+        taxa_plataforma_cent=taxa_raw,
     )
 
 

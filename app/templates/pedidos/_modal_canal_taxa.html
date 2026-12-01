@@ -1,0 +1,174 @@
+{% set v = detalhe.venda %}
+{% set codigo_ped = v.numero | pedido %}
+
+<form hx-post="/pedidos/{{ v.id }}/canal-taxa"
+      hx-target="#modal-conteudo"
+      hx-swap="innerHTML"
+      x-data="{
+          totalCent: {{ v.total_cent }},
+          taxa: {{ form.taxa | tojson | forceescape }},
+          liquido: {{ form.liquido | tojson | forceescape }},
+          modo: 'taxa',
+          parseCent(txt) {
+              const limpo = String(txt || '').replace(/\./g, '').replace(',', '.').replace(/[^\d.]/g, '');
+              const num = parseFloat(limpo);
+              return Number.isFinite(num) ? Math.round(num * 100) : 0;
+          },
+          fmtCent(c) {
+              const v = Math.max(0, Math.round(c));
+              return String(Math.floor(v / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + String(v % 100).padStart(2, '0');
+          },
+          aoMudarLiquido() {
+              this.modo = 'liquido';
+              const liq = this.parseCent(this.liquido);
+              const diff = Math.max(0, this.totalCent - liq);
+              this.taxa = diff > 0 ? this.fmtCent(diff) : '0,00';
+          },
+          aoMudarTaxa() {
+              this.modo = 'taxa';
+              const tx = this.parseCent(this.taxa);
+              const liq = Math.max(0, this.totalCent - tx);
+              this.liquido = this.fmtCent(liq);
+          },
+          get pctFmt() {
+              if (this.totalCent <= 0) return '';
+              const tx = this.parseCent(this.taxa);
+              if (tx <= 0) return '';
+              return ((tx / this.totalCent) * 100).toFixed(2).replace('.', ',') + '%';
+          }
+      }">
+    <input type="hidden" name="modo_valor" :value="modo">
+
+    <div class="modal-header">
+        <div>
+            <h5 class="modal-title fw-bold texto-vinho mb-0">
+                <i class="bi bi-globe2 me-1"></i>Site / Taxa — {{ codigo_ped }}
+            </h5>
+            <div class="small text-muted">
+                Vincule à Nuvemshop (ou outro canal) e lance a taxa sem alterar o valor bruto da venda.
+            </div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+    </div>
+
+    <div class="modal-body">
+        {% if erro %}
+            <div class="alert alert-danger py-2 small mb-3" role="alert">
+                <i class="bi bi-exclamation-triangle-fill me-1"></i>{{ erro }}
+            </div>
+        {% endif %}
+
+        <div class="p-2 px-3 rounded border bg-body-tertiary d-flex align-items-center justify-content-between mb-3">
+            <span class="small text-muted">Valor bruto do pedido (preservado no faturamento e comissão)</span>
+            <strong class="fs-5 num texto-vinho">{{ v.total_cent | brl }}</strong>
+        </div>
+
+        <div class="row g-2 mb-3">
+            <div class="col-12 col-md-6">
+                <label class="form-label small fw-medium mb-1" for="ct-canal">Canal de venda</label>
+                <select id="ct-canal" name="canal" class="form-select form-select-sm">
+                    {% for val, texto in opcoes_canal %}
+                        <option value="{{ val }}"{% if form.canal == val %} selected{% endif %}>{{ texto }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-6">
+                <label class="form-label small fw-medium mb-1" for="ct-externo">Nº pedido no site (opcional)</label>
+                <input id="ct-externo"
+                       name="pedido_externo"
+                       type="text"
+                       class="form-control form-control-sm"
+                       value="{{ form.pedido_externo }}"
+                       placeholder="Ex.: #1042">
+            </div>
+        </div>
+
+        <div class="row g-2 mb-3">
+            <div class="col-6">
+                <label class="form-label small fw-medium mb-1" for="ct-liquido">Líquido recebido</label>
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text">R$</span>
+                    <input id="ct-liquido"
+                           name="liquido"
+                           type="text"
+                           inputmode="decimal"
+                           class="form-control text-end num fw-semibold text-success"
+                           x-model="liquido"
+                           @input="aoMudarLiquido()"
+                           placeholder="75,50">
+                </div>
+                <div class="form-text" style="font-size: 0.72rem;">Quanto efetivamente caiu/vai cair na conta.</div>
+            </div>
+            <div class="col-6">
+                <label class="form-label small fw-medium mb-1" for="ct-taxa">
+                    Taxa da plataforma
+                    <span class="badge badge-neutro ms-1" x-show="pctFmt" x-text="pctFmt" x-cloak></span>
+                </label>
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text">R$</span>
+                    <input id="ct-taxa"
+                           name="taxa"
+                           type="text"
+                           inputmode="decimal"
+                           class="form-control text-end num fw-semibold text-danger"
+                           x-model="taxa"
+                           @input="aoMudarTaxa()"
+                           placeholder="0,00">
+                </div>
+                <div class="form-text" style="font-size: 0.72rem;">Lançada automaticamente em Despesas (0,00 remove).</div>
+            </div>
+        </div>
+
+        {% if tem_pendentes %}
+            <div class="p-2 px-3 rounded border bg-body-tertiary mb-3">
+                <div class="form-check form-switch mb-0">
+                    <input id="ct-quitar"
+                           name="quitar_pendentes"
+                           type="checkbox"
+                           value="1"
+                           class="form-check-input"
+                           {% if form.quitar_pendentes %}checked{% endif %}>
+                    <label for="ct-quitar" class="form-check-label small fw-semibold">
+                        Quitar {{ qtd_pendentes }} parcela(s) pendente(s) deste pedido agora
+                    </label>
+                </div>
+                <div class="small text-muted mt-1">
+                    Marca o pedido como pago no valor bruto e lança a taxa na mesma data e conta.
+                </div>
+            </div>
+        {% else %}
+            <div class="alert alert-success py-2 px-3 small mb-3 d-flex align-items-center gap-2">
+                <i class="bi bi-check-circle-fill flex-shrink-0"></i>
+                <span>Este pedido já está pago. As parcelas pagas serão mantidas e apenas o canal e a taxa serão registrados.</span>
+            </div>
+        {% endif %}
+
+        <div class="row g-2">
+            <div class="col-5">
+                <label class="form-label small fw-medium mb-1" for="ct-data">Data da taxa / pagto.</label>
+                <input id="ct-data"
+                       name="pago_em"
+                       type="date"
+                       value="{{ form.pago_em }}"
+                       class="form-control form-control-sm"
+                       required>
+            </div>
+            <div class="col-7">
+                <label class="form-label small fw-medium mb-1" for="ct-conta">Conta bancária</label>
+                <select id="ct-conta" name="conta_id" class="form-select form-select-sm">
+                    <option value="">Sem conta específica</option>
+                    {% for c in contas %}
+                        <option value="{{ c.id }}"{% if form.conta_id == (c.id | string) %} selected{% endif %}>{{ c.nome }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary btn-sm">
+            <i class="bi bi-check-lg me-1"></i>Salvar canal e taxa
+        </button>
+    </div>
+</form>

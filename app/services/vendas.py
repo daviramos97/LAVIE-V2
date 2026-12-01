@@ -19,22 +19,18 @@ from app.services._vendas_aux import (
     substituir_itens_venda, validar_bloqueio_comissao_edicao, validar_confirmacao_exclusao,
     validar_conta,
 )
+from app.services._vendas_canal import remover_despesa_taxa, sincronizar_despesa_taxa, vincular_canal_e_taxa
 from app.services._vendas_consulta import listar_vendas, obter_linha_venda, obter_venda_detalhada
 from app.services._vendas_modelos import (
-    ItemCalculado, ItemVendaEntrada, ResumoVendas, TotaisVenda, VendaEdicaoEntrada,
-    VendaEntrada, VendasFiltro,
+    ItemCalculado, ItemVendaEntrada, ResumoVendas, TotaisVenda, VendaEdicaoEntrada, VendaEntrada, VendasFiltro,
 )
 from app.services.parcelas import estornar_pagamento, marcar_paga, pagar_em_lote
 from app.util.datas import agora, formatar_pedido
 from app.util.dinheiro import aplicar_percentual, brl
 
-FORMAS_RECEBIDO_PADRAO: frozenset[str] = frozenset(
-    {
-        FormaPagamento.PIX.value,
-        FormaPagamento.DINHEIRO.value,
-        FormaPagamento.CARTAO_DEBITO.value,
-    }
-)
+FORMAS_RECEBIDO_PADRAO: frozenset[str] = frozenset({
+    FormaPagamento.PIX.value, FormaPagamento.DINHEIRO.value, FormaPagamento.CARTAO_DEBITO.value,
+})
 
 
 def calcular_totais(
@@ -135,6 +131,8 @@ def criar_venda(db: Session, dados: VendaEntrada) -> Venda:
             status=StatusVenda.ATIVA.value,
             status_entrega=StatusEntrega.A_ENTREGAR.value,
             observacoes=dados.observacoes,
+            canal=dados.canal.value,
+            pedido_externo=dados.pedido_externo,
         )
         db.add(venda)
         db.flush()
@@ -142,6 +140,8 @@ def criar_venda(db: Session, dados: VendaEntrada) -> Venda:
             db, venda.id, totais.itens, produtos, parcelas_planejadas,
             recebido_agora=dados.recebido_agora, data_venda_dia=data_venda_dia, conta_id=conta_id,
         )
+        if dados.taxa_plataforma_cent > 0:
+            sincronizar_despesa_taxa(db, venda, dados.taxa_plataforma_cent, data_pagamento=data_venda_dia, conta_id=conta_id)
         db.flush()
 
     db.expire_all()
@@ -189,6 +189,7 @@ def cancelar_venda(db: Session, venda_id: int) -> Venda:
             parc.status = StatusParcela.CANCELADO.value
             parc.pago_em = None
             parc.conta_id = None
+        remover_despesa_taxa(db, venda)
         db.flush()
 
     db.expire_all()
@@ -233,6 +234,7 @@ def excluir_venda(db: Session, venda_id: int, confirmacao_numero: str) -> None:
                 db, venda.itens, motivo=MotivoEstoque.ESTORNO, sinal=1,
                 venda_id=None, observacao=f"Estorno por exclusão do pedido {formatar_pedido(venda.numero)}",
             )
+        remover_despesa_taxa(db, venda)
         db.execute(delete(Venda).where(Venda.id == venda.id))
         db.flush()
 
@@ -388,7 +390,7 @@ __all__ = [
     "TotaisVenda", "VendaEdicaoEntrada", "VendaEntrada", "VendasFiltro",
     "alternar_entrega", "atualizar_venda", "calcular_totais", "cancelar_venda",
     "criar_venda", "editar_venda", "estornar_parcela_venda", "excluir_venda",
-    "listar_vendas", "obter_linha_venda", "obter_venda_detalhada",
-    "pagar_parcela_venda", "pagar_todas_parcelas_venda",
-    "proximo_numero_pedido_previa", "reverter_cancelamento",
+    "listar_vendas", "obter_linha_venda", "obter_venda_detalhada", "pagar_parcela_venda",
+    "pagar_todas_parcelas_venda", "proximo_numero_pedido_previa", "reverter_cancelamento",
+    "vincular_canal_e_taxa",
 ]

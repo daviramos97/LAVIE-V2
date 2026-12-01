@@ -117,6 +117,24 @@
                     {% endfor %}
                 </select>
             </div>
+
+            <div class="mt-2 pt-2 border-top" x-show="canal === 'SITE' || canal === 'MARKETPLACE'" x-cloak>
+                <label for="pdv-taxa-plataforma" class="form-label small text-muted mb-1">
+                    <i class="bi bi-globe2 me-1"></i>Taxa do site / plataforma (opcional)
+                </label>
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text">R$</span>
+                    <input id="pdv-taxa-plataforma"
+                           type="text"
+                           inputmode="decimal"
+                           class="form-control text-end num"
+                           placeholder="0,00"
+                           x-model="taxaPlataforma">
+                </div>
+                <div class="form-text mt-0" style="font-size: 0.72rem;">
+                    Gera automaticamente a despesa da taxa sem reduzir o valor bruto da venda.
+                </div>
+            </div>
         </div>
 
         <!-- Editor flexível de parcelas -->

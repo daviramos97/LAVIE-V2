@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.enums import FormaPagamento, StatusEntrega, StatusParcela
+from app.enums import CanalVenda, FormaPagamento, StatusEntrega, StatusParcela
 from app.models import ContaBancaria, Produto, Vendedor
 from app.services._validacao import LIMITE_PADRAO
 from app.services.vendas import VendasFiltro, obter_linha_venda, obter_venda_detalhada
@@ -31,6 +31,14 @@ OPCOES_STATUS_ENTREGA: list[tuple[str, str]] = [
     ("TODOS", "Entrega: Todos"),
     ("A_ENTREGAR", "A entregar"),
     ("ENTREGUE", "Entregue"),
+]
+
+OPCOES_CANAL: list[tuple[str, str]] = [
+    ("TODOS", "Canal: Todos"),
+    ("PRESENCIAL", "Presencial"),
+    ("WHATSAPP", "WhatsApp"),
+    ("SITE", "Site (Nuvemshop)"),
+    ("MARKETPLACE", "Marketplace"),
 ]
 
 
@@ -55,6 +63,7 @@ def url_proxima_pagina(filtros: VendasFiltro, offset: int, total: int) -> str | 
         "status_pagamento": filtros.status_pagamento if filtros.status_pagamento != "TODOS" else "",
         "status_entrega": filtros.status_entrega if filtros.status_entrega != "TODOS" else "",
         "vendedor_id": "" if filtros.vendedor_id is None else str(filtros.vendedor_id),
+        "canal": filtros.canal if filtros.canal != "TODOS" else "",
         "offset": proximo,
     }
     limpos = {k: v for k, v in params.items() if v != ""}
@@ -196,3 +205,70 @@ def montar_contexto_edicao(db: Session, venda_id: int) -> dict[str, Any]:
         "opcoes_entrega": opcoes_select(StatusEntrega),
         "cfg_json": json.dumps(cfg_js, ensure_ascii=False),
     }
+
+
+def montar_contexto_canal_taxa(
+    db: Session,
+    venda_id: int,
+    *,
+    form: dict[str, Any] | None = None,
+    erro: str = "",
+) -> dict[str, Any]:
+    """Prepara contexto do modal 'Site / Taxa' para vincular canal e taxa de plataforma."""
+    detalhe = obter_venda_detalhada(db, venda_id)
+    venda = detalhe["venda"]
+    pendentes = [p for p in detalhe["parcelas"] if p.status == StatusParcela.PENDENTE.value]
+    pagas = [p for p in detalhe["parcelas"] if p.status == StatusParcela.PAGO.value]
+    ultima_paga = pagas[-1] if pagas else None
+    taxa_desp = detalhe["taxa_despesa"]
+    taxa_cent = detalhe["taxa_cent"]
+
+    data_padrao = (
+        (taxa_desp.data_compra if taxa_desp else None)
+        or (ultima_paga.pago_em if ultima_paga and ultima_paga.pago_em else None)
+        or hoje().isoformat()
+    )
+    conta_padrao = (
+        (taxa_desp.conta_id if taxa_desp else None)
+        or (ultima_paga.conta_id if ultima_paga else None)
+    )
+    canal_padrao = (
+        CanalVenda.SITE.value
+        if venda.canal == CanalVenda.PRESENCIAL.value and taxa_cent == 0
+        else venda.canal
+    )
+
+    dados_form = form or {
+        "canal": canal_padrao,
+        "pedido_externo": venda.pedido_externo or "",
+        "taxa": centavos_input(taxa_cent) if taxa_cent > 0 else "",
+        "liquido": centavos_input(max(0, venda.total_cent - taxa_cent)),
+        "quitar_pendentes": bool(pendentes),
+        "pago_em": data_padrao,
+        "conta_id": str(conta_padrao) if conta_padrao else "",
+    }
+    return {
+        "detalhe": detalhe,
+        "tem_pendentes": bool(pendentes),
+        "qtd_pendentes": len(pendentes),
+        "contas": listar_contas_ativas(db),
+        "opcoes_canal": opcoes_select(CanalVenda),
+        "form": dados_form,
+        "erro": erro,
+    }
+
+
+def calcular_taxa_do_form(total_cent: int, taxa: str, liquido: str, modo_valor: str) -> int:
+    """Calcula a taxa em centavos a partir do campo alterado pelo usuário (líquido ou taxa)."""
+    from app.erros import RegraNegocioError
+    from app.services._validacao import converter_centavos
+    from app.util.dinheiro import brl
+
+    if modo_valor.strip().lower() == "liquido" and liquido.strip():
+        liq_cent = converter_centavos(liquido, padrao_zero=True)
+        if liq_cent > total_cent:
+            raise RegraNegocioError(
+                f"O líquido recebido ({brl(liq_cent)}) não pode ser maior que o total do pedido ({brl(total_cent)})."
+            )
+        return total_cent - liq_cent
+    return converter_centavos(taxa, padrao_zero=True)

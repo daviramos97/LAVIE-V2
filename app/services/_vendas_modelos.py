@@ -8,7 +8,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.enums import FormaPagamento, StatusEntrega
+from app.enums import CanalVenda, FormaPagamento, StatusEntrega
 from app.services._validacao import (
     converter_centavos,
     converter_inteiro,
@@ -82,16 +82,30 @@ class VendaEntrada(BaseModel):
     recebido_agora: bool = False
     conta_id: int | None = None
     observacoes: str | None = None
+    canal: CanalVenda = CanalVenda.PRESENCIAL
+    pedido_externo: str | None = None
+    taxa_plataforma_cent: int = 0
 
     @field_validator("cliente_id", "vendedor_id", "conta_id", mode="before")
     @classmethod
     def _val_id_opcional(cls, v: Any) -> int | None:
         return converter_inteiro(v, padrao=None, minimo=1, nome_campo="Identificador")
 
-    @field_validator("cliente_nome", "observacoes", mode="before")
+    @field_validator("cliente_nome", "observacoes", "pedido_externo", mode="before")
     @classmethod
     def _val_texto_opcional(cls, v: Any) -> str | None:
         return limpar_texto(v)
+
+    @field_validator("canal", mode="before")
+    @classmethod
+    def _val_canal(cls, v: Any) -> CanalVenda:
+        if isinstance(v, CanalVenda):
+            return v
+        texto = str(v or CanalVenda.PRESENCIAL.value).strip().upper()
+        try:
+            return CanalVenda(texto)
+        except ValueError as exc:
+            raise ValueError(f"Canal de venda inválido: {v!r}.") from exc
 
     @field_validator("percentual_comissao", "desconto_geral_pct", mode="before")
     @classmethod
@@ -100,7 +114,7 @@ class VendaEntrada(BaseModel):
             return None
         return converter_percentual(v, minimo=0.0, maximo=100.0)
 
-    @field_validator("desconto_geral_cent", "frete_cent", mode="before")
+    @field_validator("desconto_geral_cent", "frete_cent", "taxa_plataforma_cent", mode="before")
     @classmethod
     def _val_moeda_nao_negativa(cls, v: Any) -> int:
         return converter_centavos(v, padrao_zero=True)
@@ -183,6 +197,7 @@ class VendasFiltro:
     status_pagamento: str = "TODOS"
     status_entrega: str = "TODOS"
     vendedor_id: int | None = None
+    canal: str = "TODOS"
 
 
 @dataclass(frozen=True)

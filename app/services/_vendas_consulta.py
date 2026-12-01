@@ -12,8 +12,9 @@ from sqlalchemy.orm import Session
 
 from app.enums import StatusVenda
 from app.erros import NaoEncontradoError
-from app.models import Cliente, Config, ContaBancaria, Produto, Venda, VendaItem, Vendedor, vw_situacao_venda
+from app.models import Cliente, Config, ContaBancaria, Despesa, Produto, Venda, VendaItem, Vendedor, vw_situacao_venda
 from app.services._vendas_aux import carregar_situacao_venda, carregar_venda_completa
+from app.services._vendas_canal import carregar_taxas_vendas
 from app.services._vendas_modelos import ResumoVendas, VendasFiltro
 from app.services.parcelas import status_pagamento_exibicao
 from app.util.datas import hoje
@@ -35,6 +36,7 @@ def normalizar_filtros_vendas(filtros: VendasFiltro | dict[str, Any] | None) -> 
     fim = str(filtros.get("fim") or "").strip()
     st_pgto = str(filtros.get("status_pagamento") or "TODOS").strip().upper() or "TODOS"
     st_ent = str(filtros.get("status_entrega") or "TODOS").strip().upper() or "TODOS"
+    canal = str(filtros.get("canal") or "TODOS").strip().upper() or "TODOS"
     vend_raw = filtros.get("vendedor_id")
     vendedor_id: int | None = None
     if vend_raw is not None and str(vend_raw).strip() != "":
@@ -50,6 +52,7 @@ def normalizar_filtros_vendas(filtros: VendasFiltro | dict[str, Any] | None) -> 
         status_pagamento=st_pgto,
         status_entrega=st_ent,
         vendedor_id=vendedor_id,
+        canal=canal,
     )
 
 
@@ -61,6 +64,7 @@ def _aplicar_filtros(stmt: Any, filtros: VendasFiltro, hoje_iso: str) -> Any:
             func.norm(Cliente.nome).like(padrao),
             func.norm(Venda.cliente_nome_avulso).like(padrao),
             func.norm(Vendedor.nome).like(padrao),
+            func.norm(Venda.pedido_externo).like(padrao),
             func.printf("ped-%04d", Venda.numero).like(padrao),
             exists(
                 select(1)
@@ -111,6 +115,10 @@ def _aplicar_filtros(stmt: Any, filtros: VendasFiltro, hoje_iso: str) -> Any:
         elif filtros.vendedor_id > 0:
             stmt = stmt.where(Venda.vendedor_id == filtros.vendedor_id)
 
+    canal = (filtros.canal or "TODOS").strip().upper()
+    if canal in ("PRESENCIAL", "WHATSAPP", "SITE", "MARKETPLACE"):
+        stmt = stmt.where(Venda.canal == canal)
+
     return stmt
 
 
@@ -146,6 +154,7 @@ def _montar_item_lista(
     row: Any,
     itens_venda: list[dict[str, Any]],
     data_ref: date,
+    taxa_cent: int = 0,
 ) -> dict[str, Any]:
     venda: Venda = row.Venda
     cliente_nome = row.cliente_nome or venda.cliente_nome_avulso or "Balcão / Avulso"
@@ -175,6 +184,8 @@ def _montar_item_lista(
         "cliente_telefone": row.cliente_telefone,
         "vendedor_nome": row.vendedor_nome,
         "comissao_cent": aplicar_percentual(base_comissao, venda.percentual_comissao),
+        "taxa_cent": taxa_cent,
+        "liquido_cent": max(0, venda.total_cent - taxa_cent),
         "itens_resumo": itens_venda,
         "produtos_resumo": resumo_curto or "—",
         "produtos_completo": ", ".join(partes_produtos),
@@ -276,7 +287,8 @@ def listar_vendas(
     )
     rows = db.execute(stmt_pagina).all()
     mapa_itens = _carregar_itens_em_lote(db, [r.Venda.id for r in rows])
-    itens = [_montar_item_lista(r, mapa_itens.get(r.Venda.id, []), ref) for r in rows]
+    mapa_taxas = carregar_taxas_vendas(db, [r.Venda for r in rows])
+    itens = [_montar_item_lista(r, mapa_itens.get(r.Venda.id, []), ref, mapa_taxas.get(r.Venda.id, 0)) for r in rows]
     return itens, resumo
 
 
@@ -292,7 +304,8 @@ def obter_linha_venda(
     if row is None:
         raise NaoEncontradoError("Pedido não encontrado.")
     mapa_itens = _carregar_itens_em_lote(db, [venda_id])
-    return _montar_item_lista(row, mapa_itens.get(venda_id, []), ref)
+    mapa_taxas = carregar_taxas_vendas(db, [row.Venda])
+    return _montar_item_lista(row, mapa_itens.get(venda_id, []), ref, mapa_taxas.get(venda_id, 0))
 
 
 def obter_venda_detalhada(db: Session, venda_id: int) -> dict[str, Any]:
@@ -317,6 +330,8 @@ def obter_venda_detalhada(db: Session, venda_id: int) -> dict[str, Any]:
     situacao = carregar_situacao_venda(db, venda, len(parcelas))
     cfg_empresa = db.get(Config, "empresa_nome")
     base_comissao_cent = venda.subtotal_cent - venda.desconto_cent
+    taxa_despesa = db.get(Despesa, venda.taxa_despesa_id) if venda.taxa_despesa_id else None
+    taxa_cent = int(taxa_despesa.valor_cent) if taxa_despesa is not None else 0
 
     return {
         "venda": venda,
@@ -326,6 +341,9 @@ def obter_venda_detalhada(db: Session, venda_id: int) -> dict[str, Any]:
         "vendedor_nome": vendedor.nome if vendedor else None,
         "base_comissao_cent": base_comissao_cent,
         "comissao_cent": aplicar_percentual(base_comissao_cent, venda.percentual_comissao),
+        "taxa_despesa": taxa_despesa,
+        "taxa_cent": taxa_cent,
+        "liquido_cent": max(0, venda.total_cent - taxa_cent),
         "itens": itens,
         "parcelas": parcelas,
         "produtos_por_id": produtos_por_id,

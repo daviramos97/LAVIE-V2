@@ -11,32 +11,21 @@ from app.enums import StatusEntrega, StatusVenda
 from app.erros import RegraNegocioError
 from app.routes._pdv_parse import ler_payload_pdv, mensagem_erro_validacao, montar_venda_edicao_entrada
 from app.routes._pedidos_aux import (
-    OPCOES_STATUS_ENTREGA,
-    OPCOES_STATUS_PAGAMENTO,
-    erro_json_htmx,
-    listar_vendedores_filtro,
-    montar_contexto_edicao,
-    parse_vendedor_filtro,
-    render_detalhe_com_linha,
-    url_proxima_pagina,
+    OPCOES_CANAL, OPCOES_STATUS_ENTREGA, OPCOES_STATUS_PAGAMENTO,
+    calcular_taxa_do_form, erro_json_htmx, listar_vendedores_filtro,
+    montar_contexto_canal_taxa, montar_contexto_edicao, parse_vendedor_filtro,
+    render_detalhe_com_linha, url_proxima_pagina,
 )
 from app.services._validacao import LIMITE_PADRAO
 from app.services.vendas import (
-    VendasFiltro,
-    alternar_entrega,
-    atualizar_venda,
-    cancelar_venda,
-    estornar_parcela_venda,
-    excluir_venda,
-    listar_vendas,
-    obter_linha_venda,
-    obter_venda_detalhada,
-    pagar_parcela_venda,
-    pagar_todas_parcelas_venda,
-    reverter_cancelamento,
+    VendasFiltro, alternar_entrega, atualizar_venda, cancelar_venda,
+    estornar_parcela_venda, excluir_venda, listar_vendas, obter_linha_venda,
+    obter_venda_detalhada, pagar_parcela_venda, pagar_todas_parcelas_venda,
+    reverter_cancelamento, vincular_canal_e_taxa,
 )
 from app.util.datas import formatar_pedido
-from app.web import adicionar_hx_trigger, fechar_modal, fechar_offcanvas, render, toast
+from app.util.dinheiro import brl
+from app.web import adicionar_hx_trigger, fechar_modal, fechar_offcanvas, render, resposta_erro_formulario, toast
 
 router = APIRouter(prefix="/pedidos", tags=["pedidos"])
 
@@ -49,6 +38,7 @@ def _filtros_da_query(
     status_pagamento: str,
     status_entrega: str,
     vendedor_id: str,
+    canal: str = "TODOS",
 ) -> VendasFiltro:
     termo = (q or busca or "").strip()
     return VendasFiltro(
@@ -58,6 +48,7 @@ def _filtros_da_query(
         status_pagamento=(status_pagamento or "TODOS").strip().upper() or "TODOS",
         status_entrega=(status_entrega or "TODOS").strip().upper() or "TODOS",
         vendedor_id=parse_vendedor_filtro(vendedor_id),
+        canal=(canal or "TODOS").strip().upper() or "TODOS",
     )
 
 
@@ -81,9 +72,10 @@ def listar_pedidos(
     status_pagamento: str = Query(default="TODOS"),
     status_entrega: str = Query(default="TODOS"),
     vendedor_id: str = Query(default=""),
+    canal: str = Query(default="TODOS"),
     db: Session = Depends(get_db),
 ) -> Response:
-    filtros = _filtros_da_query(q, busca, inicio, fim, status_pagamento, status_entrega, vendedor_id)
+    filtros = _filtros_da_query(q, busca, inicio, fim, status_pagamento, status_entrega, vendedor_id, canal)
     itens, resumo = listar_vendas(db, filtros, offset=0, limite=LIMITE_PADRAO)
     return render(
         request,
@@ -96,6 +88,7 @@ def listar_pedidos(
             "vendedores": listar_vendedores_filtro(db),
             "opcoes_pagamento": OPCOES_STATUS_PAGAMENTO,
             "opcoes_entrega": OPCOES_STATUS_ENTREGA,
+            "opcoes_canal": OPCOES_CANAL,
             "url_proxima": url_proxima_pagina(filtros, 0, resumo.total_pedidos),
         },
         parcial="pedidos/_tabela.html",
@@ -112,10 +105,11 @@ def linhas_pedidos(
     status_pagamento: str = Query(default="TODOS"),
     status_entrega: str = Query(default="TODOS"),
     vendedor_id: str = Query(default=""),
+    canal: str = Query(default="TODOS"),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
 ) -> Response:
-    filtros = _filtros_da_query(q, busca, inicio, fim, status_pagamento, status_entrega, vendedor_id)
+    filtros = _filtros_da_query(q, busca, inicio, fim, status_pagamento, status_entrega, vendedor_id, canal)
     itens, resumo = listar_vendas(db, filtros, offset=offset, limite=LIMITE_PADRAO)
     return render(
         request,
@@ -319,6 +313,64 @@ async def excluir_pedido_route(
         mensagem=f"Pedido {codigo} excluído permanentemente.",
         tipo="sucesso",
         eventos={"atualizarLista": True},
+    )
+
+
+@router.get("/{venda_id}/canal-taxa")
+def abrir_modal_canal_taxa(venda_id: int, request: Request, db: Session = Depends(get_db)) -> Response:
+    detalhe = obter_venda_detalhada(db, venda_id)
+    if detalhe["venda"].status == StatusVenda.CANCELADA.value:
+        return erro_json_htmx("Venda cancelada não pode receber vínculo de canal ou taxa.")
+    return render(request, "pedidos/_modal_canal_taxa.html", montar_contexto_canal_taxa(db, venda_id))
+
+
+@router.post("/{venda_id}/canal-taxa")
+def salvar_canal_taxa(
+    venda_id: int,
+    request: Request,
+    canal: str = Form(default="SITE"),
+    pedido_externo: str = Form(default=""),
+    taxa: str = Form(default=""),
+    liquido: str = Form(default=""),
+    modo_valor: str = Form(default="taxa"),
+    quitar_pendentes: str | None = Form(default=None),
+    pago_em: str = Form(default=""),
+    conta_id: str = Form(default=""),
+    db: Session = Depends(get_db),
+) -> Response:
+    det = obter_venda_detalhada(db, venda_id)
+    total_cent = det["venda"].total_cent
+    form_dados = {
+        "canal": canal,
+        "pedido_externo": pedido_externo,
+        "taxa": taxa,
+        "liquido": liquido,
+        "quitar_pendentes": bool(quitar_pendentes),
+        "pago_em": pago_em,
+        "conta_id": conta_id,
+    }
+    try:
+        taxa_cent = calcular_taxa_do_form(det["venda"].total_cent, taxa, liquido, modo_valor)
+        venda, qtd_quit, desp = vincular_canal_e_taxa(
+            db, venda_id, canal=canal, pedido_externo=pedido_externo, taxa_cent=taxa_cent,
+            quitar_pendentes=bool(quitar_pendentes), pago_em=pago_em.strip() or None, conta_id=_parse_conta_id(conta_id),
+        )
+    except (RegraNegocioError, ValueError) as exc:
+        msg_erro = exc.mensagem if isinstance(exc, RegraNegocioError) else str(exc)
+        return resposta_erro_formulario(
+            request, "pedidos/_modal_canal_taxa.html",
+            montar_contexto_canal_taxa(db, venda_id, form=form_dados, erro=msg_erro),
+            mensagem_toast=msg_erro,
+        )
+
+    partes = [f"Pedido {formatar_pedido(venda.numero)} atualizado"]
+    if qtd_quit > 0:
+        partes.append("quitado")
+    if desp is not None:
+        partes.append(f"taxa de {brl(desp.valor_cent)} lançada")
+    return fechar_modal(
+        mensagem=" · ".join(partes) + "!",
+        eventos={"atualizarLista": True, "atualizarOffcanvas": {"url": f"/pedidos/{venda.id}"}},
     )
 
 

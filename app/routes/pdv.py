@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.enums import FormaPagamento
+from app.enums import CanalVenda, FormaPagamento
 from app.erros import RegraNegocioError
 from app.models import Config, ContaBancaria, Produto, Vendedor
 from app.routes._pdv_parse import ler_payload_pdv, mensagem_erro_validacao, montar_venda_entrada
@@ -53,6 +53,7 @@ def pagina_pdv(request: Request, db: Session = Depends(get_db)) -> Response:
             "vendedores": vendedores,
             "contas": contas,
             "formas_pagamento": opcoes_select(FormaPagamento),
+            "canais_venda": opcoes_select(CanalVenda),
             "formas_recebido_padrao": sorted(FORMAS_RECEBIDO_PADRAO),
             "proximo_numero": proximo_numero_pedido_previa(db),
             "data_hoje": hoje().isoformat(),

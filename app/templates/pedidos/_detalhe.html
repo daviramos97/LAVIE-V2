@@ -13,6 +13,11 @@
                 {% if not cancelada %}
                     {{ badge_status(v.status_entrega) }}
                 {% endif %}
+                {% if v.canal and v.canal != 'PRESENCIAL' %}
+                    <span class="badge text-bg-info text-dark">
+                        <i class="bi bi-globe2 me-1"></i>{{ v.canal | rotulo }}{% if v.pedido_externo %} {{ v.pedido_externo }}{% endif %}
+                    </span>
+                {% endif %}
             </div>
             <div class="small text-muted mt-1">
                 Registrado em {{ v.data_venda | data_hora }}
@@ -62,6 +67,13 @@
                         hx-get="/pedidos/{{ v.id }}/editar"
                         hx-target="#modal-conteudo">
                     <i class="bi bi-pencil me-1"></i>Editar
+                </button>
+
+                <button type="button"
+                        class="btn {{ 'btn-outline-info' if (v.canal != 'PRESENCIAL' or detalhe.taxa_cent > 0) else 'btn-outline-secondary' }} btn-sm"
+                        hx-get="/pedidos/{{ v.id }}/canal-taxa"
+                        hx-target="#modal-conteudo">
+                    <i class="bi bi-globe2 me-1"></i>Site / Taxa
                 </button>
 
                 <button type="button"
@@ -155,6 +167,28 @@
 
             <dt class="col-4 text-muted">Pagamento</dt>
             <dd class="col-8 mb-1">{{ v.forma_pagamento | rotulo }}</dd>
+
+            <dt class="col-4 text-muted">Canal</dt>
+            <dd class="col-8 mb-1">
+                {{ v.canal | rotulo }}
+                {% if v.pedido_externo %}
+                    <span class="text-muted">({{ v.pedido_externo }})</span>
+                {% endif %}
+            </dd>
+
+            {% if detalhe.taxa_cent > 0 %}
+            <dt class="col-4 text-muted">Taxa / Líquido</dt>
+            <dd class="col-8 mb-1">
+                <span class="text-danger fw-semibold">-{{ detalhe.taxa_cent | brl }}</span>
+                · Líquido <strong class="text-success">{{ detalhe.liquido_cent | brl }}</strong>
+                {% if v.taxa_despesa_id %}
+                    · <a href="#"
+                         class="small texto-vinho text-decoration-none"
+                         hx-get="/despesas/{{ v.taxa_despesa_id }}"
+                         hx-target="#offcanvas-conteudo">Ver despesa</a>
+                {% endif %}
+            </dd>
+            {% endif %}
 
             <dt class="col-4 text-muted">Entrega</dt>
             <dd class="col-8 mb-1">

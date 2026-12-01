@@ -23,6 +23,13 @@ class FormaPagamento(StrEnum):
     OUTROS = "OUTROS"
 
 
+class CanalVenda(StrEnum):
+    PRESENCIAL = "PRESENCIAL"
+    WHATSAPP = "WHATSAPP"
+    SITE = "SITE"
+    MARKETPLACE = "MARKETPLACE"
+
+
 class StatusVenda(StrEnum):
     ATIVA = "ATIVA"
     CANCELADA = "CANCELADA"
@@ -78,6 +85,12 @@ ROTULOS: dict[type[StrEnum], dict[StrEnum, str]] = {
         FormaPagamento.A_PRAZO: "A prazo / Fiado",
         FormaPagamento.MARKETPLACE: "Marketplace (Shopee etc.)",
         FormaPagamento.OUTROS: "Outros",
+    },
+    CanalVenda: {
+        CanalVenda.PRESENCIAL: "Presencial",
+        CanalVenda.WHATSAPP: "WhatsApp",
+        CanalVenda.SITE: "Site (Nuvemshop)",
+        CanalVenda.MARKETPLACE: "Marketplace",
     },
     StatusVenda: {
         StatusVenda.ATIVA: "Ativa",

@@ -282,6 +282,11 @@ class Venda(Base):
         Text, nullable=False, default=agora, server_default=_DEFAULT_CRIADO_EM
     )
     atualizado_em: Mapped[str | None] = mapped_column(Text, nullable=True)
+    canal: Mapped[str] = mapped_column(Text, nullable=False, default="PRESENCIAL")
+    pedido_externo: Mapped[str | None] = mapped_column(Text, nullable=True)
+    taxa_despesa_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("despesas.id", ondelete="SET NULL"), nullable=True
+    )
 
     itens: Mapped[list[VendaItem]] = relationship(
         back_populates="venda", passive_deletes=True
