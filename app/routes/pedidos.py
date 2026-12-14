@@ -20,8 +20,8 @@ from app.services._validacao import LIMITE_PADRAO
 from app.services.vendas import (
     VendasFiltro, alternar_entrega, atualizar_venda, cancelar_venda,
     estornar_parcela_venda, excluir_venda, listar_vendas, obter_linha_venda,
-    obter_venda_detalhada, pagar_parcela_venda, pagar_todas_parcelas_venda,
-    reverter_cancelamento, vincular_canal_e_taxa,
+    obter_lista_producao, obter_venda_detalhada, pagar_parcela_venda,
+    pagar_todas_parcelas_venda, reverter_cancelamento, vincular_canal_e_taxa,
 )
 from app.util.datas import formatar_pedido
 from app.util.dinheiro import brl
@@ -117,6 +117,19 @@ def linhas_pedidos(
         {
             "itens": itens,
             "url_proxima": url_proxima_pagina(filtros, offset, resumo.total_pedidos),
+        },
+    )
+
+
+@router.get("/lista-producao")
+def lista_producao(request: Request, db: Session = Depends(get_db)) -> Response:
+    """Página HTML limpa para impressão da Lista de Produção (pedidos ativos ainda não entregues)."""
+    dados = obter_lista_producao(db)
+    return render(
+        request,
+        "pedidos/lista_producao.html",
+        {
+            "dados": dados,
         },
     )
 

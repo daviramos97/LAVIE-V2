@@ -20,7 +20,9 @@ from app.services._vendas_aux import (
     validar_conta,
 )
 from app.services._vendas_canal import remover_despesa_taxa, sincronizar_despesa_taxa, vincular_canal_e_taxa
-from app.services._vendas_consulta import listar_vendas, obter_linha_venda, obter_venda_detalhada
+from app.services._vendas_consulta import (
+    listar_vendas, obter_linha_venda, obter_lista_producao, obter_venda_detalhada,
+)
 from app.services._vendas_modelos import (
     ItemCalculado, ItemVendaEntrada, ResumoVendas, TotaisVenda, VendaEdicaoEntrada, VendaEntrada, VendasFiltro,
 )

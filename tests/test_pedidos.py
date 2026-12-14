@@ -24,6 +24,7 @@ from app.services.vendas import (
     estornar_parcela_venda,
     excluir_venda,
     listar_vendas,
+    obter_lista_producao,
     obter_venda_detalhada,
     pagar_parcela_venda,
     pagar_todas_parcelas_venda,
@@ -330,3 +331,81 @@ def test_rotas_central_de_pedidos(client_autenticado: TestClient, db: Session) -
     assert client_autenticado.post(f"/pedidos/{vid}/excluir", data={"confirmacao_numero": "PED-0001"}).status_code == 200
     db.expunge_all()
     assert db.get(Venda, vid) is None
+
+
+def test_lista_producao_servico_e_rota(client_autenticado: TestClient, db: Session) -> None:
+    p1, p2, p3, _, _, _ = _seed(db)
+
+    # Sem pedidos pendentes -> estado vazio amigável e sem auto-print
+    r_vazio = client_autenticado.get("/pedidos/lista-producao")
+    assert r_vazio.status_code == 200
+    assert "Nenhum perfume pendente de produção" in r_vazio.text
+    assert "setTimeout(() => window.print()" not in r_vazio.text
+
+    # 2 pedidos ativos A_ENTREGAR (compartilhando p1), 1 ENTREGUE (fora) e 1 CANCELADA (fora)
+    criar_venda(
+        db,
+        VendaEntrada(
+            data_venda="2026-08-01",
+            cliente_nome="Bianca Souza",
+            itens=[ItemVendaEntrada(produto_id=p1.id, quantidade=2)],
+            observacoes="Embrulhar para presente",
+        ),
+    )
+    criar_venda(
+        db,
+        VendaEntrada(
+            data_venda="2026-08-03",
+            cliente_nome="Carlos Lima",
+            itens=[
+                ItemVendaEntrada(produto_id=p1.id, quantidade=1),
+                ItemVendaEntrada(produto_id=p2.id, quantidade=3),
+            ],
+        ),
+    )
+    v_entregue = criar_venda(
+        db,
+        VendaEntrada(
+            data_venda="2026-08-02",
+            cliente_nome="Já Entregue",
+            itens=[ItemVendaEntrada(produto_id=p3.id, quantidade=5)],
+        ),
+    )
+    alternar_entrega(db, v_entregue.id)
+
+    v_canc = criar_venda(
+        db,
+        VendaEntrada(
+            data_venda="2026-08-02",
+            cliente_nome="Cancelado",
+            itens=[ItemVendaEntrada(produto_id=p3.id, quantidade=4)],
+        ),
+    )
+    cancelar_venda(db, v_canc.id)
+
+    dados = obter_lista_producao(db)
+    assert dados["total_pedidos"] == 2
+    assert dados["total_produtos"] == 2
+    assert dados["total_unidades"] == 6
+    por_codigo = {it["codigo"]: it for it in dados["itens"]}
+    assert set(por_codigo.keys()) == {"LV-01", "LV-02"}
+    assert por_codigo["LV-01"]["quantidade_total"] == 3
+    assert len(por_codigo["LV-01"]["pedidos"]) == 2
+    assert por_codigo["LV-02"]["quantidade_total"] == 3
+
+    # Botão presente na Central de Pedidos ao lado de Nova venda
+    r_ped = client_autenticado.get("/pedidos")
+    assert r_ped.status_code == 200
+    assert 'href="/pedidos/lista-producao"' in r_ped.text
+    assert "Lista de produção" in r_ped.text
+
+    # Página de impressão renderiza itens consolidados, separação por pedido e dispara impressão
+    r_prod = client_autenticado.get("/pedidos/lista-producao")
+    assert r_prod.status_code == 200
+    assert "Lista de Produção" in r_prod.text
+    assert "LV-01" in r_prod.text and "LV-02" in r_prod.text
+    assert "LV-03" not in r_prod.text
+    assert "Bianca Souza" in r_prod.text and "Carlos Lima" in r_prod.text
+    assert "Já Entregue" not in r_prod.text and "Cancelado" not in r_prod.text
+    assert "Embrulhar para presente" in r_prod.text
+    assert "window.print()" in r_prod.text

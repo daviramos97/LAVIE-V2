@@ -10,14 +10,14 @@ from typing import Any
 from sqlalchemy import String, cast, exists, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.enums import StatusVenda
+from app.enums import StatusEntrega, StatusVenda
 from app.erros import NaoEncontradoError
 from app.models import Cliente, Config, ContaBancaria, Despesa, Produto, Venda, VendaItem, Vendedor, vw_situacao_venda
 from app.services._vendas_aux import carregar_situacao_venda, carregar_venda_completa
 from app.services._vendas_canal import carregar_taxas_vendas
 from app.services._vendas_modelos import ResumoVendas, VendasFiltro
 from app.services.parcelas import status_pagamento_exibicao
-from app.util.datas import hoje
+from app.util.datas import agora, hoje
 from app.util.dinheiro import aplicar_percentual
 from app.util.texto import normalizar
 
@@ -350,4 +350,116 @@ def obter_venda_detalhada(db: Session, venda_id: int) -> dict[str, Any]:
         "contas_por_id": contas_por_id,
         "situacao": situacao,
         "empresa_nome": cfg_empresa.valor if cfg_empresa else "La Vie en Parfum",
+    }
+
+
+def obter_lista_producao(db: Session) -> dict[str, Any]:
+    """Consolida produtos e pedidos ativos ainda pendentes de entrega (A_ENTREGAR) para produção."""
+    rows = db.execute(
+        select(
+            Venda.id.label("venda_id"),
+            Venda.numero.label("venda_numero"),
+            Venda.data_venda,
+            Venda.cliente_nome_avulso,
+            Venda.observacoes,
+            Cliente.nome.label("cliente_nome"),
+            VendaItem.id.label("item_id"),
+            VendaItem.produto_id,
+            VendaItem.produto_nome,
+            VendaItem.quantidade,
+            Produto.codigo.label("produto_codigo"),
+            Produto.inspiracao.label("produto_inspiracao"),
+        )
+        .join(VendaItem, VendaItem.venda_id == Venda.id)
+        .outerjoin(Cliente, Cliente.id == Venda.cliente_id)
+        .outerjoin(Produto, Produto.id == VendaItem.produto_id)
+        .where(
+            Venda.status == StatusVenda.ATIVA.value,
+            Venda.status_entrega == StatusEntrega.A_ENTREGAR.value,
+        )
+        .order_by(Venda.data_venda.asc(), Venda.numero.asc(), VendaItem.id.asc())
+    ).all()
+
+    produtos_mapa: dict[tuple[int | None, str], dict[str, Any]] = {}
+    pedidos_mapa: dict[int, dict[str, Any]] = {}
+    total_unidades = 0
+
+    for row in rows:
+        qtd = int(row.quantidade or 0)
+        if qtd <= 0:
+            continue
+        total_unidades += qtd
+        cliente_nome = row.cliente_nome or row.cliente_nome_avulso or "Balcão / Avulso"
+        codigo = row.produto_codigo or ""
+        inspiracao = row.produto_inspiracao or ""
+
+        chave_prod: tuple[int | None, str] = (
+            (row.produto_id, "") if row.produto_id is not None else (None, normalizar(row.produto_nome))
+        )
+        prod_entry = produtos_mapa.get(chave_prod)
+        if prod_entry is None:
+            prod_entry = {
+                "produto_id": row.produto_id,
+                "codigo": codigo,
+                "nome": row.produto_nome,
+                "inspiracao": inspiracao,
+                "quantidade_total": 0,
+                "_pedidos_por_venda": {},
+            }
+            produtos_mapa[chave_prod] = prod_entry
+        prod_entry["quantidade_total"] += qtd
+
+        ped_ref = prod_entry["_pedidos_por_venda"].get(row.venda_id)
+        if ped_ref is None:
+            ped_ref = {
+                "venda_id": row.venda_id,
+                "numero": row.venda_numero,
+                "cliente_nome": cliente_nome,
+                "quantidade": 0,
+            }
+            prod_entry["_pedidos_por_venda"][row.venda_id] = ped_ref
+        ped_ref["quantidade"] += qtd
+
+        ped_entry = pedidos_mapa.get(row.venda_id)
+        if ped_entry is None:
+            ped_entry = {
+                "venda_id": row.venda_id,
+                "numero": row.venda_numero,
+                "data_venda": row.data_venda,
+                "cliente_nome": cliente_nome,
+                "observacoes": (row.observacoes or "").strip(),
+                "qtd_unidades": 0,
+                "itens": [],
+            }
+            pedidos_mapa[row.venda_id] = ped_entry
+        ped_entry["qtd_unidades"] += qtd
+        ped_entry["itens"].append(
+            {
+                "codigo": codigo,
+                "nome": row.produto_nome,
+                "inspiracao": inspiracao,
+                "quantidade": qtd,
+            }
+        )
+
+    itens_consolidados: list[dict[str, Any]] = []
+    for entry in produtos_mapa.values():
+        pedidos_prod = list(entry.pop("_pedidos_por_venda").values())
+        entry["pedidos"] = pedidos_prod
+        itens_consolidados.append(entry)
+
+    itens_consolidados.sort(key=lambda it: (normalizar(it["nome"]), normalizar(it["codigo"])))
+    pedidos_lista = list(pedidos_mapa.values())
+
+    cfg_empresa = db.get(Config, "empresa_nome")
+    return {
+        "empresa_nome": cfg_empresa.valor if cfg_empresa else "La Vie en Parfum",
+        "emitido_em": agora(),
+        "itens": itens_consolidados,
+        "pedidos": pedidos_lista,
+        "total_unidades": total_unidades,
+        "total_produtos": len(itens_consolidados),
+        "total_pedidos": len(pedidos_lista),
+        "data_mais_antiga": pedidos_lista[0]["data_venda"] if pedidos_lista else None,
+        "data_mais_recente": pedidos_lista[-1]["data_venda"] if pedidos_lista else None,
     }

@@ -178,6 +178,75 @@ body.formato-80mm .recibo-tabela td { padding: 0.32rem 0.25rem; word-break: brea
     font-size: 0.88rem;
 }
 
+/* Estilos adicionais da Lista de Produção */
+.producao-meta {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+body.formato-80mm .producao-meta { grid-template-columns: 1fr; }
+
+.producao-check {
+    display: inline-block;
+    width: 15px;
+    height: 15px;
+    border: 1.5px solid #647781;
+    border-radius: 3px;
+    vertical-align: middle;
+}
+.producao-qtd {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--recibo-vinho);
+}
+.producao-sub {
+    font-size: 0.76rem;
+    color: #56636b;
+    margin-top: 0.12rem;
+}
+.producao-pedidos-ref {
+    font-size: 0.74rem;
+    color: #647781;
+    margin-top: 0.15rem;
+}
+.producao-tabela tfoot td {
+    border-top: 2px solid var(--recibo-vinho);
+    border-bottom: 0;
+    padding-top: 0.55rem;
+    font-weight: 700;
+}
+.producao-pedido-bloco {
+    border: 1px solid #ece5dd;
+    border-radius: 0.45rem;
+    padding: 0.55rem 0.75rem;
+    margin-bottom: 0.5rem;
+    break-inside: avoid;
+    page-break-inside: avoid;
+}
+.producao-pedido-topo {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.25rem;
+}
+.producao-pedido-itens {
+    margin: 0;
+    padding-left: 1.35rem;
+    font-size: 0.83rem;
+}
+.producao-pedido-obs {
+    margin-top: 0.25rem;
+    padding-left: 1.35rem;
+    font-size: 0.78rem;
+    color: #56636b;
+    font-style: italic;
+}
+.producao-vazio {
+    text-align: center;
+    padding: 2.25rem 1rem;
+    color: #56636b;
+}
+body.ocultar-por-pedido #secao-por-pedido { display: none !important; }
+
 @page { size: auto; margin: 10mm; }
 
 @media print {

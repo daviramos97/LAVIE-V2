@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="pt-BR" translate="no">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="google" content="notranslate">
+    <meta http-equiv="Content-Language" content="pt-BR">
+    <title>Lista de Produção — {{ dados.empresa_nome }}</title>
+    <link rel="icon" type="image/x-icon" href="/static/img/icone.ico">
+    <link rel="stylesheet" href="/static/vendor/inter/inter.css">
+    <link rel="stylesheet" href="/static/vendor/bootstrap/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/static/vendor/bootstrap-icons/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="{{ asset_url('css/recibo.css') }}">
+</head>
+<body>
+    <div class="recibo-toolbar no-print">
+        <div class="d-flex align-items-center gap-2">
+            <a href="/pedidos" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Voltar aos Pedidos
+            </a>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            {% if dados.itens %}
+            <div class="form-check form-check-inline mb-0 me-1 small">
+                <input class="form-check-input"
+                       type="checkbox"
+                       id="chk-mostrar-por-pedido"
+                       checked
+                       onchange="alternarPorPedido(this.checked)">
+                <label class="form-check-label" for="chk-mostrar-por-pedido">Separação por pedido</label>
+            </div>
+            {% endif %}
+            <div class="btn-group btn-group-sm" role="group" aria-label="Formato de impressão">
+                <button type="button" id="btn-formato-a4" class="btn btn-secondary active" onclick="definirFormato('a4')">
+                    Folha A4
+                </button>
+                <button type="button" id="btn-formato-80" class="btn btn-outline-secondary" onclick="definirFormato('80mm')">
+                    80mm
+                </button>
+            </div>
+            <button type="button" class="btn btn-sm btn-vinho" onclick="window.print()">
+                <i class="bi bi-printer me-1"></i>Imprimir / Salvar PDF
+            </button>
+        </div>
+    </div>
+
+    <div class="recibo-container">
+        <article class="recibo-folha">
+            <header class="recibo-cabecalho">
+                <div class="d-flex align-items-center gap-3">
+                    <img src="/static/img/logo.png" alt="{{ dados.empresa_nome }}" class="recibo-logo">
+                    <div>
+                        <h1 class="recibo-empresa">{{ dados.empresa_nome }}</h1>
+                        <div class="small text-muted">Lista de Produção · Pedidos a entregar</div>
+                    </div>
+                </div>
+                <div class="text-end">
+                    <div class="recibo-pedido-num">PRODUÇÃO</div>
+                    <div class="small text-muted">{{ dados.emitido_em | data_hora }}</div>
+                </div>
+            </header>
+
+            {% if dados.itens %}
+            <section class="recibo-meta producao-meta">
+                <div>
+                    <div class="recibo-meta-rotulo">Total a produzir</div>
+                    <div class="fw-bold">
+                        {{ dados.total_unidades }} {{ 'unidade' if dados.total_unidades == 1 else 'unidades' }}
+                    </div>
+                    <div class="small text-muted">
+                        {{ dados.total_produtos }} {{ 'produto distinto' if dados.total_produtos == 1 else 'produtos distintos' }}
+                    </div>
+                </div>
+                <div>
+                    <div class="recibo-meta-rotulo">Pedidos pendentes</div>
+                    <div class="fw-bold">
+                        {{ dados.total_pedidos }} {{ 'pedido' if dados.total_pedidos == 1 else 'pedidos' }}
+                    </div>
+                    <div class="small text-muted">Ativos · A entregar</div>
+                </div>
+                <div>
+                    <div class="recibo-meta-rotulo">Período dos pedidos</div>
+                    <div class="fw-semibold">
+                        {% if dados.data_mais_antiga and dados.data_mais_recente %}
+                            {% set d1 = dados.data_mais_antiga | data %}
+                            {% set d2 = dados.data_mais_recente | data %}
+                            {{ d1 if d1 == d2 else (d1 ~ ' a ' ~ d2) }}
+                        {% else %}
+                            —
+                        {% endif %}
+                    </div>
+                </div>
+            </section>
+
+            <table class="recibo-tabela producao-tabela">
+                <thead>
+                    <tr>
+                        <th style="width: 30px;" aria-label="Conferido"></th>
+                        <th>Perfume / Produto</th>
+                        <th class="num" style="width: 68px;">Qtd</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for it in dados.itens %}
+                    <tr>
+                        <td><span class="producao-check" aria-hidden="true"></span></td>
+                        <td>
+                            <div class="fw-semibold">
+                                {% if it.codigo %}<span class="text-muted">[{{ it.codigo }}]</span> {% endif %}{{ it.nome }}
+                            </div>
+                            {% if it.inspiracao %}
+                                <div class="producao-sub">Insp.: {{ it.inspiracao }}</div>
+                            {% endif %}
+                            <div class="producao-pedidos-ref recibo-col-ocultar-80mm">
+                                {% for ped in it.pedidos -%}
+                                    {{ ped.numero | pedido }} {{ ped.cliente_nome }}{% if ped.quantidade > 1 %} ({{ ped.quantidade }}×){% endif %}{% if not loop.last %} · {% endif %}
+                                {%- endfor %}
+                            </div>
+                        </td>
+                        <td class="num producao-qtd">{{ it.quantidade_total }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="2">Total de unidades a produzir</td>
+                        <td class="num producao-qtd">{{ dados.total_unidades }}</td>
+                    </tr>
+                </tfoot>
+            </table>
+
+            <section id="secao-por-pedido" class="recibo-secao">
+                <div class="recibo-secao-titulo">Separação por pedido ({{ dados.total_pedidos }})</div>
+                {% for ped in dados.pedidos %}
+                <div class="producao-pedido-bloco">
+                    <div class="producao-pedido-topo">
+                        <div>
+                            <span class="producao-check me-1" aria-hidden="true"></span>
+                            <strong>{{ ped.numero | pedido }}</strong>
+                            <span class="text-muted">· {{ ped.data_venda | data }}</span>
+                            <span class="fw-semibold ms-1">— {{ ped.cliente_nome }}</span>
+                        </div>
+                        <span class="small text-muted num">
+                            {{ ped.qtd_unidades }} {{ 'un.' if ped.qtd_unidades == 1 else 'uns.' }}
+                        </span>
+                    </div>
+                    <ul class="producao-pedido-itens">
+                        {% for item in ped.itens %}
+                        <li>
+                            <strong>{{ item.quantidade }}×</strong>
+                            {% if item.codigo %}<span class="text-muted">[{{ item.codigo }}]</span> {% endif %}{{ item.nome }}
+                            {% if item.inspiracao %}<span class="text-muted">({{ item.inspiracao }})</span>{% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% if ped.observacoes %}
+                        <div class="producao-pedido-obs">Obs.: {{ ped.observacoes }}</div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </section>
+            {% else %}
+            <div class="producao-vazio">
+                <i class="bi bi-check-circle fs-1 text-success d-block mb-2"></i>
+                <div class="fw-bold fs-5 text-dark mb-1">Nenhum perfume pendente de produção!</div>
+                <div class="small">Todos os pedidos ativos já foram marcados como entregues.</div>
+            </div>
+            {% endif %}
+
+            <footer class="recibo-rodape">
+                <div>{{ dados.empresa_nome }} · Lista de Produção</div>
+                <div class="mt-1">Emitido em {{ dados.emitido_em | data_hora }}</div>
+            </footer>
+        </article>
+    </div>
+
+    <script>
+        function definirFormato(formato) {
+            const eh80 = formato === '80mm';
+            document.body.classList.toggle('formato-80mm', eh80);
+            document.getElementById('btn-formato-a4').className = eh80 ? 'btn btn-outline-secondary' : 'btn btn-secondary active';
+            document.getElementById('btn-formato-80').className = eh80 ? 'btn btn-secondary active' : 'btn btn-outline-secondary';
+        }
+        function alternarPorPedido(mostrar) {
+            document.body.classList.toggle('ocultar-por-pedido', !mostrar);
+        }
+        {% if dados.itens %}
+        window.addEventListener('load', () => {
+            setTimeout(() => window.print(), 150);
+        });
+        {% endif %}
+    </script>
+</body>
+</html>
