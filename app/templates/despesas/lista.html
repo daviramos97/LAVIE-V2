@@ -91,43 +91,47 @@
         </div>
     {% endcall %}
 
-    <div id="lista-despesas-container" @change="if ($event.target.classList.contains('chk-despesa')) sincronizar()">
+    <div id="lista-despesas-container"
+         :class="{ 'lavie-com-barra-lote': selecionados.length > 0 }"
+         @change="if ($event.target.classList.contains('chk-despesa')) sincronizar()">
         {% include "despesas/_tabela.html" %}
     </div>
 
-    {# Barra flutuante de ações em lote #}
+    {# Barra flutuante de ações em lote (wrapper externo sem d-flex para respeitar x-show) #}
     <div x-show="selecionados.length > 0"
          x-cloak
-         class="position-fixed bottom-0 start-50 translate-middle-x mb-3 px-3 py-2 rounded-3 shadow-lg border bg-dark text-white d-flex flex-wrap align-items-center gap-2 no-print"
+         class="position-fixed bottom-0 start-50 translate-middle-x mb-3 no-print"
          style="z-index: 1045; max-width: 95vw;">
-        <span class="small fw-semibold">
-            <i class="bi bi-check2-square me-1"></i>
-            <span x-text="selecionados.length"></span> selecionada(s)
-        </span>
-        <span class="vr opacity-25 d-none d-md-inline"></span>
-        <input type="date"
-               x-model="pagoEm"
-               aria-label="Data de pagamento em lote"
-               class="form-control form-control-sm bg-body text-body"
-               style="width: 145px;">
-        <select x-model="contaId"
-                aria-label="Conta bancária para pagamento em lote"
-                class="form-select form-select-sm bg-body text-body"
-                style="width: 170px;">
-            <option value="">Sem conta específica</option>
-            {% for c in contas_ativas %}
-                <option value="{{ c.id }}">{{ c.nome }}</option>
-            {% endfor %}
-        </select>
-        <button type="button" class="btn btn-success btn-sm" @click="pagarLote()">
-            <i class="bi bi-check2-all me-1"></i>Pagar selecionadas
-        </button>
-        <button type="button" class="btn btn-danger btn-sm" @click="confirmarExcluirLote()">
-            <i class="bi bi-trash me-1"></i>Excluir selecionadas
-        </button>
-        <button type="button" class="btn btn-outline-light btn-sm" @click="limpar()" title="Limpar seleção">
-            <i class="bi bi-x-lg"></i>
-        </button>
+        <div class="px-3 py-2 rounded-3 shadow-lg border bg-dark text-white d-flex flex-wrap align-items-center gap-2">
+            <span class="small fw-semibold">
+                <i class="bi bi-check2-square me-1"></i>
+                <span x-text="selecionados.length"></span> selecionada(s)
+            </span>
+            <span class="vr opacity-25 d-none d-md-inline"></span>
+            <input type="date"
+                   x-model="pagoEm"
+                   aria-label="Data de pagamento em lote"
+                   class="form-control form-control-sm bg-body text-body"
+                   style="width: 145px;">
+            <select x-model="contaId"
+                    aria-label="Conta bancária para pagamento em lote"
+                    class="form-select form-select-sm bg-body text-body"
+                    style="width: 170px;">
+                <option value="">Sem conta específica</option>
+                {% for c in contas_ativas %}
+                    <option value="{{ c.id }}">{{ c.nome }}</option>
+                {% endfor %}
+            </select>
+            <button type="button" class="btn btn-success btn-sm" @click="pagarLote()">
+                <i class="bi bi-check2-all me-1"></i>Pagar selecionadas
+            </button>
+            <button type="button" class="btn btn-danger btn-sm" @click="confirmarExcluirLote()">
+                <i class="bi bi-trash me-1"></i>Excluir selecionadas
+            </button>
+            <button type="button" class="btn btn-outline-light btn-sm" @click="limpar()" title="Limpar seleção">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
     </div>
 </div>
 {% endblock %}

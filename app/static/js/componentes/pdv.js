@@ -67,7 +67,16 @@ document.addEventListener('alpine:init', () => {
             return this.produtos.filter((p) => partes.every((pt) => p._busca.includes(pt))).slice(0, 15);
         },
 
-        aoDigitarBusca() { this.buscaAberta = true; this.indiceBusca = 0; },
+        aoDigitarBusca() {
+            this.buscaAberta = norm(this.termoBusca).length > 0;
+            this.indiceBusca = 0;
+        },
+        aoFocarBusca() {
+            if (norm(this.termoBusca).length > 0) {
+                this.buscaAberta = true;
+                this.indiceBusca = 0;
+            }
+        },
         abrirBuscaSeHouver() { if (this.produtos.length > 0) { this.buscaAberta = true; this.indiceBusca = 0; } },
         fecharBusca() { this.buscaAberta = false; },
         limparBusca() { this.termoBusca = ''; this.buscaAberta = false; this.indiceBusca = 0; },
@@ -81,6 +90,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         confirmarBusca() {
+            if (!this.buscaAberta && !norm(this.termoBusca)) return;
             const lista = this.produtosFiltrados;
             if (lista.length === 0) return;
             const prod = lista[this.indiceBusca >= 0 && this.indiceBusca < lista.length ? this.indiceBusca : 0];

@@ -387,6 +387,11 @@ body.sidebar-recolhida .lavie-sidebar {
     border-color: var(--lavie-borda);
 }
 
+/* Espaço inferior extra quando a barra flutuante de ações em lote está visível */
+.lavie-com-barra-lote {
+    padding-bottom: 6rem;
+}
+
 /* Impressão base (@media print) */
 @media print {
     body { background: #FFFFFF !important; color: #000000 !important; }

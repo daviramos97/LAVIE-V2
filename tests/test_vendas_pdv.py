@@ -317,6 +317,8 @@ def test_rotas_pdv_calcular_finalizar_e_recibo(client_autenticado: TestClient, d
     assert "Ana Paula" in r_pdv.text
     assert "Nubank PJ" in r_pdv.text
     assert "F2" in r_pdv.text and "F4" in r_pdv.text
+    assert '@focus="aoFocarBusca()"' in r_pdv.text
+    assert '@click="abrirBuscaSeHouver()"' in r_pdv.text
 
     # GET /pdv/produtos.json (só ativos)
     r_prods = client_autenticado.get("/pdv/produtos.json")

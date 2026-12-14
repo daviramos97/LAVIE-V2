@@ -297,6 +297,11 @@ def test_rotas_despesas_htmx_e_sugerir_vencimento(client_autenticado: TestClient
     r = client_autenticado.get("/despesas")
     assert r.status_code == 200
     assert "Despesas" in r.text
+    assert "lavie-com-barra-lote" in r.text
+    # Garante que o wrapper com x-show da barra em lote não tem d-flex (!important do Bootstrap)
+    assert 'x-show="selecionados.length > 0"' in r.text
+    bloco_barra = r.text.split('x-show="selecionados.length > 0"', 1)[1].split(">", 1)[0]
+    assert "d-flex" not in bloco_barra
 
     # Sugerir vencimento via HTMX ao selecionar cartão
     r_venc = client_autenticado.get(

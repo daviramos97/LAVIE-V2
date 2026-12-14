@@ -225,16 +225,16 @@ def _calcular_frequencia(datas_iso: list[str]) -> str:
     datas_validas: list[date] = []
     for d in datas_iso:
         try:
-            datas_validas.append(date.fromisoformat(d[:10]))
-        except ValueError:
+            datas_validas.append(date.fromisoformat(str(d)[:10]))
+        except (ValueError, TypeError):
             continue
     if len(datas_validas) < 2:
         return f"{len(datas_iso)} compras"
-    datas_validas.sort()
-    dias_total = (datas_validas[-1] - datas_validas[0]).days
-    intervalo = round(dias_total / (len(datas_validas) - 1))
-    if intervalo <= 0:
+    datas_unicas = sorted(set(datas_validas))
+    if len(datas_unicas) < 2:
         return f"{len(datas_validas)} compras (mesmo dia)"
+    dias_total = (datas_unicas[-1] - datas_unicas[0]).days
+    intervalo = round(dias_total / (len(datas_unicas) - 1))
     if intervalo == 1:
         return "A cada 1 dia"
     return f"A cada {intervalo} dias"

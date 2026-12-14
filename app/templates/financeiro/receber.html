@@ -56,7 +56,9 @@
         </div>
     {% endcall %}
 
-    <div id="lista-parcelas-container" @change="if ($event.target.classList.contains('chk-parcela')) sincronizar()">
+    <div id="lista-parcelas-container"
+         :class="{ 'lavie-com-barra-lote': selecionados.length > 0 }"
+         @change="if ($event.target.classList.contains('chk-parcela')) sincronizar()">
         {% include "financeiro/_parcelas_tabela.html" %}
     </div>
 

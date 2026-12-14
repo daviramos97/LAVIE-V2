@@ -100,6 +100,24 @@ def test_clientes_validacao_busca_sem_acentos_agregados_e_fk(db: Session) -> Non
     assert det["ticket_medio_cent"] == 15000
     assert det["frequencia"] == "A cada 10 dias"
 
+    # Múltiplas compras no mesmo dia não devem reduzir artificialmente o intervalo médio
+    assert svc_clientes._calcular_frequencia([]) == "Sem compras"
+    assert svc_clientes._calcular_frequencia(["2026-10-01"]) == "1 compra"
+    assert svc_clientes._calcular_frequencia(["2026-10-01", "2026-10-01"]) == "2 compras (mesmo dia)"
+    assert svc_clientes._calcular_frequencia(["2026-10-01", "2026-10-01", "2026-10-02"]) == "A cada 1 dia"
+    assert (
+        svc_clientes._calcular_frequencia(
+            ["2025-02-23", "2025-02-23", "2025-02-23", "2025-03-24"]
+        )
+        == "A cada 29 dias"
+    )
+    assert (
+        svc_clientes._calcular_frequencia(
+            ["2023-03-19", "2023-03-19", "2023-09-04", "2023-09-04"]
+        )
+        == "A cada 169 dias"
+    )
+
     # Excluir bloqueado por vendas com mensagem amigável
     with pytest.raises(RegraNegocioError, match="Este cliente tem 2 vendas. Não é possível excluir."):
         svc_clientes.excluir(db, c1.id)
