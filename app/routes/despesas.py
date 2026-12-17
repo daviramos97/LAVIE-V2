@@ -9,8 +9,10 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.enums import FormaPagamento, TipoDespesa
+from app.enums import FormaPagamento, StatusDespesa, TipoDespesa
 from app.erros import RegraNegocioError
+from app.models import Parcela
+from app.routes._despesas_acoes import acoes_router
 from app.routes._despesas_aux import (
     OPCOES_STATUS_PAGAMENTO,
     OPCOES_TIPO_DESPESA,
@@ -37,15 +39,16 @@ from app.services.despesas import (
     criar_despesa,
     estornar_parcela_despesa,
     excluir_despesa,
-    excluir_despesas_em_lote,
     listar_despesas,
     obter_despesa_detalhada,
-    pagar_despesas_em_lote,
     pagar_parcela_despesa,
     pagar_todas_parcelas_despesa,
 )
+from app.services.parcelas import parse_valor_pago_opcional
 from app.util.datas import hoje
+from app.util.dinheiro import brl
 from app.web import (
+    acao_desfazer,
     adicionar_hx_trigger,
     fechar_modal,
     fechar_offcanvas,
@@ -250,46 +253,14 @@ async def criar_despesa_route(request: Request, db: Session = Depends(get_db)) -
     return fechar_modal(mensagem=msg, eventos={"atualizarLista": True})
 
 
-@router.post("/lote/pagar")
-async def pagar_lote_route(request: Request, db: Session = Depends(get_db)) -> Response:
-    form_multi = await request.form()
-    ids_raw = form_multi.getlist("despesa_ids")
-    ids = [int(x) for x in ids_raw if str(x).strip().isdigit()]
-    pago_em = str(form_multi.get("pago_em") or "").strip() or None
-    conta_id = parse_int_opcional(str(form_multi.get("conta_id") or ""))
-    try:
-        qtd_parcelas = pagar_despesas_em_lote(db, ids, pago_em=pago_em, conta_id=conta_id)
-    except RegraNegocioError as exc:
-        return erro_json_htmx(exc.mensagem)
-
-    resp = Response(status_code=200)
-    palavra = "parcela quitada" if qtd_parcelas == 1 else "parcelas quitadas"
-    toast(resp, f"{qtd_parcelas} {palavra} em lote com sucesso!", tipo="sucesso")
-    adicionar_hx_trigger(resp, "atualizarLista", True)
-    adicionar_hx_trigger(resp, "limparSelecaoDespesas", True)
-    return resp
-
-
-@router.post("/lote/excluir")
-async def excluir_lote_route(request: Request, db: Session = Depends(get_db)) -> Response:
-    form_multi = await request.form()
-    ids_raw = form_multi.getlist("despesa_ids")
-    ids = [int(x) for x in ids_raw if str(x).strip().isdigit()]
-    try:
-        qtd = excluir_despesas_em_lote(db, ids)
-    except RegraNegocioError as exc:
-        return erro_json_htmx(exc.mensagem)
-
-    resp = Response(status_code=200)
-    palavra = "despesa excluída" if qtd == 1 else "despesas excluídas"
-    toast(resp, f"{qtd} {palavra} com sucesso.", tipo="sucesso")
-    adicionar_hx_trigger(resp, "atualizarLista", True)
-    adicionar_hx_trigger(resp, "limparSelecaoDespesas", True)
-    return resp
+router.include_router(acoes_router)
 
 
 @router.get("/{despesa_id}/editar")
 def editar_despesa_modal(despesa_id: int, request: Request, db: Session = Depends(get_db)) -> Response:
+    det = obter_despesa_detalhada(db, despesa_id)
+    if det["despesa"].status == StatusDespesa.CANCELADA.value:
+        return erro_json_htmx("Despesa cancelada não pode ser editada. Reverta o cancelamento antes.")
     return render(request, "despesas/_form.html", contexto_form_edicao(db, despesa_id))
 
 
@@ -336,17 +307,24 @@ def pagar_parcela_route(
     request: Request,
     pago_em: str = Form(default=""),
     conta_id: str = Form(default=""),
+    valor_pago: str = Form(default=""),
     db: Session = Depends(get_db),
 ) -> Response:
+    antes = db.get(Parcela, parcela_id)
+    valor_anterior = int(antes.valor_cent) if antes is not None else None
     try:
+        valor_cent = parse_valor_pago_opcional(valor_pago)
         parcela = pagar_parcela_despesa(
-            db, despesa_id, parcela_id, pago_em=pago_em.strip() or None, conta_id=parse_int_opcional(conta_id)
+            db, despesa_id, parcela_id, pago_em=pago_em.strip() or None,
+            conta_id=parse_int_opcional(conta_id), valor_cent=valor_cent,
         )
     except RegraNegocioError as exc:
         return erro_json_htmx(exc.mensagem)
 
     resp = render_detalhe_com_linha(request, db, despesa_id, incluir_linha_oob=True)
-    toast(resp, f"Parcela {parcela.numero}/{parcela.total_parcelas} marcada como paga!", tipo="sucesso")
+    dados_undo = {"valor_anterior_cent": str(valor_anterior)} if valor_anterior is not None and valor_anterior != parcela.valor_cent else None
+    acao = acao_desfazer(f"/despesas/{despesa_id}/parcelas/{parcela_id}/estornar", dados=dados_undo, offcanvas=f"/despesas/{despesa_id}")
+    toast(resp, f"Parcela {parcela.numero}/{parcela.total_parcelas} paga ({brl(parcela.valor_cent)})!", tipo="sucesso", acao=acao)
     adicionar_hx_trigger(resp, "atualizarLista", True)
     return resp
 
@@ -356,10 +334,12 @@ def estornar_parcela_route(
     despesa_id: int,
     parcela_id: int,
     request: Request,
+    valor_anterior_cent: str = Form(default=""),
     db: Session = Depends(get_db),
 ) -> Response:
+    val_ant = int(valor_anterior_cent) if valor_anterior_cent.strip().isdigit() else None
     try:
-        parcela = estornar_parcela_despesa(db, despesa_id, parcela_id)
+        parcela = estornar_parcela_despesa(db, despesa_id, parcela_id, valor_cent=val_ant)
     except RegraNegocioError as exc:
         return erro_json_htmx(exc.mensagem)
 
@@ -387,7 +367,8 @@ def pagar_tudo_route(
     resp = render_detalhe_com_linha(request, db, despesa_id, incluir_linha_oob=True)
     qtd = len(pagas)
     msg = "Despesa quitada!" if qtd == 1 else f"{qtd} parcelas quitadas com sucesso!"
-    toast(resp, msg, tipo="sucesso")
+    acao = acao_desfazer("/despesas/lote/estornar", dados={"parcela_ids": [str(p.id) for p in pagas]})
+    toast(resp, msg, tipo="sucesso", acao=acao)
     adicionar_hx_trigger(resp, "atualizarLista", True)
     return resp
 

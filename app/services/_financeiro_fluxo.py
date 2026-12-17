@@ -9,7 +9,7 @@ from typing import Any
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
-from app.enums import StatusParcela, StatusVenda
+from app.enums import StatusDespesa, StatusParcela, StatusVenda
 from app.models import (
     CategoriaDespesa,
     Cliente,
@@ -51,6 +51,7 @@ def _query_movimentos_parcelas(status: str) -> Any:
         .where(
             Parcela.status == status,
             or_(Parcela.venda_id.is_(None), Venda.status != StatusVenda.CANCELADA.value),
+            or_(Parcela.despesa_id.is_(None), Despesa.status != StatusDespesa.CANCELADA.value),
         )
     )
 

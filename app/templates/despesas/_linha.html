@@ -1,8 +1,9 @@
 {% from "_macros.html" import badge_status %}
 {% set d = item.despesa %}
 {% set sit = item.situacao %}
+{% set cancelada = (d.status == 'CANCELADA') %}
 
-<tr id="despesa-linha-{{ d.id }}"{% if oob %} hx-swap-oob="outerHTML:#despesa-linha-{{ d.id }}"{% endif %}>
+<tr id="despesa-linha-{{ d.id }}"{% if oob %} hx-swap-oob="outerHTML:#despesa-linha-{{ d.id }}"{% endif %} class="{% if cancelada %}linha-inativa{% endif %}">
     <td>
         <input type="checkbox"
                class="form-check-input chk-despesa"
@@ -14,7 +15,7 @@
     <td>
         <div class="d-flex align-items-center gap-2 flex-wrap">
             <button type="button"
-                    class="btn btn-link p-0 text-start fw-semibold text-decoration-none link-body-emphasis"
+                    class="btn btn-link p-0 text-start fw-semibold text-decoration-none link-body-emphasis{% if cancelada %} text-decoration-line-through{% endif %}"
                     hx-get="/despesas/{{ d.id }}"
                     hx-target="#offcanvas-conteudo">
                 {{ item.favorecido_nome }}
@@ -37,14 +38,18 @@
         {% endif %}
     </td>
     <td class="small text-nowrap">
-        <div>{{ sit.qtd_pagas }}/{{ sit.qtd_parcelas }} paga(s)</div>
-        {% if sit.proximo_vencimento %}
-            <div class="{{ 'text-danger fw-semibold' if sit.status_exibicao == 'ATRASADO' else 'text-muted' }}">
-                Venc. {{ sit.proximo_vencimento | data }}
-            </div>
+        {% if cancelada %}
+            <span class="text-muted">Parcelas canceladas</span>
+        {% else %}
+            <div>{{ sit.qtd_pagas }}/{{ sit.qtd_parcelas }} paga(s)</div>
+            {% if sit.proximo_vencimento %}
+                <div class="{{ 'text-danger fw-semibold' if sit.status_exibicao == 'ATRASADO' else 'text-muted' }}">
+                    Venc. {{ sit.proximo_vencimento | data }}
+                </div>
+            {% endif %}
         {% endif %}
     </td>
-    <td class="num fw-semibold text-nowrap">{{ d.valor_cent | brl }}</td>
+    <td class="num fw-semibold text-nowrap{% if cancelada %} text-decoration-line-through text-muted{% endif %}">{{ d.valor_cent | brl }}</td>
     <td class="text-center">{{ badge_status(sit.status_exibicao) }}</td>
     <td class="text-end text-nowrap">
         <div class="btn-group btn-group-sm">
@@ -55,13 +60,15 @@
                     hx-target="#offcanvas-conteudo">
                 <i class="bi bi-eye"></i>
             </button>
-            <button type="button"
-                    class="btn btn-outline-secondary"
-                    title="Editar despesa"
-                    hx-get="/despesas/{{ d.id }}/editar"
-                    hx-target="#modal-conteudo">
-                <i class="bi bi-pencil"></i>
-            </button>
+            {% if not cancelada %}
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        title="Editar despesa"
+                        hx-get="/despesas/{{ d.id }}/editar"
+                        hx-target="#modal-conteudo">
+                    <i class="bi bi-pencil"></i>
+                </button>
+            {% endif %}
         </div>
     </td>
 </tr>

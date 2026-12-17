@@ -9,14 +9,18 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.db import transacao
-from app.enums import FormaPagamento, StatusParcela, TipoDespesa
+from app.enums import FormaPagamento, StatusDespesa, StatusParcela, TipoDespesa
 from app.erros import NaoEncontradoError, RegraNegocioError
 from app.models import Despesa, FechamentoComissao, Parcela, Venda
 from app.services._despesas_aux import (
+    cancelar_despesa,
+    cancelar_despesas_em_lote,
     criar_despesa_fixa,
     normalizar_data_pagamento,
     reconciliar_parcelas_despesa,
     resolver_primeiro_vencimento,
+    reverter_cancelamento_despesa,
+    reverter_despesas_em_lote,
     validar_referencias,
 )
 from app.services._despesas_consulta import (
@@ -34,6 +38,7 @@ from app.services._despesas_modelos import (
 )
 from app.services.fornecedores import resolver_fornecedor
 from app.services.parcelas import (
+    atualizar_conta_despesas,
     estornar_pagamento,
     gerar_parcelas,
     marcar_paga,
@@ -48,6 +53,8 @@ __all__ = [
     "DespesasFiltro",
     "ResumoDespesas",
     "atualizar_despesa",
+    "cancelar_despesa",
+    "cancelar_despesas_em_lote",
     "criar_despesa",
     "estornar_parcela_despesa",
     "excluir_despesa",
@@ -59,6 +66,8 @@ __all__ = [
     "pagar_despesas_em_lote",
     "pagar_parcela_despesa",
     "pagar_todas_parcelas_despesa",
+    "reverter_cancelamento_despesa",
+    "reverter_despesas_em_lote",
 ]
 
 
@@ -139,6 +148,10 @@ def atualizar_despesa(
 ) -> Despesa:
     """Atualiza despesa preservando parcelas pagas; bloqueia valor/vendedor em COMISSAO."""
     despesa = carregar_despesa_completa(db, despesa_id)
+    if despesa.status == StatusDespesa.CANCELADA.value:
+        raise RegraNegocioError(
+            "Despesa cancelada não pode ser editada. Reverta o cancelamento antes."
+        )
     campos = dados.model_fields_set
 
     if despesa.tipo == TipoDespesa.COMISSAO.value:
@@ -192,6 +205,7 @@ def atualizar_despesa(
             fornecedor = resolver_fornecedor(db, dados.fornecedor_id, dados.fornecedor_nome)
             despesa.fornecedor_id = fornecedor.id
 
+        conta_alterada = "conta_id" in campos and conta_id != despesa.conta_id
         despesa.data_compra = data_compra
         despesa.categoria_id = categoria_id
         despesa.descricao = descricao_nova
@@ -215,6 +229,12 @@ def atualizar_despesa(
                 despesa.tipo = (
                     TipoDespesa.PARCELADA.value if total_parcelas > 1 else TipoDespesa.UNICA.value
                 )
+        if "conta_id" in campos and conta_id is not None and cartao_id is None:
+            todas_parcs = list(db.execute(select(Parcela).where(Parcela.despesa_id == despesa.id)).scalars())
+            unica = len(todas_parcs) == 1
+            for p in todas_parcs:
+                if p.status == StatusParcela.PAGO.value and (p.conta_id is None or (unica and conta_alterada)):
+                    p.conta_id = conta_id
         db.flush()
 
     db.expire_all()
@@ -255,22 +275,35 @@ def pagar_parcela_despesa(
     *,
     pago_em: date | str | None = None,
     conta_id: int | None = None,
+    valor_cent: int | None = None,
 ) -> Parcela:
-    if db.get(Despesa, despesa_id) is None:
+    despesa = db.get(Despesa, despesa_id)
+    if despesa is None:
         raise NaoEncontradoError("Despesa não encontrada.")
+    if despesa.status == StatusDespesa.CANCELADA.value:
+        raise RegraNegocioError("Não é possível pagar parcelas de uma despesa cancelada.")
     parcela = db.get(Parcela, parcela_id)
     if parcela is None or parcela.despesa_id != despesa_id:
         raise NaoEncontradoError("Parcela não encontrada nesta despesa.")
-    return marcar_paga(db, parcela_id, pago_em=pago_em, conta_id=conta_id)
+    return marcar_paga(db, parcela_id, pago_em=pago_em, conta_id=conta_id, valor_cent=valor_cent)
 
 
-def estornar_parcela_despesa(db: Session, despesa_id: int, parcela_id: int) -> Parcela:
-    if db.get(Despesa, despesa_id) is None:
+def estornar_parcela_despesa(
+    db: Session,
+    despesa_id: int,
+    parcela_id: int,
+    *,
+    valor_cent: int | None = None,
+) -> Parcela:
+    despesa = db.get(Despesa, despesa_id)
+    if despesa is None:
         raise NaoEncontradoError("Despesa não encontrada.")
+    if despesa.status == StatusDespesa.CANCELADA.value:
+        raise RegraNegocioError("Não é possível estornar parcelas de uma despesa cancelada.")
     parcela = db.get(Parcela, parcela_id)
     if parcela is None or parcela.despesa_id != despesa_id:
         raise NaoEncontradoError("Parcela não encontrada nesta despesa.")
-    return estornar_pagamento(db, parcela_id)
+    return estornar_pagamento(db, parcela_id, valor_cent=valor_cent)
 
 
 def pagar_todas_parcelas_despesa(
@@ -281,6 +314,8 @@ def pagar_todas_parcelas_despesa(
     conta_id: int | None = None,
 ) -> list[Parcela]:
     despesa = carregar_despesa_completa(db, despesa_id)
+    if despesa.status == StatusDespesa.CANCELADA.value:
+        raise RegraNegocioError("Não é possível quitar uma despesa cancelada.")
     pendentes = [p.id for p in despesa.parcelas if p.status == StatusParcela.PENDENTE.value]
     if not pendentes:
         raise RegraNegocioError("Esta despesa não possui parcelas pendentes.")
@@ -316,12 +351,13 @@ def pagar_despesas_em_lote(
             ).scalars()
         )
         if not pendentes:
-            raise RegraNegocioError("As despesas selecionadas já estão totalmente pagas.")
+            raise RegraNegocioError("As despesas selecionadas não possuem parcelas pendentes.")
 
         for parc in pendentes:
             parc.status = StatusParcela.PAGO.value
             parc.pago_em = data_pagamento
             parc.conta_id = conta_id
+        atualizar_conta_despesas(db, {p.despesa_id for p in pendentes if p.despesa_id is not None}, conta_id)
         db.flush()
 
     return len(pendentes)

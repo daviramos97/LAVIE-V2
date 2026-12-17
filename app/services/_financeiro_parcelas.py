@@ -9,7 +9,7 @@ from typing import Any
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.enums import StatusParcela, StatusVenda
+from app.enums import StatusDespesa, StatusParcela, StatusVenda
 from app.models import (
     CartaoCredito,
     CategoriaDespesa,
@@ -189,6 +189,7 @@ def contas_a_pagar(
         .where(
             Parcela.despesa_id.is_not(None),
             Parcela.status != StatusParcela.CANCELADO.value,
+            Despesa.status != StatusDespesa.CANCELADA.value,
         )
     )
 

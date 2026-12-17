@@ -67,6 +67,26 @@
                 });
             },
 
+            confirmarCancelarLote() {
+                if (!this.selecionados.length || !window.LaVie) return;
+                const qtd = this.selecionados.length;
+                const ids = [...this.selecionados];
+                window.LaVie.confirmar({
+                    titulo: `Cancelar ${qtd} despesa(s)?`,
+                    texto: this.temComissao
+                        ? 'A seleção inclui despesa(s) de comissão. O sistema recusa cancelar comissões — desmarque-as ou reabra o fechamento de comissão.'
+                        : `Os valores serão isentados das somas e os registros serão mantidos no histórico (despesas fixas não serão relançadas automaticamente).`,
+                    textoBotao: 'Cancelar selecionadas',
+                    aoConfirmar: () => {
+                        if (!window.htmx) return;
+                        window.htmx.ajax('POST', '/despesas/lote/cancelar', {
+                            swap: 'none',
+                            values: { despesa_ids: ids },
+                        });
+                    },
+                });
+            },
+
             confirmarExcluirLote() {
                 if (!this.selecionados.length || !window.LaVie) return;
                 const qtd = this.selecionados.length;

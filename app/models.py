@@ -227,6 +227,8 @@ class Despesa(Base):
         Text, nullable=False, default=agora, server_default=_DEFAULT_CRIADO_EM
     )
     atualizado_em: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="ATIVA")
+    cancelada_em: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     parcelas: Mapped[list[Parcela]] = relationship(
         back_populates="despesa", passive_deletes=True

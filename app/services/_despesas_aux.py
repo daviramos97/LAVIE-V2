@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Sequence
 
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.orm import selectinload, Session
 
 from app.db import transacao
-from app.enums import FormaPagamento, StatusParcela
-from app.erros import RegraNegocioError
+from app.enums import FormaPagamento, StatusDespesa, StatusParcela, TipoDespesa
+from app.erros import NaoEncontradoError, RegraNegocioError
 from app.models import (
     CartaoCredito,
     CategoriaDespesa,
@@ -17,12 +19,13 @@ from app.models import (
     Despesa,
     Parcela,
 )
+from app.services._despesas_consulta import carregar_despesa_completa
 from app.services._despesas_modelos import DespesaEntrada
 from app.services.cartoes import primeiro_vencimento_cartao
 from app.services.custos_fixos import gerar_para_custo_na_transacao, validar_competencia
 from app.services.fornecedores import resolver_fornecedor
 from app.services.parcelas import ParcelaItem, gerar_parcelas, validar_parcelas
-from app.util.datas import competencia as extrair_competencia, hoje
+from app.util.datas import agora, competencia as extrair_competencia, hoje
 from app.util.dinheiro import brl
 
 
@@ -184,3 +187,125 @@ def reconciliar_parcelas_despesa(
         p.numero = idx
         p.total_parcelas = len(todas)
     return len(todas)
+
+
+def cancelar_despesa(db: Session, despesa_id: int) -> Despesa:
+    """Cancela despesa ativa: mantém o registro no histórico e cancela todas as parcelas."""
+    despesa = carregar_despesa_completa(db, despesa_id)
+    if despesa.status == StatusDespesa.CANCELADA.value:
+        raise RegraNegocioError("Esta despesa já está cancelada.")
+    if despesa.tipo == TipoDespesa.COMISSAO.value:
+        raise RegraNegocioError(
+            "Despesas de comissão não podem ser canceladas. Reabra o fechamento de comissão."
+        )
+
+    with transacao(db):
+        momento = agora()
+        despesa.status = StatusDespesa.CANCELADA.value
+        despesa.cancelada_em = momento
+        despesa.atualizado_em = momento
+        for parc in despesa.parcelas:
+            parc.status = StatusParcela.CANCELADO.value
+            parc.pago_em = None
+            parc.conta_id = None
+        db.flush()
+
+    db.expire_all()
+    db.refresh(despesa)
+    return despesa
+
+
+def reverter_cancelamento_despesa(db: Session, despesa_id: int) -> Despesa:
+    """Reativa uma despesa cancelada, reabrindo suas parcelas como PENDENTE."""
+    despesa = carregar_despesa_completa(db, despesa_id)
+    if despesa.status != StatusDespesa.CANCELADA.value:
+        raise RegraNegocioError("Esta despesa não está cancelada.")
+
+    with transacao(db):
+        despesa.status = StatusDespesa.ATIVA.value
+        despesa.cancelada_em = None
+        despesa.atualizado_em = agora()
+        for parc in despesa.parcelas:
+            parc.status = StatusParcela.PENDENTE.value
+            parc.pago_em = None
+            parc.conta_id = None
+        db.flush()
+
+    db.expire_all()
+    db.refresh(despesa)
+    return despesa
+
+
+def cancelar_despesas_em_lote(db: Session, despesa_ids: Sequence[int]) -> int:
+    """Cancela várias despesas ativas em uma transação, recusando incluir COMISSAO."""
+    ids_unicos = list(dict.fromkeys(int(did) for did in despesa_ids))
+    if not ids_unicos:
+        raise RegraNegocioError("Selecione ao menos uma despesa para cancelar em lote.")
+
+    with transacao(db):
+        despesas = list(
+            db.execute(
+                select(Despesa)
+                .options(selectinload(Despesa.parcelas))
+                .where(Despesa.id.in_(ids_unicos))
+            ).scalars()
+        )
+        mapa = {d.id: d for d in despesas}
+        faltando = [did for did in ids_unicos if did not in mapa]
+        if faltando:
+            raise NaoEncontradoError(f"Despesa não encontrada (ID {faltando[0]}).")
+
+        if any(d.tipo == TipoDespesa.COMISSAO.value for d in despesas):
+            raise RegraNegocioError(
+                "Despesas de comissão não podem ser canceladas. Reabra o fechamento de comissão."
+            )
+
+        ativas = [d for d in despesas if d.status != StatusDespesa.CANCELADA.value]
+        if not ativas:
+            raise RegraNegocioError("As despesas selecionadas já estão canceladas.")
+
+        momento = agora()
+        for desp in ativas:
+            desp.status = StatusDespesa.CANCELADA.value
+            desp.cancelada_em = momento
+            desp.atualizado_em = momento
+            for parc in desp.parcelas:
+                parc.status = StatusParcela.CANCELADO.value
+                parc.pago_em = None
+                parc.conta_id = None
+        db.flush()
+
+    db.expire_all()
+    return len(ativas)
+
+
+def reverter_despesas_em_lote(db: Session, despesa_ids: Sequence[int]) -> int:
+    """Reativa várias despesas canceladas em uma transação (usado ao desfazer lote)."""
+    ids_unicos = list(dict.fromkeys(int(did) for did in despesa_ids))
+    if not ids_unicos:
+        raise RegraNegocioError("Nenhuma despesa informada para reativar.")
+
+    with transacao(db):
+        canceladas = list(
+            db.execute(
+                select(Despesa)
+                .options(selectinload(Despesa.parcelas))
+                .where(Despesa.id.in_(ids_unicos), Despesa.status == StatusDespesa.CANCELADA.value)
+            ).scalars()
+        )
+        if not canceladas:
+            raise RegraNegocioError("As despesas selecionadas não estão mais canceladas.")
+
+        momento = agora()
+        for desp in canceladas:
+            desp.status = StatusDespesa.ATIVA.value
+            desp.cancelada_em = None
+            desp.atualizado_em = momento
+            for parc in desp.parcelas:
+                parc.status = StatusParcela.PENDENTE.value
+                parc.pago_em = None
+                parc.conta_id = None
+        db.flush()
+
+    db.expire_all()
+    return len(canceladas)

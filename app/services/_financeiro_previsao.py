@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.enums import StatusParcela, StatusVenda
+from app.enums import StatusDespesa, StatusParcela, StatusVenda
 from app.models import (
     CartaoCredito,
     CategoriaDespesa,
@@ -61,7 +61,11 @@ def previsao_mensal(
         .outerjoin(Vendedor, Vendedor.id == Despesa.vendedor_id)
         .outerjoin(CategoriaDespesa, CategoriaDespesa.id == Despesa.categoria_id)
         .outerjoin(CartaoCredito, CartaoCredito.id == Despesa.cartao_id)
-        .where(Parcela.despesa_id.is_not(None), Parcela.status == StatusParcela.PENDENTE.value)
+        .where(
+            Parcela.despesa_id.is_not(None),
+            Parcela.status == StatusParcela.PENDENTE.value,
+            Despesa.status != StatusDespesa.CANCELADA.value,
+        )
         .order_by(Parcela.vencimento.asc(), Parcela.id.asc())
     ).all()
 

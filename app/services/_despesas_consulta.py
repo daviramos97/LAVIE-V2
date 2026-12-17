@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.enums import StatusPagamento, TipoDespesa
+from app.enums import StatusDespesa, StatusPagamento, TipoDespesa
 from app.erros import NaoEncontradoError
 from app.models import (
     CartaoCredito,
@@ -84,7 +84,12 @@ def _aplicar_filtros(stmt: Any, f: DespesasFiltro, hoje_iso: str) -> Any:
             vw_situacao_despesa.c.proximo_vencimento.is_not(None),
             vw_situacao_despesa.c.proximo_vencimento < hoje_iso,
         )
-    elif st in (StatusPagamento.PENDENTE.value, StatusPagamento.PARCIAL.value, StatusPagamento.PAGO.value):
+    elif st in (
+        StatusPagamento.PENDENTE.value,
+        StatusPagamento.PARCIAL.value,
+        StatusPagamento.PAGO.value,
+        StatusPagamento.CANCELADO.value,
+    ):
         stmt = stmt.where(vw_situacao_despesa.c.status_pagamento == st)
 
     if f.categoria_id is not None:
@@ -170,6 +175,7 @@ def listar_despesas(
 
     stmt_resumo = (
         select(
+            Despesa.status,
             Despesa.valor_cent,
             vw_situacao_despesa.c.pago_cent,
             vw_situacao_despesa.c.aberto_cent,
@@ -183,19 +189,28 @@ def listar_despesas(
     )
     linhas_resumo = db.execute(_aplicar_filtros(stmt_resumo, f, hoje_iso)).all()
 
+    inclui_canceladas = (f.status_pagamento or "").strip().upper() == StatusPagamento.CANCELADO.value
+    total_ativas = 0
+    total_canceladas = 0
     soma_valor = 0
     soma_pago = 0
     soma_aberto = 0
     soma_atrasado = 0
     qtd_atrasadas = 0
     for lr in linhas_resumo:
-        soma_valor += int(lr.valor_cent or 0)
-        soma_pago += int(lr.pago_cent or 0)
-        aberto = int(lr.aberto_cent or 0)
-        soma_aberto += aberto
-        if status_pagamento_exibicao(lr.status_pagamento, lr.proximo_vencimento, data_ref=ref) == "ATRASADO":
-            soma_atrasado += aberto
-            qtd_atrasadas += 1
+        eh_canc = lr.status == StatusDespesa.CANCELADA.value
+        if eh_canc:
+            total_canceladas += 1
+        else:
+            total_ativas += 1
+        if inclui_canceladas or not eh_canc:
+            soma_valor += int(lr.valor_cent or 0)
+            soma_pago += int(lr.pago_cent or 0)
+            aberto = int(lr.aberto_cent or 0)
+            soma_aberto += aberto
+            if status_pagamento_exibicao(lr.status_pagamento, lr.proximo_vencimento, data_ref=ref) == "ATRASADO":
+                soma_atrasado += aberto
+                qtd_atrasadas += 1
 
     resumo = ResumoDespesas(
         total_despesas=len(linhas_resumo),
@@ -204,6 +219,9 @@ def listar_despesas(
         soma_aberto_cent=soma_aberto,
         soma_atrasado_cent=soma_atrasado,
         qtd_atrasadas=qtd_atrasadas,
+        total_ativas=total_ativas,
+        total_canceladas=total_canceladas,
+        inclui_canceladas=inclui_canceladas,
     )
 
     stmt_pagina = (
@@ -280,14 +298,15 @@ def obter_despesa_detalhada(
     sit_row = db.execute(
         select(vw_situacao_despesa).where(vw_situacao_despesa.c.despesa_id == despesa.id)
     ).mappings().one_or_none()
+    eh_canc = despesa.status == StatusDespesa.CANCELADA.value
     situacao = dict(sit_row) if sit_row else {
         "despesa_id": despesa.id,
         "qtd_parcelas": len(parcelas),
         "qtd_pagas": 0,
         "pago_cent": 0,
-        "aberto_cent": despesa.valor_cent,
+        "aberto_cent": 0 if eh_canc else despesa.valor_cent,
         "proximo_vencimento": None,
-        "status_pagamento": StatusPagamento.PENDENTE.value,
+        "status_pagamento": StatusPagamento.CANCELADO.value if eh_canc else StatusPagamento.PENDENTE.value,
     }
     situacao["status_exibicao"] = status_pagamento_exibicao(
         situacao["status_pagamento"], situacao.get("proximo_vencimento"), data_ref=ref

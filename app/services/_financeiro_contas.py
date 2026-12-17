@@ -10,7 +10,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db import transacao
-from app.enums import StatusPagamento, StatusParcela, StatusVenda
+from app.enums import StatusDespesa, StatusPagamento, StatusParcela, StatusVenda
 from app.erros import NaoEncontradoError, RegraNegocioError
 from app.models import (
     CartaoCredito,
@@ -129,6 +129,7 @@ def extrato_conta(
             Parcela.conta_id == conta_id,
             Parcela.status == StatusParcela.PAGO.value,
             or_(Parcela.venda_id.is_(None), Venda.status != StatusVenda.CANCELADA.value),
+            or_(Parcela.despesa_id.is_(None), Despesa.status != StatusDespesa.CANCELADA.value),
         )
     )
     if conta.saldo_inicial_em:
@@ -218,6 +219,7 @@ def resumo_cartoes_aberto(db: Session) -> dict[int, int]:
         .join(Parcela, Parcela.despesa_id == Despesa.id)
         .where(
             Despesa.cartao_id.is_not(None),
+            Despesa.status != StatusDespesa.CANCELADA.value,
             Parcela.status == StatusParcela.PENDENTE.value,
         )
         .group_by(Despesa.cartao_id)
@@ -259,6 +261,7 @@ def faturas_cartao(
         .outerjoin(ContaBancaria, ContaBancaria.id == Parcela.conta_id)
         .where(
             Despesa.cartao_id == cartao_id,
+            Despesa.status != StatusDespesa.CANCELADA.value,
             Parcela.status != StatusParcela.CANCELADO.value,
         )
         .order_by(Parcela.vencimento.desc(), Despesa.data_compra.asc(), Parcela.id.asc())
@@ -367,6 +370,7 @@ def pagar_fatura(
                 .join(Despesa, Despesa.id == Parcela.despesa_id)
                 .where(
                     Despesa.cartao_id == cartao_id,
+                    Despesa.status != StatusDespesa.CANCELADA.value,
                     Parcela.vencimento == venc_iso,
                     Parcela.status == StatusParcela.PENDENTE.value,
                 )

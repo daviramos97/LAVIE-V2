@@ -10,7 +10,7 @@ from typing import Any
 from sqlalchemy import String, cast, exists, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.enums import StatusEntrega, StatusVenda
+from app.enums import StatusDespesa, StatusEntrega, StatusVenda
 from app.erros import NaoEncontradoError
 from app.models import Cliente, Config, ContaBancaria, Despesa, Produto, Venda, VendaItem, Vendedor, vw_situacao_venda
 from app.services._vendas_aux import carregar_situacao_venda, carregar_venda_completa
@@ -331,7 +331,11 @@ def obter_venda_detalhada(db: Session, venda_id: int) -> dict[str, Any]:
     cfg_empresa = db.get(Config, "empresa_nome")
     base_comissao_cent = venda.subtotal_cent - venda.desconto_cent
     taxa_despesa = db.get(Despesa, venda.taxa_despesa_id) if venda.taxa_despesa_id else None
-    taxa_cent = int(taxa_despesa.valor_cent) if taxa_despesa is not None else 0
+    taxa_cent = (
+        int(taxa_despesa.valor_cent)
+        if taxa_despesa is not None and taxa_despesa.status == StatusDespesa.ATIVA.value
+        else 0
+    )
 
     return {
         "venda": venda,

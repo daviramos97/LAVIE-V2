@@ -6,15 +6,15 @@ from datetime import date
 from typing import Sequence
 
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.db import transacao
-from app.enums import FormaPagamento, StatusPagamento, StatusParcela
+from app.enums import FormaPagamento, StatusDespesa, StatusPagamento, StatusParcela, TipoDespesa
 from app.erros import NaoEncontradoError, RegraNegocioError
-from app.models import ContaBancaria, Parcela
-from app.util.datas import add_meses, formatar_pedido, hoje
-from app.util.dinheiro import brl, ratear
+from app.models import ContaBancaria, Despesa, Parcela, Venda
+from app.util.datas import add_meses, agora, formatar_pedido, hoje
+from app.util.dinheiro import brl, para_centavos, ratear
 
 
 class ParcelaItem(BaseModel):
@@ -138,32 +138,95 @@ def _validar_conta_opcional(db: Session, conta_id: int | None) -> int | None:
     return conta.id
 
 
+def atualizar_conta_despesas(db: Session, despesa_ids: set[int], conta_id: int | None) -> None:
+    """Propaga a conta usada no pagamento para despesas sem cartão vinculado."""
+    if conta_id is None or not despesa_ids:
+        return
+    db.execute(
+        update(Despesa)
+        .where(Despesa.id.in_(despesa_ids), Despesa.cartao_id.is_(None))
+        .values(conta_id=conta_id, atualizado_em=agora())
+    )
+
+
+def parse_valor_pago_opcional(valor: str | None) -> int | None:
+    """Converte texto monetário opcional de pagamento em centavos (ou None se vazio)."""
+    texto = (valor or "").strip()
+    if not texto:
+        return None
+    try:
+        cent = para_centavos(texto)
+    except ValueError as exc:
+        raise RegraNegocioError("Informe um valor pago válido.", campo="valor_pago") from exc
+    if cent < 0:
+        raise RegraNegocioError("O valor pago não pode ser negativo.", campo="valor_pago")
+    return cent
+
+
 def marcar_paga(
     db: Session,
     parcela_id: int,
     pago_em: date | str | None = None,
     conta_id: int | None = None,
+    valor_cent: int | None = None,
 ) -> Parcela:
-    """Marca uma parcela como PAGO na data informada (padrão hoje)."""
+    """Marca uma parcela como PAGO na data informada (padrão hoje).
+
+    Para parcelas de despesa (exceto COMISSAO), permite informar `valor_cent` real
+    (juros, multa ou desconto), ajustando proporcionalmente `despesas.valor_cent`.
+    """
     parcela = db.get(Parcela, parcela_id)
     if parcela is None:
         raise NaoEncontradoError("Parcela não encontrada.")
     if parcela.status == StatusParcela.CANCELADO.value:
         raise RegraNegocioError("Não é possível marcar como paga uma parcela cancelada.")
+    if valor_cent is not None and (
+        not isinstance(valor_cent, int) or isinstance(valor_cent, bool) or valor_cent < 0
+    ):
+        raise RegraNegocioError("O valor pago deve ser maior ou igual a zero.", campo="valor_pago")
 
     data_pagamento = _normalizar_data_iso(pago_em, campo="pago_em", padrao=hoje()).isoformat()
     conta_validada = _validar_conta_opcional(db, conta_id)
 
     with transacao(db):
+        if valor_cent is not None and valor_cent != parcela.valor_cent:
+            if parcela.despesa_id is None:
+                raise RegraNegocioError(
+                    "Não é possível alterar o valor ao receber uma parcela de venda. Edite o pedido.",
+                    campo="valor_pago",
+                )
+            despesa = db.get(Despesa, parcela.despesa_id)
+            if despesa is None:
+                raise NaoEncontradoError("Despesa não encontrada.")
+            if despesa.status == StatusDespesa.CANCELADA.value:
+                raise RegraNegocioError("Não é possível pagar parcelas de uma despesa cancelada.")
+            if despesa.tipo == TipoDespesa.COMISSAO.value:
+                raise RegraNegocioError(
+                    "Não é possível alterar o valor de uma despesa de comissão ao pagar. "
+                    "Reabra o fechamento de comissão.",
+                    campo="valor_pago",
+                )
+            diferenca = valor_cent - int(parcela.valor_cent)
+            parcela.valor_cent = valor_cent
+            despesa.valor_cent = int(despesa.valor_cent) + diferenca
+            despesa.atualizado_em = agora()
+
         parcela.status = StatusParcela.PAGO.value
         parcela.pago_em = data_pagamento
         parcela.conta_id = conta_validada
+        if parcela.despesa_id is not None:
+            atualizar_conta_despesas(db, {parcela.despesa_id}, conta_validada)
         db.flush()
 
     return parcela
 
 
-def estornar_pagamento(db: Session, parcela_id: int) -> Parcela:
+def estornar_pagamento(
+    db: Session,
+    parcela_id: int,
+    *,
+    valor_cent: int | None = None,
+) -> Parcela:
     """Estorna o pagamento de uma parcela, retornando-a para PENDENTE."""
     parcela = db.get(Parcela, parcela_id)
     if parcela is None:
@@ -174,12 +237,59 @@ def estornar_pagamento(db: Session, parcela_id: int) -> Parcela:
         raise RegraNegocioError("Esta parcela não está marcada como paga.")
 
     with transacao(db):
+        if (
+            valor_cent is not None
+            and isinstance(valor_cent, int)
+            and not isinstance(valor_cent, bool)
+            and valor_cent >= 0
+            and parcela.despesa_id is not None
+            and valor_cent != parcela.valor_cent
+        ):
+            despesa = db.get(Despesa, parcela.despesa_id)
+            if despesa is not None and despesa.tipo != TipoDespesa.COMISSAO.value:
+                despesa.valor_cent = int(despesa.valor_cent) + (valor_cent - int(parcela.valor_cent))
+                despesa.atualizado_em = agora()
+                parcela.valor_cent = valor_cent
         parcela.status = StatusParcela.PENDENTE.value
         parcela.pago_em = None
         parcela.conta_id = None
         db.flush()
 
     return parcela
+
+
+def estornar_em_lote(db: Session, parcela_ids: Sequence[int]) -> int:
+    """Estorna várias parcelas pagas em uma única transação (usado ao desfazer lote)."""
+    ids_unicos = list(dict.fromkeys(int(pid) for pid in parcela_ids))
+    if not ids_unicos:
+        raise RegraNegocioError("Nenhuma parcela informada para estornar.")
+
+    with transacao(db):
+        parcelas = list(
+            db.execute(
+                select(Parcela).where(
+                    Parcela.id.in_(ids_unicos),
+                    Parcela.status == StatusParcela.PAGO.value,
+                )
+            ).scalars()
+        )
+        if not parcelas:
+            raise RegraNegocioError("As parcelas selecionadas não estão mais marcadas como pagas.")
+        venda_ids = {p.venda_id for p in parcelas if p.venda_id is not None}
+        if venda_ids:
+            travada = db.execute(
+                select(Venda.id).where(Venda.id.in_(venda_ids), Venda.fechamento_comissao_id.is_not(None))
+            ).first()
+            if travada is not None:
+                raise RegraNegocioError(
+                    "Não é possível estornar parcela de venda já incluída em fechamento de comissão."
+                )
+        for parcela in parcelas:
+            parcela.status = StatusParcela.PENDENTE.value
+            parcela.pago_em = None
+            parcela.conta_id = None
+        db.flush()
+    return len(parcelas)
 
 
 def pagar_em_lote(
@@ -217,6 +327,8 @@ def pagar_em_lote(
             parcela.pago_em = data_pagamento
             parcela.conta_id = conta_validada
 
+        desp_ids = {p.despesa_id for p in ordenadas if p.despesa_id is not None}
+        atualizar_conta_despesas(db, desp_ids, conta_validada)
         db.flush()
 
     return ordenadas

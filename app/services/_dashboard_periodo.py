@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.enums import StatusParcela, StatusVenda
+from app.enums import StatusDespesa, StatusParcela, StatusVenda
 from app.models import Despesa, Parcela, Venda
 from app.util.datas import add_meses, hoje, ultimo_dia_do_mes
 
@@ -76,7 +76,9 @@ def _intervalo_tudo(db: Session | None, ref: date) -> tuple[date, date]:
             Venda.status == StatusVenda.ATIVA.value
         )
     ).scalar_one()
-    min_desp = db.execute(select(func.min(Despesa.data_compra))).scalar_one()
+    min_desp = db.execute(
+        select(func.min(Despesa.data_compra)).where(Despesa.status == StatusDespesa.ATIVA.value)
+    ).scalar_one()
     min_pago = db.execute(
         select(func.min(Parcela.pago_em)).where(Parcela.status == StatusParcela.PAGO.value)
     ).scalar_one()
@@ -86,7 +88,9 @@ def _intervalo_tudo(db: Session | None, ref: date) -> tuple[date, date]:
             Venda.status == StatusVenda.ATIVA.value
         )
     ).scalar_one()
-    max_desp = db.execute(select(func.max(Despesa.data_compra))).scalar_one()
+    max_desp = db.execute(
+        select(func.max(Despesa.data_compra)).where(Despesa.status == StatusDespesa.ATIVA.value)
+    ).scalar_one()
     max_pago = db.execute(
         select(func.max(Parcela.pago_em)).where(Parcela.status == StatusParcela.PAGO.value)
     ).scalar_one()

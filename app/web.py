@@ -182,13 +182,39 @@ def render(
     return resp
 
 
-def toast(response: Response, mensagem: str, tipo: str = "sucesso") -> Response:
+def acao_desfazer(
+    url: str,
+    *,
+    dados: dict[str, Any] | None = None,
+    offcanvas: str | None = None,
+    rotulo: str = "Desfazer",
+) -> dict[str, Any]:
+    """Monta payload de ação rápida (ex.: botão Desfazer) para o toast."""
+    acao: dict[str, Any] = {"rotulo": rotulo, "url": url, "metodo": "POST"}
+    if dados:
+        acao["dados"] = dados
+    if offcanvas:
+        acao["offcanvas"] = offcanvas
+    return acao
+
+
+def toast(
+    response: Response,
+    mensagem: str,
+    tipo: str = "sucesso",
+    *,
+    duracao: int | None = None,
+    acao: dict[str, Any] | None = None,
+) -> Response:
     """Adiciona evento de toast no header HX-Trigger."""
-    return adicionar_hx_trigger(
-        response,
-        "mostrarToast",
-        {"mensagem": mensagem, "tipo": tipo},
-    )
+    payload: dict[str, Any] = {"mensagem": mensagem, "tipo": tipo}
+    if duracao is not None:
+        payload["duracao"] = int(duracao)
+    elif acao is not None:
+        payload["duracao"] = 5000
+    if acao is not None:
+        payload["acao"] = acao
+    return adicionar_hx_trigger(response, "mostrarToast", payload)
 
 
 def fechar_modal(
@@ -196,12 +222,15 @@ def fechar_modal(
     mensagem: str | None = None,
     tipo: str = "sucesso",
     eventos: dict[str, Any] | None = None,
+    *,
+    duracao: int | None = None,
+    acao: dict[str, Any] | None = None,
 ) -> Response:
     """Anexa header HX-Trigger para fechar o modal principal (e exibir toast opcional)."""
     resp = response if response is not None else Response(status_code=200)
     adicionar_hx_trigger(resp, "fecharModal", True)
     if mensagem:
-        toast(resp, mensagem, tipo=tipo)
+        toast(resp, mensagem, tipo=tipo, duracao=duracao, acao=acao)
     if eventos:
         for nome_ev, valor_ev in eventos.items():
             adicionar_hx_trigger(resp, nome_ev, valor_ev)

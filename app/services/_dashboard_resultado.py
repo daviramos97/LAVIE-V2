@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
-from app.enums import StatusParcela, StatusVenda
+from app.enums import StatusDespesa, StatusParcela, StatusVenda
 from app.models import Despesa, Parcela, Produto, Venda, VendaItem
 from app.services._dashboard_periodo import (
     cent_para_reais,
@@ -85,7 +85,9 @@ def _dre_competencia(db: Session, ini_iso: str, fim_iso: str) -> tuple[dict[str,
     desp = int(
         db.execute(
             select(func.coalesce(func.sum(Despesa.valor_cent), 0)).where(
-                Despesa.data_compra >= ini_iso, Despesa.data_compra <= fim_iso
+                Despesa.status == StatusDespesa.ATIVA.value,
+                Despesa.data_compra >= ini_iso,
+                Despesa.data_compra <= fim_iso,
             )
         ).scalar_one()
         or 0
@@ -123,9 +125,12 @@ def _dre_caixa(db: Session, ini_iso: str, fim_iso: str) -> tuple[dict[str, Any],
     ).one()
     desp = int(
         db.execute(
-            select(func.coalesce(func.sum(Parcela.valor_cent), 0)).where(
+            select(func.coalesce(func.sum(Parcela.valor_cent), 0))
+            .join(Despesa, Despesa.id == Parcela.despesa_id)
+            .where(
                 Parcela.despesa_id.is_not(None),
                 Parcela.status == StatusParcela.PAGO.value,
+                Despesa.status == StatusDespesa.ATIVA.value,
                 Parcela.pago_em >= ini_iso,
                 Parcela.pago_em <= fim_iso,
             )

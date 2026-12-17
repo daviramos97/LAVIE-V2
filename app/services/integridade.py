@@ -204,9 +204,12 @@ def _checar_consistencia_cancelamento(conn: sqlite3.Connection) -> ItemVerificac
         "ORDER BY v.id, p.numero"
     ).fetchall()
     despesas_err = conn.execute(
-        "SELECT p.id AS parcela_id, p.despesa_id, p.numero AS parcela_num "
+        "SELECT p.id AS parcela_id, p.despesa_id, p.numero AS parcela_num, "
+        "       p.status AS parcela_status, d.status AS despesa_status "
         "FROM parcelas p "
-        "WHERE p.despesa_id IS NOT NULL AND p.status = 'CANCELADO' "
+        "JOIN despesas d ON d.id = p.despesa_id "
+        "WHERE (d.status = 'ATIVA' AND p.status = 'CANCELADO') "
+        "   OR (d.status = 'CANCELADA' AND p.status <> 'CANCELADO') "
         "ORDER BY p.despesa_id, p.numero"
     ).fetchall()
 
@@ -221,15 +224,16 @@ def _checar_consistencia_cancelamento(conn: sqlite3.Connection) -> ItemVerificac
     ]
     restante = max(0, _MAX_DETALHES - len(detalhes))
     detalhes.extend(
-        f"Despesa #{r['despesa_id']} possui parcela #{r['parcela_num']} com status CANCELADO"
+        f"Despesa #{r['despesa_id']} ({r['despesa_status']}) possui "
+        f"parcela #{r['parcela_num']} com status {r['parcela_status']}"
         for r in despesas_err[:restante]
     )
     return ItemVerificacao(
         codigo="consistencia_cancelamento",
-        titulo="Consistência de parcelas canceladas vs vendas ativas/canceladas",
+        titulo="Consistência de parcelas canceladas vs vendas e despesas ativas/canceladas",
         ok=ok,
         resumo=(
-            "Nenhuma parcela CANCELADO em venda ativa (nem parcela ativa em venda cancelada)."
+            "Nenhuma parcela CANCELADO em registro ativo (nem parcela ativa em registro cancelado)."
             if ok
             else f"{total_erros} parcela(s) com status incompatível."
         ),

@@ -60,10 +60,12 @@
         info:    { classe: 'text-bg-info',    icone: 'bi-info-circle-fill' },
     };
 
-    function mostrarToast(mensagem, tipo) {
+    function mostrarToast(mensagem, tipo, opcoes) {
         const container = document.getElementById('container-toasts');
         if (!container || !mensagem) return;
         const estilo = ESTILOS_TOAST[tipo] || ESTILOS_TOAST.sucesso;
+        const fundoClaro = (tipo === 'aviso' || tipo === 'info');
+        const cfg = opcoes || {};
 
         const el = document.createElement('div');
         el.className = 'toast align-items-center border-0 ' + estilo.classe;
@@ -75,7 +77,7 @@
         corpo.className = 'd-flex align-items-center';
 
         const texto = document.createElement('div');
-        texto.className = 'toast-body d-flex align-items-center gap-2';
+        texto.className = 'toast-body d-flex align-items-center gap-2 flex-grow-1';
         const icone = document.createElement('i');
         icone.className = 'bi ' + estilo.icone;
         const span = document.createElement('span');
@@ -83,18 +85,46 @@
         texto.appendChild(icone);
         texto.appendChild(span);
 
+        const delay = Number(cfg.duracao) > 0 ? Number(cfg.duracao) : 5000;
+        const instancia = bootstrap.Toast.getOrCreateInstance(el, { delay });
+        corpo.appendChild(texto);
+
+        if (cfg.acao && cfg.acao.url) {
+            const btnAcao = document.createElement('button');
+            btnAcao.type = 'button';
+            btnAcao.className = 'btn btn-sm py-0 px-2 fw-semibold ms-1 flex-shrink-0 ' +
+                (fundoClaro ? 'btn-outline-dark' : 'btn-outline-light');
+            btnAcao.textContent = String(cfg.acao.rotulo || 'Desfazer');
+            btnAcao.addEventListener('click', () => {
+                btnAcao.disabled = true;
+                instancia.hide();
+                if (!window.htmx) return;
+                const offEl = document.getElementById('offcanvas-principal');
+                const painel = offEl && offEl.classList.contains('show')
+                    ? document.querySelector('#offcanvas-conteudo [data-offcanvas-url]')
+                    : null;
+                const usarOff = Boolean(
+                    cfg.acao.offcanvas && painel && painel.getAttribute('data-offcanvas-url') === cfg.acao.offcanvas
+                );
+                window.htmx.ajax(cfg.acao.metodo || 'POST', cfg.acao.url, {
+                    target: usarOff ? '#offcanvas-conteudo' : undefined,
+                    swap: usarOff ? 'innerHTML' : 'none',
+                    values: cfg.acao.dados || undefined,
+                });
+            }, { once: true });
+            corpo.appendChild(btnAcao);
+        }
+
         const fechar = document.createElement('button');
         fechar.type = 'button';
-        fechar.className = 'btn-close me-2 m-auto' + (tipo === 'aviso' || tipo === 'info' ? '' : ' btn-close-white');
+        fechar.className = 'btn-close me-2 ms-2 m-auto' + (fundoClaro ? '' : ' btn-close-white');
         fechar.setAttribute('data-bs-dismiss', 'toast');
         fechar.setAttribute('aria-label', 'Fechar');
 
-        corpo.appendChild(texto);
         corpo.appendChild(fechar);
         el.appendChild(corpo);
         container.appendChild(el);
 
-        const instancia = bootstrap.Toast.getOrCreateInstance(el, { delay: 4500 });
         el.addEventListener('hidden.bs.toast', () => el.remove(), { once: true });
         instancia.show();
     }
@@ -122,7 +152,12 @@
         if (!detalhe) return null;
         if (typeof detalhe === 'string') return { mensagem: detalhe, tipo: 'sucesso' };
         if (typeof detalhe.mensagem === 'string') {
-            return { mensagem: detalhe.mensagem, tipo: detalhe.tipo || 'sucesso' };
+            return {
+                mensagem: detalhe.mensagem,
+                tipo: detalhe.tipo || 'sucesso',
+                duracao: detalhe.duracao,
+                acao: detalhe.acao,
+            };
         }
         return null;
     }
@@ -202,11 +237,11 @@
     // Ouvintes de eventos HX-Trigger (servidor -> interface)
     document.body.addEventListener('mostrarToast', (ev) => {
         const info = extrairMensagemToast(ev.detail);
-        if (info) mostrarToast(info.mensagem, info.tipo);
+        if (info) mostrarToast(info.mensagem, info.tipo, info);
     });
     document.body.addEventListener('toast', (ev) => {
         const info = extrairMensagemToast(ev.detail);
-        if (info) mostrarToast(info.mensagem, info.tipo);
+        if (info) mostrarToast(info.mensagem, info.tipo, info);
     });
     document.body.addEventListener('abrirModal', () => abrirModal());
     document.body.addEventListener('fecharModal', () => fecharModal());

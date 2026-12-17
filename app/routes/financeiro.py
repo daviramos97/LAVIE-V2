@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
+from app.enums import TipoDespesa
 from app.erros import NaoEncontradoError, RegraNegocioError
 from app.models import CartaoCredito, ContaBancaria, Despesa, Parcela
 from app.services import custos_fixos as svc_fixos
@@ -16,7 +17,9 @@ from app.services import financeiro as svc_fin
 from app.services import parcelas as svc_parc
 from app.services._validacao import LIMITE_PADRAO
 from app.util.datas import hoje
+from app.util.dinheiro import brl
 from app.web import (
+    acao_desfazer,
     adicionar_hx_trigger,
     fechar_modal,
     render,
@@ -226,22 +229,26 @@ def _sugerir_conta_parcela(db: Session, parcela: Parcela) -> int | None:
     return None
 
 
+def _pode_alterar_valor_parcela(db: Session, parcela: Parcela) -> bool:
+    if parcela.despesa_id is None:
+        return False
+    desp = db.get(Despesa, parcela.despesa_id)
+    return desp is not None and desp.tipo != TipoDespesa.COMISSAO.value
+
+
 @router.get("/parcelas/{parcela_id}/pagar")
-def modal_pagar_parcela(
-    request: Request,
-    parcela_id: int,
-    db: Session = Depends(get_db),
-) -> Response:
+def modal_pagar_parcela(request: Request, parcela_id: int, db: Session = Depends(get_db)) -> Response:
     parcela = db.get(Parcela, parcela_id)
     if parcela is None:
         raise NaoEncontradoError("Parcela não encontrada.")
-    eh_receber = parcela.venda_id is not None
     return render(
         request,
         "financeiro/_modal_pagar_parcela.html",
         {
             "parcela": parcela,
-            "eh_receber": eh_receber,
+            "eh_receber": parcela.venda_id is not None,
+            "pode_alterar_valor": _pode_alterar_valor_parcela(db, parcela),
+            "valor_pago": brl(parcela.valor_cent),
             "pago_em": hoje().isoformat(),
             "conta_id": _sugerir_conta_parcela(db, parcela),
             "contas_ativas": _contas_opcoes(db),
@@ -256,11 +263,17 @@ def confirmar_pagar_parcela(
     parcela_id: int,
     pago_em: str = Form(default=""),
     conta_id: str = Form(default=""),
+    valor_pago: str = Form(default=""),
     db: Session = Depends(get_db),
 ) -> Response:
     cid = _int_opcional(conta_id)
+    antes = db.get(Parcela, parcela_id)
+    val_ant = int(antes.valor_cent) if antes is not None else None
     try:
-        parcela = svc_parc.marcar_paga(db, parcela_id, pago_em=pago_em or None, conta_id=cid)
+        valor_cent = svc_parc.parse_valor_pago_opcional(valor_pago)
+        parcela = svc_parc.marcar_paga(
+            db, parcela_id, pago_em=pago_em or None, conta_id=cid, valor_cent=valor_cent
+        )
     except RegraNegocioError as exc:
         parcela_atual = db.get(Parcela, parcela_id)
         if parcela_atual is None:
@@ -271,6 +284,8 @@ def confirmar_pagar_parcela(
             {
                 "parcela": parcela_atual,
                 "eh_receber": parcela_atual.venda_id is not None,
+                "pode_alterar_valor": _pode_alterar_valor_parcela(db, parcela_atual),
+                "valor_pago": valor_pago or brl(parcela_atual.valor_cent),
                 "pago_em": pago_em or hoje().isoformat(),
                 "conta_id": cid,
                 "contas_ativas": _contas_opcoes(db),
@@ -279,16 +294,23 @@ def confirmar_pagar_parcela(
             mensagem_toast=exc.mensagem,
         )
 
-    msg = "Recebimento registrado!" if parcela.venda_id else "Pagamento registrado!"
+    msg = "Recebimento registrado!" if parcela.venda_id else f"Pagamento registrado ({brl(parcela.valor_cent)})!"
+    dados_undo = {"valor_anterior_cent": str(val_ant)} if val_ant is not None and val_ant != parcela.valor_cent else None
+    acao = acao_desfazer(f"/financeiro/parcelas/{parcela_id}/estornar", dados=dados_undo)
     return fechar_modal(
-        mensagem=msg,
+        mensagem=msg, acao=acao,
         eventos={"atualizarLista": True, "atualizarPrevisao": True, "atualizarOffcanvas": True},
     )
 
 
 @router.post("/parcelas/{parcela_id}/estornar")
-def estornar_parcela_route(parcela_id: int, db: Session = Depends(get_db)) -> Response:
-    svc_parc.estornar_pagamento(db, parcela_id)
+def estornar_parcela_route(
+    parcela_id: int,
+    valor_anterior_cent: str = Form(default=""),
+    db: Session = Depends(get_db),
+) -> Response:
+    val_ant = int(valor_anterior_cent) if valor_anterior_cent.strip().isdigit() else None
+    svc_parc.estornar_pagamento(db, parcela_id, valor_cent=val_ant)
     resp = Response(status_code=200)
     toast(resp, "Pagamento estornado. Parcela voltou para pendente.", tipo="aviso")
     adicionar_hx_trigger(resp, "atualizarLista", True)
@@ -311,7 +333,8 @@ def pagar_parcelas_lote_route(
         conta_id=_int_opcional(conta_id),
     )
     resp = Response(status_code=200)
-    toast(resp, f"{len(atualizadas)} parcela(s) marcada(s) como paga(s)!", tipo="sucesso")
+    acao = acao_desfazer("/despesas/lote/estornar", dados={"parcela_ids": [str(p.id) for p in atualizadas]})
+    toast(resp, f"{len(atualizadas)} parcela(s) marcada(s) como paga(s)!", tipo="sucesso", acao=acao)
     adicionar_hx_trigger(resp, "atualizarLista", True)
     adicionar_hx_trigger(resp, "atualizarPrevisao", True)
     adicionar_hx_trigger(resp, "atualizarOffcanvas", True)

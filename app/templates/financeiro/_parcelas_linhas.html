@@ -7,6 +7,11 @@
                 <input type="checkbox"
                        class="form-check-input chk-parcela"
                        value="{{ item.id }}"
+                       {% if item.origem == 'DESPESA' %}
+                           data-despesa-id="{{ item.despesa_id }}"
+                           data-despesa-tipo="{{ item.despesa_tipo }}"
+                           data-total-parcelas="{{ item.total_parcelas }}"
+                       {% endif %}
                        aria-label="Selecionar parcela {{ item.descricao }}">
             {% else %}
                 <span class="text-muted small">—</span>

@@ -25,7 +25,7 @@ from app.services.vendas import (
 )
 from app.util.datas import formatar_pedido
 from app.util.dinheiro import brl
-from app.web import adicionar_hx_trigger, fechar_modal, fechar_offcanvas, render, resposta_erro_formulario, toast
+from app.web import acao_desfazer, adicionar_hx_trigger, fechar_modal, fechar_offcanvas, render, resposta_erro_formulario, toast
 
 router = APIRouter(prefix="/pedidos", tags=["pedidos"])
 
@@ -236,7 +236,8 @@ def pagar_parcela_route(
 
     resp = render_detalhe_com_linha(request, db, venda_id, incluir_linha_oob=True)
     adicionar_hx_trigger(resp, "atualizarLista", True)
-    return toast(resp, f"Parcela {parcela.numero}/{parcela.total_parcelas} marcada como paga!", tipo="sucesso")
+    acao = acao_desfazer(f"/pedidos/{venda_id}/parcelas/{parcela_id}/estornar", offcanvas=f"/pedidos/{venda_id}")
+    return toast(resp, f"Parcela {parcela.numero}/{parcela.total_parcelas} marcada como paga!", tipo="sucesso", acao=acao)
 
 
 @router.post("/{venda_id}/parcelas/{parcela_id}/estornar")
@@ -278,7 +279,8 @@ def pagar_tudo_route(
     adicionar_hx_trigger(resp, "atualizarLista", True)
     qtd = len(pagas)
     msg = "Pedido quitado!" if qtd == 1 else f"{qtd} parcelas quitadas com sucesso!"
-    return toast(resp, msg, tipo="sucesso")
+    acao = acao_desfazer("/despesas/lote/estornar", dados={"parcela_ids": [str(p.id) for p in pagas]})
+    return toast(resp, msg, tipo="sucesso", acao=acao)
 
 
 @router.post("/{venda_id}/cancelar")
@@ -289,7 +291,8 @@ def cancelar_pedido_route(venda_id: int, request: Request, db: Session = Depends
         return erro_json_htmx(exc.mensagem)
 
     resp = render_detalhe_com_linha(request, db, venda_id, incluir_linha_oob=True)
-    toast(resp, f"Pedido {formatar_pedido(venda.numero)} cancelado e estoque estornado.", tipo="aviso")
+    acao = acao_desfazer(f"/pedidos/{venda_id}/reverter", offcanvas=f"/pedidos/{venda_id}")
+    toast(resp, f"Pedido {formatar_pedido(venda.numero)} cancelado e estoque estornado.", tipo="aviso", acao=acao)
     adicionar_hx_trigger(resp, "atualizarLista", True)
     return resp
 

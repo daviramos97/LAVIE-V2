@@ -6,11 +6,11 @@ from dataclasses import dataclass
 from typing import Any
 
 from pydantic import BaseModel, field_validator
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db import transacao
-from app.enums import StatusPagamento
+from app.enums import StatusDespesa, StatusPagamento
 from app.erros import NaoEncontradoError, RegraNegocioError
 from app.models import CategoriaDespesa, CustoFixo, Despesa, Fornecedor, vw_situacao_despesa
 from app.services._validacao import (
@@ -100,7 +100,10 @@ def listar(
             func.count(Despesa.id).label("qtd_despesas"),
             func.coalesce(func.sum(Despesa.valor_cent), 0).label("total_comprado_cent"),
         )
-        .outerjoin(Despesa, Despesa.fornecedor_id == Fornecedor.id)
+        .outerjoin(
+            Despesa,
+            and_(Despesa.fornecedor_id == Fornecedor.id, Despesa.status == StatusDespesa.ATIVA.value),
+        )
         .group_by(Fornecedor.id)
     )
     stmt = _aplicar_filtros_fornecedor(stmt, f)
@@ -249,7 +252,8 @@ def obter_detalhe(db: Session, fornecedor_id: int) -> dict[str, Any]:
     fornecedor = obter(db, fornecedor_id)
     totais = db.execute(
         select(func.count(Despesa.id), func.coalesce(func.sum(Despesa.valor_cent), 0)).where(
-            Despesa.fornecedor_id == fornecedor_id
+            Despesa.fornecedor_id == fornecedor_id,
+            Despesa.status == StatusDespesa.ATIVA.value,
         )
     ).one()
     despesas, total_despesas = listar_despesas_fornecedor(

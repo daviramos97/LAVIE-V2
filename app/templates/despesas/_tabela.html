@@ -1,12 +1,16 @@
 {% from "_macros.html" import cartao_kpi, estado_vazio %}
 
+{% set sub_total = (
+    resumo.total_despesas ~ ' cancelada(s) (valor isentado)' if resumo.inclui_canceladas
+    else (resumo.total_ativas ~ ' ativa(s) · ' ~ resumo.total_canceladas ~ ' cancelada(s) fora da soma' if resumo.total_canceladas > 0 else resumo.total_despesas ~ ' despesa(s)')
+) %}
 <div class="row g-3 mb-3">
     <div class="col-12 col-md-4">
         {{ cartao_kpi(
             'Total filtrado',
             resumo.soma_valor_cent | brl,
             icone='bi-wallet2',
-            subtitulo=resumo.total_despesas ~ ' despesa(s)'
+            subtitulo=sub_total
         ) }}
     </div>
     <div class="col-6 col-md-4">

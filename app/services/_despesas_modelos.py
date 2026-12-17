@@ -185,7 +185,7 @@ class DespesasFiltro:
     busca: str = ""
     inicio: str = ""
     fim: str = ""
-    status_pagamento: str = "TODOS"  # TODOS | PENDENTE | PARCIAL | PAGO | ATRASADO
+    status_pagamento: str = "TODOS"  # TODOS | PENDENTE | PARCIAL | PAGO | ATRASADO | CANCELADO
     categoria_id: int | None = None
     tipo: str = "TODOS"  # TODOS | UNICA | PARCELADA | FIXA | COMISSAO
     fornecedor_id: int | None = None
@@ -200,3 +200,6 @@ class ResumoDespesas:
     soma_aberto_cent: int
     soma_atrasado_cent: int
     qtd_atrasadas: int
+    total_ativas: int = 0
+    total_canceladas: int = 0
+    inclui_canceladas: bool = False

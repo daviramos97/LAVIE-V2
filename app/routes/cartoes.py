@@ -15,7 +15,7 @@ from app.services import contas as svc_contas
 from app.services import financeiro as svc_fin
 from app.services._validacao import LIMITE_PADRAO, extrair_erros_pydantic
 from app.util.datas import hoje
-from app.web import adicionar_hx_trigger, fechar_modal, render, resposta_erro_formulario, toast
+from app.web import acao_desfazer, adicionar_hx_trigger, fechar_modal, render, resposta_erro_formulario, toast
 
 router = APIRouter(prefix="/financeiro/cartoes", tags=["cartoes"])
 
@@ -278,6 +278,7 @@ def confirmar_pagar_fatura(
 
     return fechar_modal(
         mensagem=f"Fatura paga! {len(pagas)} parcela(s) quitada(s).",
+        acao=acao_desfazer("/despesas/lote/estornar", dados={"parcela_ids": [str(p.id) for p in pagas]}),
         eventos={
             "atualizarLista": True,
             "atualizarFaturas": True,

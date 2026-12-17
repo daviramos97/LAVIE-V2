@@ -23,6 +23,7 @@ OPCOES_STATUS_PAGAMENTO: list[tuple[str, str]] = [
     ("PARCIAL", "Parcial"),
     ("PAGO", "Pago"),
     ("ATRASADO", "Atrasado"),
+    ("CANCELADO", "Cancelado"),
 ]
 
 OPCOES_TIPO_DESPESA: list[tuple[str, str]] = [

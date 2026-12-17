@@ -35,6 +35,11 @@ class StatusVenda(StrEnum):
     CANCELADA = "CANCELADA"
 
 
+class StatusDespesa(StrEnum):
+    ATIVA = "ATIVA"
+    CANCELADA = "CANCELADA"
+
+
 class StatusEntrega(StrEnum):
     A_ENTREGAR = "A_ENTREGAR"
     ENTREGUE = "ENTREGUE"
@@ -95,6 +100,10 @@ ROTULOS: dict[type[StrEnum], dict[StrEnum, str]] = {
     StatusVenda: {
         StatusVenda.ATIVA: "Ativa",
         StatusVenda.CANCELADA: "Cancelada",
+    },
+    StatusDespesa: {
+        StatusDespesa.ATIVA: "Ativa",
+        StatusDespesa.CANCELADA: "Cancelada",
     },
     StatusEntrega: {
         StatusEntrega.A_ENTREGAR: "A entregar",

@@ -1,3 +1,4 @@
+{% from "_macros.html" import campo_dinheiro %}
 <div class="modal-header" data-modal-tamanho="modal-md">
     <h5 class="modal-title fw-bold texto-vinho">
         <i class="bi bi-check2-circle me-2"></i>
@@ -19,10 +20,25 @@
                     <div class="small text-muted">Parcela {{ parcela.numero }}/{{ parcela.total_parcelas }}</div>
                     <div class="small text-muted">Vencimento: <strong>{{ parcela.vencimento | data }}</strong></div>
                 </div>
-                <div class="fs-4 fw-bold num {{ 'text-success' if eh_receber else 'text-danger' }}">
-                    {{ parcela.valor_cent | brl }}
+                <div class="text-end">
+                    {% if pode_alterar_valor %}
+                        <div class="small text-muted">Valor previsto</div>
+                    {% endif %}
+                    <div class="fs-4 fw-bold num {{ 'text-success' if eh_receber else 'text-danger' }}">
+                        {{ parcela.valor_cent | brl }}
+                    </div>
                 </div>
             </div>
+
+            {% if pode_alterar_valor %}
+                {{ campo_dinheiro(
+                    'valor_pago',
+                    'Valor real pago',
+                    valor=valor_pago,
+                    required=True,
+                    ajuda='Altere se houve juros, multa ou desconto. O total da despesa será ajustado automaticamente.'
+                ) }}
+            {% endif %}
 
             <div class="mb-3">
                 <label for="campo-pago-em" class="form-label fw-medium">

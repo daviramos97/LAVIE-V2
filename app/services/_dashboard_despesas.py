@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
-from app.enums import StatusParcela, TipoDespesa
+from app.enums import StatusDespesa, StatusParcela, TipoDespesa
 from app.models import (
     CategoriaDespesa,
     Despesa,
@@ -31,7 +31,11 @@ def _resumo_despesas_periodo(db: Session, d_ini: date, d_fim: date) -> tuple[int
             func.count(Despesa.id),
         )
         .outerjoin(vw_situacao_despesa, vw_situacao_despesa.c.despesa_id == Despesa.id)
-        .where(Despesa.data_compra >= d_ini.isoformat(), Despesa.data_compra <= d_fim.isoformat())
+        .where(
+            Despesa.status == StatusDespesa.ATIVA.value,
+            Despesa.data_compra >= d_ini.isoformat(),
+            Despesa.data_compra <= d_fim.isoformat(),
+        )
     ).one()
     return int(row[0] or 0), int(row[1] or 0), int(row[2] or 0), int(row[3] or 0)
 
@@ -41,7 +45,12 @@ def _rankings_despesas(db: Session, d_ini: date, d_fim: date, total_cent: int) -
     forn = db.execute(
         select(Fornecedor.id, Fornecedor.nome, func.count(Despesa.id).label("qtd"), func.coalesce(func.sum(Despesa.valor_cent), 0).label("total"))
         .join(Fornecedor, Fornecedor.id == Despesa.fornecedor_id)
-        .where(Despesa.data_compra >= ini_iso, Despesa.data_compra <= fim_iso, Despesa.tipo != TipoDespesa.COMISSAO.value)
+        .where(
+            Despesa.status == StatusDespesa.ATIVA.value,
+            Despesa.data_compra >= ini_iso,
+            Despesa.data_compra <= fim_iso,
+            Despesa.tipo != TipoDespesa.COMISSAO.value,
+        )
         .group_by(Fornecedor.id, Fornecedor.nome)
         .order_by(desc("total"), Fornecedor.nome.asc())
         .limit(5)
@@ -50,7 +59,11 @@ def _rankings_despesas(db: Session, d_ini: date, d_fim: date, total_cent: int) -
     cats = db.execute(
         select(Despesa.categoria_id, nome_cat.label("nome"), func.count(Despesa.id).label("qtd"), func.coalesce(func.sum(Despesa.valor_cent), 0).label("total"))
         .outerjoin(CategoriaDespesa, CategoriaDespesa.id == Despesa.categoria_id)
-        .where(Despesa.data_compra >= ini_iso, Despesa.data_compra <= fim_iso)
+        .where(
+            Despesa.status == StatusDespesa.ATIVA.value,
+            Despesa.data_compra >= ini_iso,
+            Despesa.data_compra <= fim_iso,
+        )
         .group_by(Despesa.categoria_id, nome_cat)
         .order_by(desc("total"))
     ).all()
@@ -59,7 +72,12 @@ def _rankings_despesas(db: Session, d_ini: date, d_fim: date, total_cent: int) -
         select(Despesa.vendedor_id, nome_com.label("nome"), func.count(Despesa.id).label("qtd"), func.coalesce(func.sum(Despesa.valor_cent), 0).label("total"))
         .outerjoin(Vendedor, Vendedor.id == Despesa.vendedor_id)
         .outerjoin(Fornecedor, Fornecedor.id == Despesa.fornecedor_id)
-        .where(Despesa.data_compra >= ini_iso, Despesa.data_compra <= fim_iso, Despesa.tipo == TipoDespesa.COMISSAO.value)
+        .where(
+            Despesa.status == StatusDespesa.ATIVA.value,
+            Despesa.data_compra >= ini_iso,
+            Despesa.data_compra <= fim_iso,
+            Despesa.tipo == TipoDespesa.COMISSAO.value,
+        )
         .group_by(Despesa.vendedor_id, nome_com)
         .order_by(desc("total"))
         .limit(5)
@@ -91,6 +109,7 @@ def _ultimas_despesas(db: Session, ref: date) -> list[dict[str, Any]]:
         .outerjoin(Vendedor, Vendedor.id == Despesa.vendedor_id)
         .outerjoin(CategoriaDespesa, CategoriaDespesa.id == Despesa.categoria_id)
         .outerjoin(vw_situacao_despesa, vw_situacao_despesa.c.despesa_id == Despesa.id)
+        .where(Despesa.status == StatusDespesa.ATIVA.value)
         .order_by(Despesa.data_compra.desc(), Despesa.id.desc())
         .limit(8)
     ).all()
@@ -120,7 +139,11 @@ def _proximos_vencimentos(db: Session, ref: date) -> list[dict[str, Any]]:
         .outerjoin(Fornecedor, Fornecedor.id == Despesa.fornecedor_id)
         .outerjoin(Vendedor, Vendedor.id == Despesa.vendedor_id)
         .outerjoin(CategoriaDespesa, CategoriaDespesa.id == Despesa.categoria_id)
-        .where(Parcela.despesa_id.is_not(None), Parcela.status == StatusParcela.PENDENTE.value)
+        .where(
+            Parcela.despesa_id.is_not(None),
+            Parcela.status == StatusParcela.PENDENTE.value,
+            Despesa.status == StatusDespesa.ATIVA.value,
+        )
         .order_by(Parcela.vencimento.asc(), Parcela.id.asc())
         .limit(8)
     ).all()

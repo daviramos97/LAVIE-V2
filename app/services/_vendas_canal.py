@@ -8,7 +8,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.db import transacao
-from app.enums import CanalVenda, StatusParcela, StatusVenda, TipoDespesa, rotulo
+from app.enums import CanalVenda, StatusDespesa, StatusParcela, StatusVenda, TipoDespesa, rotulo
 from app.erros import RegraNegocioError
 from app.models import CategoriaDespesa, Despesa, Fornecedor, Parcela, Venda
 from app.services._validacao import limpar_texto
@@ -246,7 +246,12 @@ def carregar_taxas_vendas(db: Session, vendas: list[Venda]) -> dict[int, int]:
         return {}
     mapa_desp = {
         row.id: int(row.valor_cent or 0)
-        for row in db.execute(select(Despesa.id, Despesa.valor_cent).where(Despesa.id.in_(desp_ids))).all()
+        for row in db.execute(
+            select(Despesa.id, Despesa.valor_cent).where(
+                Despesa.id.in_(desp_ids),
+                Despesa.status == StatusDespesa.ATIVA.value,
+            )
+        ).all()
     }
     return {
         v.id: mapa_desp.get(v.taxa_despesa_id, 0)

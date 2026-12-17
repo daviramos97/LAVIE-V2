@@ -376,3 +376,22 @@ def test_rotas_despesas_htmx_e_sugerir_vencimento(client_autenticado: TestClient
     r_exc = client_autenticado.post(f"/despesas/{desp.id}/excluir", headers={"HX-Request": "true"})
     assert r_exc.status_code == 200
     assert "fecharOffcanvas" in r_exc.headers.get("HX-Trigger", "")
+
+
+def test_editar_conta_despesa_sincroniza_parcelas_pagas(db: Session) -> None:
+    nu = criar_conta(db, ContaBancariaEntrada(nome="Nubank"))
+    inter = criar_conta(db, ContaBancariaEntrada(nome="Inter"))
+    forn = criar_fornecedor(db, FornecedorEntrada(nome="MEI"))
+    d1 = svc.criar_despesa(db, svc.DespesaEntrada(data_compra="2026-10-10", fornecedor_id=forn.id, valor_cent=10000, ja_paga=True))
+    svc.atualizar_despesa(db, d1.id, svc.DespesaEdicaoEntrada(conta_id=nu.id))
+    assert db.execute(select(Parcela.conta_id).where(Parcela.despesa_id == d1.id)).scalar_one() == nu.id
+    svc.atualizar_despesa(db, d1.id, svc.DespesaEdicaoEntrada(conta_id=inter.id))
+    assert db.execute(select(Parcela.conta_id).where(Parcela.despesa_id == d1.id)).scalar_one() == inter.id
+
+    d2 = svc.criar_despesa(db, svc.DespesaEntrada(tipo=TipoDespesa.PARCELADA, data_compra="2026-10-10", fornecedor_id=forn.id, valor_cent=20000, qtd_parcelas=2))
+    p1, p2 = list(db.execute(select(Parcela).where(Parcela.despesa_id == d2.id).order_by(Parcela.numero)).scalars())
+    svc.pagar_parcela_despesa(db, d2.id, p1.id, conta_id=nu.id)
+    svc.pagar_parcela_despesa(db, d2.id, p2.id, conta_id=None)
+    svc.atualizar_despesa(db, d2.id, svc.DespesaEdicaoEntrada(conta_id=inter.id))
+    assert db.get(Parcela, p1.id).conta_id == nu.id
+    assert db.get(Parcela, p2.id).conta_id == inter.id

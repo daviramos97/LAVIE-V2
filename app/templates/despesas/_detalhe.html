@@ -2,6 +2,7 @@
 {% set d = detalhe.despesa %}
 {% set sit = detalhe.situacao %}
 {% set eh_comissao = (d.tipo == 'COMISSAO') %}
+{% set cancelada = (d.status == 'CANCELADA') %}
 {% set parcelas_pendentes = detalhe.parcelas | selectattr('status', 'equalto', 'PENDENTE') | list %}
 
 <div class="d-flex flex-column h-100" data-despesa-detalhe-id="{{ d.id }}" data-offcanvas-url="/despesas/{{ d.id }}">
@@ -21,6 +22,27 @@
     </div>
 
     <div class="offcanvas-body">
+        {% if cancelada %}
+            <div class="alert alert-danger d-flex flex-column gap-2 mb-3" role="alert">
+                <div class="d-flex align-items-center gap-2 fw-bold">
+                    <i class="bi bi-x-octagon-fill"></i>
+                    <span>Despesa cancelada{% if d.cancelada_em %} em {{ d.cancelada_em | data_hora }}{% endif %}</span>
+                </div>
+                <div class="small">
+                    Valor isentado e parcelas canceladas. O registro é mantido no histórico{% if d.tipo == 'FIXA' %} e não será relançado automaticamente{% endif %}. Você pode reativar abaixo.
+                </div>
+                <div>
+                    <button type="button"
+                            class="btn btn-sm btn-danger"
+                            hx-post="/despesas/{{ d.id }}/reverter"
+                            hx-target="#offcanvas-conteudo"
+                            hx-swap="innerHTML">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i>Reverter cancelamento
+                    </button>
+                </div>
+            </div>
+        {% endif %}
+
         {% if eh_comissao %}
             <div class="alert alert-info py-2 px-3 small d-flex align-items-center gap-2 mb-3">
                 <i class="bi bi-percent flex-shrink-0"></i>
@@ -33,12 +55,37 @@
         {% endif %}
 
         <div class="d-flex flex-wrap gap-2 mb-3">
-            <button type="button"
-                    class="btn btn-outline-secondary btn-sm"
-                    hx-get="/despesas/{{ d.id }}/editar"
-                    hx-target="#modal-conteudo">
-                <i class="bi bi-pencil me-1"></i>Editar
-            </button>
+            {% if not cancelada %}
+                <button type="button"
+                        class="btn btn-outline-secondary btn-sm"
+                        hx-get="/despesas/{{ d.id }}/editar"
+                        hx-target="#modal-conteudo">
+                    <i class="bi bi-pencil me-1"></i>Editar
+                </button>
+            {% endif %}
+
+            {% if not cancelada and not eh_comissao %}
+                {% set aviso_canc = (
+                    'Atenção: já constam ' ~ (sit.pago_cent | brl) ~ ' pagos nesta despesa. Ao cancelar, os pagamentos serão estornados, o valor será isentado das somas e o registro permanecerá no histórico.'
+                    if sit.pago_cent > 0
+                    else (
+                        'O valor será isentado das somas e todas as parcelas serão canceladas. Como é uma despesa fixa, manter o registro cancelado evita que ela seja lançada automaticamente de novo.'
+                        if d.tipo == 'FIXA'
+                        else 'O valor será isentado das somas e todas as parcelas serão canceladas. O registro permanecerá salvo no histórico.'
+                    )
+                ) %}
+                {{ confirmacao(
+                    'Cancelar',
+                    'Cancelar despesa #' ~ d.id ~ '?',
+                    aviso_canc,
+                    url='/despesas/' ~ d.id ~ '/cancelar',
+                    texto_botao='Sim, cancelar despesa',
+                    classe='btn btn-outline-warning btn-sm',
+                    icone='bi-x-circle',
+                    alvo='#offcanvas-conteudo',
+                    swap='innerHTML'
+                ) }}
+            {% endif %}
 
             {% set aviso_exc = (
                 'ATENÇÃO: esta é uma despesa de COMISSÃO. Excluí-la também excluirá o fechamento de comissão vinculado e liberará todas as vendas daquele fechamento para novo fechamento.' ~
@@ -65,7 +112,7 @@
             <div class="col-4">
                 <div class="card p-2">
                     <span class="text-muted small">Total</span>
-                    <strong class="num text-start">{{ d.valor_cent | brl }}</strong>
+                    <strong class="num text-start{% if cancelada %} text-decoration-line-through text-muted{% endif %}">{{ d.valor_cent | brl }}</strong>
                 </div>
             </div>
             <div class="col-4">
@@ -120,7 +167,7 @@
             <h6 class="fw-bold small text-uppercase text-muted mb-0">
                 Parcelas ({{ sit.qtd_pagas }}/{{ sit.qtd_parcelas }} pagas)
             </h6>
-            {% if parcelas_pendentes | length > 1 %}
+            {% if not cancelada and (parcelas_pendentes | length > 1) %}
                 <form hx-post="/despesas/{{ d.id }}/pagar-tudo"
                       hx-target="#offcanvas-conteudo"
                       hx-swap="innerHTML">
@@ -142,7 +189,7 @@
                         <div>
                             <div class="d-flex align-items-center gap-2">
                                 <span class="fw-semibold small">{{ p.numero }}/{{ p.total_parcelas }}</span>
-                                <span class="num fw-bold">{{ p.valor_cent | brl }}</span>
+                                <span class="num fw-bold{% if p.status == 'CANCELADO' %} text-decoration-line-through text-muted{% endif %}">{{ p.valor_cent | brl }}</span>
                                 {{ badge_status('ATRASADO' if atrasada else p.status) }}
                             </div>
                             <div class="small text-muted">
@@ -154,38 +201,57 @@
                             </div>
                         </div>
                         <div>
-                            {% if p.status == 'PAGO' %}
-                                <button type="button"
-                                        class="btn btn-outline-warning btn-sm"
-                                        hx-post="/despesas/{{ d.id }}/parcelas/{{ p.id }}/estornar"
-                                        hx-target="#offcanvas-conteudo"
-                                        hx-swap="innerHTML">
-                                    <i class="bi bi-arrow-counterclockwise me-1"></i>Estornar
-                                </button>
-                            {% else %}
-                                <form class="d-flex align-items-center gap-1 flex-wrap justify-content-end"
-                                      hx-post="/despesas/{{ d.id }}/parcelas/{{ p.id }}/pagar"
-                                      hx-target="#offcanvas-conteudo"
-                                      hx-swap="innerHTML">
-                                    <input type="date"
-                                           name="pago_em"
-                                           value="{{ hoje_iso }}"
-                                           aria-label="Data de pagamento da parcela {{ p.numero }}"
-                                           class="form-control form-control-sm"
-                                           style="width: 130px;">
-                                    <select name="conta_id"
-                                            aria-label="Conta da parcela {{ p.numero }}"
-                                            class="form-select form-select-sm"
-                                            style="width: 130px;">
-                                        <option value="">Sem conta</option>
-                                        {% for c in detalhe.contas_ativas %}
-                                            <option value="{{ c.id }}"{% if d.conta_id == c.id %} selected{% endif %}>{{ c.nome }}</option>
-                                        {% endfor %}
-                                    </select>
-                                    <button type="submit" class="btn btn-success btn-sm">
-                                        <i class="bi bi-check2 me-1"></i>Pagar
+                            {% if not cancelada %}
+                                {% if p.status == 'PAGO' %}
+                                    <button type="button"
+                                            class="btn btn-outline-warning btn-sm"
+                                            hx-post="/despesas/{{ d.id }}/parcelas/{{ p.id }}/estornar"
+                                            hx-target="#offcanvas-conteudo"
+                                            hx-swap="innerHTML">
+                                        <i class="bi bi-arrow-counterclockwise me-1"></i>Estornar
                                     </button>
-                                </form>
+                                {% elif p.status == 'PENDENTE' %}
+                                    <form class="d-flex align-items-center gap-1 flex-wrap justify-content-end"
+                                          hx-post="/despesas/{{ d.id }}/parcelas/{{ p.id }}/pagar"
+                                          hx-target="#offcanvas-conteudo"
+                                          hx-swap="innerHTML">
+                                        {% if not eh_comissao %}
+                                            <div class="input-group input-group-sm"
+                                                 style="width: 120px;"
+                                                 x-data="campoDinheiro({{ (p.valor_cent | brl) | tojson | forceescape }})">
+                                                <span class="input-group-text">R$</span>
+                                                <input type="text"
+                                                       name="valor_pago"
+                                                       inputmode="numeric"
+                                                       x-model="valor"
+                                                       @input="aoDigitar($event)"
+                                                       @paste="aoColar($event)"
+                                                       autocomplete="off"
+                                                       title="Valor real pago (ajuste se houver juros, multa ou desconto)"
+                                                       aria-label="Valor real pago da parcela {{ p.numero }}"
+                                                       class="form-control text-end num">
+                                            </div>
+                                        {% endif %}
+                                        <input type="date"
+                                               name="pago_em"
+                                               value="{{ hoje_iso }}"
+                                               aria-label="Data de pagamento da parcela {{ p.numero }}"
+                                               class="form-control form-control-sm"
+                                               style="width: 130px;">
+                                        <select name="conta_id"
+                                                aria-label="Conta da parcela {{ p.numero }}"
+                                                class="form-select form-select-sm"
+                                                style="width: 130px;">
+                                            <option value="">Sem conta</option>
+                                            {% for c in detalhe.contas_ativas %}
+                                                <option value="{{ c.id }}"{% if d.conta_id == c.id %} selected{% endif %}>{{ c.nome }}</option>
+                                            {% endfor %}
+                                        </select>
+                                        <button type="submit" class="btn btn-success btn-sm">
+                                            <i class="bi bi-check2 me-1"></i>Pagar
+                                        </button>
+                                    </form>
+                                {% endif %}
                             {% endif %}
                         </div>
                     </div>

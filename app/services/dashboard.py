@@ -11,7 +11,7 @@ from typing import Any
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
-from app.enums import StatusParcela, StatusVenda
+from app.enums import StatusDespesa, StatusParcela, StatusVenda
 from app.models import (
     Despesa,
     Parcela,
@@ -88,7 +88,11 @@ def _totais_competencia(db: Session, d_ini: date, d_fim: date) -> dict[str, int]
             func.coalesce(func.sum(vw_situacao_despesa.c.aberto_cent), 0),
         )
         .outerjoin(vw_situacao_despesa, vw_situacao_despesa.c.despesa_id == Despesa.id)
-        .where(Despesa.data_compra >= ini_iso, Despesa.data_compra <= fim_iso)
+        .where(
+            Despesa.status == StatusDespesa.ATIVA.value,
+            Despesa.data_compra >= ini_iso,
+            Despesa.data_compra <= fim_iso,
+        )
     ).one()
     base_prod = int(v_row[1] or 0)
     return {
@@ -122,9 +126,12 @@ def _totais_caixa(db: Session, d_ini: date, d_fim: date) -> dict[str, int]:
     ).one()
     sai = int(
         db.execute(
-            select(func.coalesce(func.sum(Parcela.valor_cent), 0)).where(
+            select(func.coalesce(func.sum(Parcela.valor_cent), 0))
+            .join(Despesa, Despesa.id == Parcela.despesa_id)
+            .where(
                 Parcela.despesa_id.is_not(None),
                 Parcela.status == StatusParcela.PAGO.value,
+                Despesa.status == StatusDespesa.ATIVA.value,
                 Parcela.pago_em >= ini_iso,
                 Parcela.pago_em <= fim_iso,
             )
@@ -164,7 +171,13 @@ def _totais_pendentes_globais(db: Session, hoje_iso: str) -> tuple[dict[str, int
             func.count(Parcela.id),
             func.coalesce(func.sum(case((Parcela.vencimento < hoje_iso, Parcela.valor_cent), else_=0)), 0),
             func.coalesce(func.sum(case((Parcela.vencimento < hoje_iso, 1), else_=0)), 0),
-        ).where(Parcela.despesa_id.is_not(None), Parcela.status == StatusParcela.PENDENTE.value)
+        )
+        .join(Despesa, Despesa.id == Parcela.despesa_id)
+        .where(
+            Parcela.despesa_id.is_not(None),
+            Parcela.status == StatusParcela.PENDENTE.value,
+            Despesa.status == StatusDespesa.ATIVA.value,
+        )
     ).one()
     return (
         {"total_cent": int(rec[0] or 0), "qtd": int(rec[1] or 0), "vencido_cent": int(rec[2] or 0), "vencido_qtd": int(rec[3] or 0)},
@@ -246,7 +259,11 @@ def serie_temporal(db: Session, d_ini: date, d_fim: date, regime: str = "compete
         ).all()
         d_rows = db.execute(
             select(Despesa.data_compra, func.coalesce(func.sum(Despesa.valor_cent), 0))
-            .where(Despesa.data_compra >= ini_iso, Despesa.data_compra <= fim_iso)
+            .where(
+                Despesa.status == StatusDespesa.ATIVA.value,
+                Despesa.data_compra >= ini_iso,
+                Despesa.data_compra <= fim_iso,
+            )
             .group_by(Despesa.data_compra)
         ).all()
     else:
@@ -261,9 +278,10 @@ def serie_temporal(db: Session, d_ini: date, d_fim: date, regime: str = "compete
         ).all()
         d_rows = db.execute(
             select(Parcela.pago_em, func.coalesce(func.sum(Parcela.valor_cent), 0))
+            .join(Despesa, Despesa.id == Parcela.despesa_id)
             .where(
                 Parcela.despesa_id.is_not(None), Parcela.status == StatusParcela.PAGO.value,
-                Parcela.pago_em >= ini_iso, Parcela.pago_em <= fim_iso,
+                Despesa.status == StatusDespesa.ATIVA.value, Parcela.pago_em >= ini_iso, Parcela.pago_em <= fim_iso,
             )
             .group_by(Parcela.pago_em)
         ).all()
