@@ -1,103 +1,105 @@
 {% extends "base.html" %}
-{% from "_macros.html" import barra_filtros %}
 
 {% block titulo %}Despesas — La Vie en Parfum{% endblock %}
 {% block titulo_pagina %}Despesas{% endblock %}
 
+{% block estilos %}
+<link rel="stylesheet" href="{{ asset_url('css/pedidos.css') }}">
+{% endblock %}
+
 {% block conteudo %}
-<div x-data="selecaoDespesas({{ hoje_iso | tojson | forceescape }})">
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-        <div>
-            <h2 class="h4 fw-bold mb-0 texto-vinho">
-                <i class="bi bi-wallet2 me-2"></i>Despesas
-            </h2>
-            <p class="text-muted small mb-0">Lançamento e acompanhamento de despesas únicas, parceladas, fixas e comissões.</p>
-        </div>
+<div class="pedidos-shell" x-data="selecaoDespesas({{ hoje_iso | tojson | forceescape }})">
+    <!-- Cabeçalho compacto em 1 linha -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 flex-shrink-0">
+        <h2 class="h5 fw-bold mb-0 texto-vinho d-flex align-items-center gap-2">
+            <i class="bi bi-wallet2"></i>
+            <span>Despesas</span>
+        </h2>
         <div class="d-flex flex-wrap gap-2">
             <a href="/custos-fixos" class="btn btn-outline-secondary btn-sm">
                 <i class="bi bi-arrow-repeat me-1"></i>Custos fixos
             </a>
-            <button type="button"
-                    class="btn btn-primary btn-sm"
-                    hx-get="/despesas/nova"
-                    hx-target="#modal-conteudo">
+            <button type="button" class="btn btn-primary btn-sm" hx-get="/despesas/nova" hx-target="#modal-conteudo">
                 <i class="bi bi-plus-lg me-1"></i>Nova despesa
             </button>
         </div>
     </div>
 
-    {% call barra_filtros('/despesas', '#lista-despesas-container', busca=filtros.busca, placeholder='Fornecedor, vendedor, descrição ou categoria...') %}
-        <div class="col-6 col-md-2">
-            <label class="form-label small text-muted mb-1" for="filtro-inicio">Início (compra)</label>
-            <input id="filtro-inicio" name="inicio" type="date" value="{{ filtros.inicio }}" class="form-control form-control-sm">
-        </div>
-        <div class="col-6 col-md-2">
-            <label class="form-label small text-muted mb-1" for="filtro-fim">Fim (compra)</label>
-            <input id="filtro-fim" name="fim" type="date" value="{{ filtros.fim }}" class="form-control form-control-sm">
-        </div>
-        <div class="col-6 col-md-2">
-            <label class="form-label small text-muted mb-1" for="filtro-status">Status</label>
-            <select id="filtro-status" name="status_pagamento" class="form-select form-select-sm">
-                {% for val, texto in opcoes_pagamento %}
-                    <option value="{{ val }}"{% if filtros.status_pagamento == val %} selected{% endif %}>{{ texto }}</option>
-                {% endfor %}
-            </select>
-        </div>
-        <div class="col-6 col-md-2">
-            <label class="form-label small text-muted mb-1" for="filtro-tipo">Tipo</label>
-            <select id="filtro-tipo" name="tipo" class="form-select form-select-sm">
-                {% for val, texto in opcoes_tipo %}
-                    <option value="{{ val }}"{% if filtros.tipo == val %} selected{% endif %}>{{ texto }}</option>
-                {% endfor %}
-            </select>
-        </div>
-        <div class="col-6 col-md-3">
-            <label class="form-label small text-muted mb-1" for="filtro-categoria">Categoria</label>
-            <select id="filtro-categoria" name="categoria_id" class="form-select form-select-sm">
-                <option value="">Todas as categorias</option>
+    <!-- Barra única enxuta (busca, período, categoria, cartão) -->
+    <form id="form-filtros-despesas"
+          class="pedidos-filterbar no-print"
+          hx-get="/despesas"
+          hx-target="#lista-despesas-container"
+          hx-trigger="submit, input changed delay:300ms from:find input[type='search'], change[event.target.type!='search'], atualizarLista from:body">
+        <input type="hidden" name="fornecedor_id" value="{{ filtros.fornecedor_id or '' }}">
+        <input type="hidden" name="tipo" value="{{ filtros.tipo }}">
+        <input type="hidden" name="status_pagamento" value="{{ filtros.status_pagamento }}">
+        <input type="hidden" name="selecionado" id="hf-despesa-selecionada" value="{{ selecionado_id or '' }}">
+
+        <div class="d-flex flex-wrap flex-lg-nowrap align-items-center gap-2">
+            <div class="input-group input-group-sm flex-grow-1" style="min-width: 190px; width: auto;">
+                <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
+                <input id="filtro-q" name="q" type="search" value="{{ filtros.busca }}"
+                       placeholder="Fornecedor, descrição ou categoria..."
+                       class="form-control">
+            </div>
+            <input id="filtro-inicio" name="inicio" type="date" value="{{ filtros.inicio }}"
+                   class="form-control form-control-sm" style="width: 128px;" title="Início (compra)">
+            <input id="filtro-fim" name="fim" type="date" value="{{ filtros.fim }}"
+                   class="form-control form-control-sm" style="width: 128px;" title="Fim (compra)">
+            <select id="filtro-categoria" name="categoria_id" class="form-select form-select-sm" style="width: auto; max-width: 165px;" title="Categoria">
+                <option value="">Categoria: Todas</option>
                 {% for cat in categorias %}
                     <option value="{{ cat.id }}"{% if filtros.categoria_id == cat.id %} selected{% endif %}>
                         {{ cat.nome }}{% if not cat.ativo %} (inativa){% endif %}
                     </option>
                 {% endfor %}
             </select>
-        </div>
-        <div class="col-6 col-md-3">
-            <label class="form-label small text-muted mb-1" for="filtro-fornecedor">Fornecedor</label>
-            <select id="filtro-fornecedor" name="fornecedor_id" class="form-select form-select-sm">
-                <option value="">Todos os fornecedores</option>
-                {% for forn in fornecedores %}
-                    <option value="{{ forn.id }}"{% if filtros.fornecedor_id == forn.id %} selected{% endif %}>
-                        {{ forn.nome }}{% if not forn.ativo %} (inativo){% endif %}
-                    </option>
-                {% endfor %}
-            </select>
-        </div>
-        <div class="col-6 col-md-3">
-            <label class="form-label small text-muted mb-1" for="filtro-cartao">Cartão</label>
-            <select id="filtro-cartao" name="cartao_id" class="form-select form-select-sm">
-                <option value="">Todos os cartões</option>
+            <select id="filtro-cartao" name="cartao_id" class="form-select form-select-sm" style="width: auto; max-width: 150px;" title="Cartão">
+                <option value="">Cartão: Todos</option>
                 {% for cartao in cartoes %}
                     <option value="{{ cartao.id }}"{% if filtros.cartao_id == cartao.id %} selected{% endif %}>
                         {{ cartao.nome }}{% if not cartao.ativo %} (inativo){% endif %}
                     </option>
                 {% endfor %}
             </select>
-        </div>
-        <div class="col-6 col-md-auto ms-auto d-flex align-items-end">
-            <a href="/despesas" class="btn btn-outline-secondary btn-sm w-100" title="Limpar todos os filtros">
+            <a href="/despesas" class="btn btn-outline-secondary btn-sm text-nowrap" title="Limpar todos os filtros">
                 <i class="bi bi-eraser me-1"></i>Limpar
             </a>
         </div>
-    {% endcall %}
+    </form>
 
-    <div id="lista-despesas-container"
-         :class="{ 'lavie-com-barra-lote': selecionados.length > 0 }"
-         @change="if ($event.target.classList.contains('chk-despesa')) sincronizar()">
-        {% include "despesas/_tabela.html" %}
+    <!-- Split Master-Detail (51% esquerda / 49% direita) -->
+    <div class="pedidos-split">
+        <section class="pedidos-pane pedidos-pane-left" aria-label="Lista de despesas">
+            <div id="lista-despesas-container"
+                 class="d-flex flex-column flex-grow-1"
+                 style="min-height: 0;"
+                 :class="{ 'lavie-com-barra-lote': selecionados.length > 0 }"
+                 @change="if ($event.target.classList.contains('chk-despesa')) sincronizar()">
+                {% include "despesas/_tabela.html" %}
+            </div>
+            <div class="pedidos-left-foot">
+                <span>Clique na despesa para ver ao lado · ou use <kbd>↑</kbd> <kbd>↓</kbd></span>
+                <span class="d-none d-sm-inline">Filtre no topo de cada coluna</span>
+            </div>
+        </section>
+
+        <section class="pedidos-pane pedidos-pane-right" aria-label="Detalhes da despesa selecionada">
+            <div id="despesa-detalhe-painel" class="lavie-detalhe-painel">
+                {% if detalhe %}
+                    {% include "despesas/_detalhe.html" %}
+                {% else %}
+                    <div class="p-4 text-center text-muted small m-auto">
+                        <i class="bi bi-wallet2 fs-2 d-block mb-2 opacity-50"></i>
+                        Selecione uma despesa na lista ao lado para ver os detalhes.
+                    </div>
+                {% endif %}
+            </div>
+        </section>
     </div>
 
-    {# Barra flutuante de ações em lote (wrapper externo sem d-flex para respeitar x-show) #}
+    {# Barra flutuante de ações em lote #}
     <div x-show="selecionados.length > 0"
          x-cloak
          class="position-fixed bottom-0 start-50 translate-middle-x mb-3 no-print"
@@ -108,15 +110,10 @@
                 <span x-text="selecionados.length"></span> selecionada(s)
             </span>
             <span class="vr opacity-25 d-none d-md-inline"></span>
-            <input type="date"
-                   x-model="pagoEm"
-                   aria-label="Data de pagamento em lote"
-                   class="form-control form-control-sm bg-body text-body"
-                   style="width: 145px;">
-            <select x-model="contaId"
-                    aria-label="Conta bancária para pagamento em lote"
-                    class="form-select form-select-sm bg-body text-body"
-                    style="width: 170px;">
+            <input type="date" x-model="pagoEm" aria-label="Data de pagamento em lote"
+                   class="form-control form-control-sm bg-body text-body" style="width: 145px;">
+            <select x-model="contaId" aria-label="Conta bancária para pagamento em lote"
+                    class="form-select form-select-sm bg-body text-body" style="width: 170px;">
                 <option value="">Sem conta específica</option>
                 {% for c in contas_ativas %}
                     <option value="{{ c.id }}">{{ c.nome }}</option>
@@ -137,4 +134,22 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ asset_url('js/componentes/master_detail.js') }}"></script>
+<script>
+window.LaVieDespesas = window.criarMasterDetail({
+    formId: 'form-filtros-despesas',
+    listaId: 'lista-despesas-container',
+    tbodyId: 'tbody-despesas',
+    painelId: 'despesa-detalhe-painel',
+    hiddenSelId: 'hf-despesa-selecionada',
+    rowPrefix: 'despesa-linha-',
+    baseUrl: '/despesas',
+    dataAttr: 'data-despesa-id',
+    eventoAtualizado: { nome: 'despesaAtualizada', campo: 'despesa_id' },
+    textoVazio: 'Nenhuma despesa no filtro atual.',
+});
+</script>
 {% endblock %}

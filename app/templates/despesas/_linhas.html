@@ -1,5 +1,3 @@
-{% from "_macros.html" import linha_rolagem_infinita %}
-
 {% for item in itens %}
     {% with item=item, oob=False %}
         {% include "despesas/_linha.html" %}
@@ -7,5 +5,10 @@
 {% endfor %}
 
 {% if url_proxima %}
-    {{ linha_rolagem_infinita(url_proxima, colunas=9, texto='Carregando mais despesas...') }}
+<tr class="lavie-sentinela" data-proxima-url="{{ url_proxima }}" style="cursor: pointer;" title="Clique para carregar mais">
+    <td colspan="4" class="text-center text-muted small py-2">
+        <span class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
+        <span class="lavie-sentinela-txt">Carregar mais despesas</span>
+    </td>
+</tr>
 {% endif %}

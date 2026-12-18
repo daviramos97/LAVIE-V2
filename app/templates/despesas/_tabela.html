@@ -1,80 +1,132 @@
-{% from "_macros.html" import cartao_kpi, estado_vazio %}
+{% set forn_ativo = (filtros.fornecedor_id is not none and filtros.fornecedor_id > 0) %}
+{% set tipo_ativo = (filtros.tipo and filtros.tipo != 'TODOS') %}
+{% set st_ativo = (filtros.status_pagamento and filtros.status_pagamento != 'TODOS') %}
 
-{% set sub_total = (
-    resumo.total_despesas ~ ' cancelada(s) (valor isentado)' if resumo.inclui_canceladas
-    else (resumo.total_ativas ~ ' ativa(s) · ' ~ resumo.total_canceladas ~ ' cancelada(s) fora da soma' if resumo.total_canceladas > 0 else resumo.total_despesas ~ ' despesa(s)')
-) %}
-<div class="row g-3 mb-3">
-    <div class="col-12 col-md-4">
-        {{ cartao_kpi(
-            'Total filtrado',
-            resumo.soma_valor_cent | brl,
-            icone='bi-wallet2',
-            subtitulo=sub_total
-        ) }}
-    </div>
-    <div class="col-6 col-md-4">
-        {{ cartao_kpi(
-            'Pago',
-            resumo.soma_pago_cent | brl,
-            icone='bi-check2-circle',
-            subtitulo='Parcelas quitadas'
-        ) }}
-    </div>
-    <div class="col-6 col-md-4">
-        {% set sub_aberto = (
-            resumo.qtd_atrasadas ~ ' atrasada(s) · ' ~ (resumo.soma_atrasado_cent | brl)
-            if resumo.qtd_atrasadas > 0
-            else 'Nenhuma em atraso'
-        ) %}
-        {{ cartao_kpi(
-            'Pendente / Atrasado',
-            resumo.soma_aberto_cent | brl,
-            icone='bi-exclamation-circle',
-            subtitulo=sub_aberto
-        ) }}
-    </div>
-</div>
-
-{% if itens %}
-<div class="card">
-    <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-            <thead>
-                <tr>
-                    <th style="width: 36px;">
-                        <input id="chk-selecionar-todas-despesas"
-                               type="checkbox"
-                               class="form-check-input"
-                               aria-label="Selecionar todas as despesas visíveis"
-                               @change="alternarTodos($event.target.checked)">
-                    </th>
-                    <th style="width: 105px;">Compra</th>
-                    <th>Fornecedor / Descrição</th>
-                    <th>Categoria</th>
-                    <th>Forma / Conta</th>
-                    <th>Parcelas / Próx. venc.</th>
-                    <th class="num">Valor</th>
-                    <th class="text-center">Status</th>
-                    <th class="text-end" style="width: 96px;">Ações</th>
-                </tr>
-            </thead>
-            <tbody id="tbody-despesas">
-                {% include "despesas/_linhas.html" %}
-            </tbody>
-        </table>
-    </div>
-</div>
-{% else %}
-<div class="card">
-    <div class="card-body">
-        {{ estado_vazio(
-            'Nenhuma despesa encontrada para os filtros selecionados.',
-            icone='bi-wallet2',
-            titulo='Sem despesas',
-            acao_texto='Lançar nova despesa',
-            acao_hx_get='/despesas/nova'
-        ) }}
-    </div>
-</div>
+{% set forn_rotulo = '' %}
+{% if forn_ativo %}
+    {% for fn in fornecedores %}{% if fn.id == filtros.fornecedor_id %}{% set forn_rotulo = fn.nome %}{% endif %}{% endfor %}
 {% endif %}
+
+<div class="pedidos-meta">
+    <span>
+        Exibindo <strong class="text-body">{{ resumo.total_despesas }}</strong>
+        {{ 'despesa' if resumo.total_despesas == 1 else 'despesas' }}
+        {% if resumo.inclui_canceladas %}
+            <span class="badge text-bg-secondary ms-1">Canceladas</span>
+        {% endif %}
+    </span>
+    <span class="text-nowrap">
+        Total filtrado: <strong class="text-body num">{{ resumo.soma_valor_cent | brl }}</strong>
+        · Em aberto: <strong class="texto-vinho num">{{ resumo.soma_aberto_cent | brl }}</strong>
+    </span>
+</div>
+
+<div class="pedidos-tbl-wrap">
+    <table class="table table-hover align-middle table-pedidos-master">
+        <thead>
+            <tr>
+                <th style="width: 30px;" class="pe-1">
+                    <input id="chk-selecionar-todas-despesas"
+                           type="checkbox"
+                           class="form-check-input"
+                           aria-label="Selecionar todas as despesas visíveis"
+                           @change="alternarTodos($event.target.checked)">
+                </th>
+                <th style="width: 52%;">
+                    <div class="dropdown d-inline-block">
+                        <button type="button"
+                                class="th-excel-btn {% if forn_ativo %}ativo{% endif %}"
+                                data-bs-toggle="dropdown"
+                                data-bs-auto-close="true"
+                                data-bs-popper-config='{"strategy":"fixed"}'
+                                title="Filtrar por fornecedor">
+                            <i class="bi bi-{{ 'funnel-fill' if forn_ativo else 'funnel' }}"></i>
+                            <span>{{ forn_rotulo[:15] if forn_ativo else 'Fornecedor' }}</span>
+                        </button>
+                        <ul class="dropdown-menu th-excel-menu shadow-sm">
+                            <li>
+                                <button type="button" class="dropdown-item {% if not forn_ativo %}active{% endif %}"
+                                        onclick="window.LaVieDespesas.aplicarFiltro('fornecedor_id', '')">
+                                    Todos os fornecedores
+                                </button>
+                            </li>
+                            <li><hr class="dropdown-divider my-1"></li>
+                            {% for fn in fornecedores %}
+                            <li>
+                                <button type="button" class="dropdown-item {% if filtros.fornecedor_id == fn.id %}active{% endif %}"
+                                        onclick="window.LaVieDespesas.aplicarFiltro('fornecedor_id', '{{ fn.id }}')">
+                                    {{ fn.nome }}{% if not fn.ativo %} <span class="text-muted small">(inativo)</span>{% endif %}
+                                </button>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+
+                    <div class="dropdown d-inline-block ms-1">
+                        <button type="button"
+                                class="th-excel-btn {% if tipo_ativo %}ativo{% endif %}"
+                                data-bs-toggle="dropdown"
+                                data-bs-auto-close="true"
+                                data-bs-popper-config='{"strategy":"fixed"}'
+                                title="Filtrar por tipo">
+                            <i class="bi bi-{{ 'funnel-fill' if tipo_ativo else 'funnel' }}"></i>
+                            <span>{% if tipo_ativo %}{% for val, txt in opcoes_tipo %}{% if val == filtros.tipo %}{{ txt }}{% endif %}{% endfor %}{% else %}Tipo{% endif %}</span>
+                        </button>
+                        <ul class="dropdown-menu th-excel-menu shadow-sm">
+                            {% for val, txt in opcoes_tipo %}
+                            <li>
+                                <button type="button" class="dropdown-item {% if filtros.tipo == val %}active{% endif %}"
+                                        onclick="window.LaVieDespesas.aplicarFiltro('tipo', '{{ val }}')">
+                                    {{ 'Todos' if val == 'TODOS' else txt }}
+                                </button>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </th>
+
+                <th class="num" style="width: 19%;">Valor</th>
+
+                <th style="width: 24%;">
+                    <div class="dropdown d-inline-block">
+                        <button type="button"
+                                class="th-excel-btn {% if st_ativo %}ativo{% endif %}"
+                                data-bs-toggle="dropdown"
+                                data-bs-auto-close="true"
+                                data-bs-popper-config='{"strategy":"fixed"}'
+                                title="Filtrar por status">
+                            <i class="bi bi-{{ 'funnel-fill' if st_ativo else 'funnel' }}"></i>
+                            <span>{% if st_ativo %}{% for val, txt in opcoes_pagamento %}{% if val == filtros.status_pagamento %}{{ txt }}{% endif %}{% endfor %}{% else %}Status{% endif %}</span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end th-excel-menu shadow-sm">
+                            {% for val, txt in opcoes_pagamento %}
+                            <li>
+                                <button type="button"
+                                        class="dropdown-item {% if filtros.status_pagamento == val %}active{% endif %}{% if val == 'CANCELADO' %} text-danger{% endif %}"
+                                        onclick="window.LaVieDespesas.aplicarFiltro('status_pagamento', '{{ val }}')">
+                                    {{ 'Todos' if val == 'TODOS' else txt }}
+                                </button>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </th>
+            </tr>
+        </thead>
+        <tbody id="tbody-despesas">
+            {% if itens %}
+                {% include "despesas/_linhas.html" %}
+            {% else %}
+                <tr>
+                    <td colspan="4" class="text-center text-muted py-5 small">
+                        <i class="bi bi-wallet2 fs-3 d-block mb-2 opacity-50"></i>
+                        Nenhuma despesa encontrada para os filtros selecionados.
+                        <div class="mt-2">
+                            <a href="/despesas" class="btn btn-outline-secondary btn-sm">Limpar filtros</a>
+                        </div>
+                    </td>
+                </tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>

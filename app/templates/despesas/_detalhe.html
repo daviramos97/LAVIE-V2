@@ -4,6 +4,7 @@
 {% set eh_comissao = (d.tipo == 'COMISSAO') %}
 {% set cancelada = (d.status == 'CANCELADA') %}
 {% set parcelas_pendentes = detalhe.parcelas | selectattr('status', 'equalto', 'PENDENTE') | list %}
+{% set alvo = alvo_detalhe or '#offcanvas-conteudo' %}
 
 <div class="d-flex flex-column h-100" data-despesa-detalhe-id="{{ d.id }}" data-offcanvas-url="/despesas/{{ d.id }}">
     <div class="offcanvas-header border-bottom">
@@ -18,7 +19,7 @@
                 {% if d.competencia %} · Comp. {{ d.competencia }}{% endif %}
             </div>
         </div>
-        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"></button>
+        {% if not em_painel %}<button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"></button>{% endif %}
     </div>
 
     <div class="offcanvas-body">
@@ -35,7 +36,7 @@
                     <button type="button"
                             class="btn btn-sm btn-danger"
                             hx-post="/despesas/{{ d.id }}/reverter"
-                            hx-target="#offcanvas-conteudo"
+                            hx-target="{{ alvo }}"
                             hx-swap="innerHTML">
                         <i class="bi bi-arrow-counterclockwise me-1"></i>Reverter cancelamento
                     </button>
@@ -82,7 +83,7 @@
                     texto_botao='Sim, cancelar despesa',
                     classe='btn btn-outline-warning btn-sm',
                     icone='bi-x-circle',
-                    alvo='#offcanvas-conteudo',
+                    alvo=alvo,
                     swap='innerHTML'
                 ) }}
             {% endif %}
@@ -169,7 +170,7 @@
             </h6>
             {% if not cancelada and (parcelas_pendentes | length > 1) %}
                 <form hx-post="/despesas/{{ d.id }}/pagar-tudo"
-                      hx-target="#offcanvas-conteudo"
+                      hx-target="{{ alvo }}"
                       hx-swap="innerHTML">
                     <input type="hidden" name="pago_em" value="{{ hoje_iso }}">
                     <input type="hidden" name="conta_id" value="{{ d.conta_id or '' }}">
@@ -206,14 +207,14 @@
                                     <button type="button"
                                             class="btn btn-outline-warning btn-sm"
                                             hx-post="/despesas/{{ d.id }}/parcelas/{{ p.id }}/estornar"
-                                            hx-target="#offcanvas-conteudo"
+                                            hx-target="{{ alvo }}"
                                             hx-swap="innerHTML">
                                         <i class="bi bi-arrow-counterclockwise me-1"></i>Estornar
                                     </button>
                                 {% elif p.status == 'PENDENTE' %}
                                     <form class="d-flex align-items-center gap-1 flex-wrap justify-content-end"
                                           hx-post="/despesas/{{ d.id }}/parcelas/{{ p.id }}/pagar"
-                                          hx-target="#offcanvas-conteudo"
+                                          hx-target="{{ alvo }}"
                                           hx-swap="innerHTML">
                                         {% if not eh_comissao %}
                                             <div class="input-group input-group-sm"

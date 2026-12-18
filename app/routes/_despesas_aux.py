@@ -137,9 +137,16 @@ def render_detalhe_com_linha(
     despesa_id: int,
     *,
     incluir_linha_oob: bool = False,
+    em_painel: bool | None = None,
 ) -> Response:
     detalhe = obter_despesa_detalhada(db, despesa_id)
     linha_oob = obter_linha_despesa(db, despesa_id) if incluir_linha_oob else None
+    eh_painel = (
+        em_painel
+        if em_painel is not None
+        else request.headers.get("HX-Target", "").strip() == "despesa-detalhe-painel"
+    )
+    alvo = "#despesa-detalhe-painel" if eh_painel else "#offcanvas-conteudo"
     return render(
         request,
         "despesas/_detalhe.html",
@@ -147,5 +154,20 @@ def render_detalhe_com_linha(
             "detalhe": detalhe,
             "linha_oob": linha_oob,
             "hoje_iso": hoje().isoformat(),
+            "alvo_detalhe": alvo,
+            "em_painel": eh_painel,
+            "selecionado_id": despesa_id if eh_painel else None,
         },
     )
+
+
+def contexto_detalhe_inicial(
+    db: Session, itens: list[dict[str, Any]], selecionado_raw: str = ""
+) -> dict[str, Any]:
+    sel_id = parse_int_opcional(selecionado_raw)
+    ids = [it["despesa"].id for it in itens]
+    alvo_id = sel_id if (sel_id in ids) else (ids[0] if ids else None)
+    base = {"alvo_detalhe": "#despesa-detalhe-painel", "em_painel": True, "hoje_iso": hoje().isoformat()}
+    if alvo_id is None:
+        return {"selecionado_id": None, "detalhe": None, **base}
+    return {"selecionado_id": alvo_id, "detalhe": obter_despesa_detalhada(db, alvo_id), **base}

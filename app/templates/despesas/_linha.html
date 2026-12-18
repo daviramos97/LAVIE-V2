@@ -2,73 +2,46 @@
 {% set d = item.despesa %}
 {% set sit = item.situacao %}
 {% set cancelada = (d.status == 'CANCELADA') %}
+{% set esta_sel = (selecionado_id is defined and selecionado_id is not none and (selecionado_id | int) == d.id) %}
 
-<tr id="despesa-linha-{{ d.id }}"{% if oob %} hx-swap-oob="outerHTML:#despesa-linha-{{ d.id }}"{% endif %} class="{% if cancelada %}linha-inativa{% endif %}">
-    <td>
+<tr id="despesa-linha-{{ d.id }}"
+    data-despesa-id="{{ d.id }}"
+    {% if oob %}hx-swap-oob="outerHTML:#despesa-linha-{{ d.id }}"{% endif %}
+    class="{% if cancelada %}linha-inativa {% endif %}{% if esta_sel %}pedido-selecionado{% endif %}"
+    onclick="if (!event.target.closest('input, button, a')) window.LaVieDespesas && window.LaVieDespesas.selecionar({{ d.id }})">
+    <td style="width: 30px;" class="pe-1">
         <input type="checkbox"
                class="form-check-input chk-despesa"
                value="{{ d.id }}"
                data-tipo="{{ d.tipo }}"
                aria-label="Selecionar despesa #{{ d.id }}">
     </td>
-    <td class="small text-nowrap">{{ d.data_compra | data }}</td>
-    <td>
-        <div class="d-flex align-items-center gap-2 flex-wrap">
-            <button type="button"
-                    class="btn btn-link p-0 text-start fw-semibold text-decoration-none link-body-emphasis{% if cancelada %} text-decoration-line-through{% endif %}"
-                    hx-get="/despesas/{{ d.id }}"
-                    hx-target="#offcanvas-conteudo">
-                {{ item.favorecido_nome }}
-            </button>
-            <span class="badge text-bg-light border fw-normal" style="font-size: 0.7rem;">{{ d.tipo | rotulo }}</span>
+    <td style="max-width: 260px;">
+        <div class="fw-semibold text-truncate{% if cancelada %} text-decoration-line-through text-muted{% endif %}"
+             title="{{ item.favorecido_nome }}">
+            {{ item.favorecido_nome }}
         </div>
-        {% if d.descricao %}
-            <div class="small text-muted text-truncate" style="max-width: 280px;" title="{{ d.descricao }}">
-                {{ d.descricao }}
+        <div class="text-muted text-truncate" style="font-size: 0.7rem;">
+            <span class="fw-semibold texto-vinho">#{{ d.id }}</span>
+            · {{ (d.data_compra | data)[:5] }}
+            {% if item.categoria_nome %} · {{ item.categoria_nome }}{% endif %}
+            · {{ d.tipo | rotulo }}
+            {% if d.descricao %} · <span title="{{ d.descricao }}">{{ d.descricao }}</span>{% endif %}
+        </div>
+    </td>
+    <td class="num fw-bold text-nowrap{% if cancelada %} text-decoration-line-through text-muted{% endif %}">
+        <div>{{ d.valor_cent | brl }}</div>
+        {% if item.cartao_nome %}
+            <div class="text-muted fw-normal" style="font-size: 0.66rem;"><i class="bi bi-credit-card me-1"></i>{{ item.cartao_nome }}</div>
+        {% endif %}
+    </td>
+    <td class="text-nowrap">
+        {{ badge_status(sit.status_exibicao) }}
+        {% if not cancelada %}
+            <div class="{{ 'text-danger fw-semibold' if sit.status_exibicao == 'ATRASADO' else 'text-muted' }}" style="font-size: 0.66rem;">
+                {% if sit.qtd_parcelas > 1 %}{{ sit.qtd_pagas }}/{{ sit.qtd_parcelas }} · {% endif %}
+                {% if sit.proximo_vencimento %}Venc. {{ (sit.proximo_vencimento | data)[:5] }}{% elif sit.qtd_parcelas == 1 and sit.status_exibicao == 'PAGO' %}Quitada{% endif %}
             </div>
         {% endif %}
-    </td>
-    <td class="small">{{ item.categoria_nome or '—' }}</td>
-    <td class="small">
-        <div>{{ d.forma_pagamento | rotulo }}</div>
-        {% if item.cartao_nome %}
-            <div class="text-muted"><i class="bi bi-credit-card me-1"></i>{{ item.cartao_nome }}</div>
-        {% elif item.conta_nome %}
-            <div class="text-muted"><i class="bi bi-bank me-1"></i>{{ item.conta_nome }}</div>
-        {% endif %}
-    </td>
-    <td class="small text-nowrap">
-        {% if cancelada %}
-            <span class="text-muted">Parcelas canceladas</span>
-        {% else %}
-            <div>{{ sit.qtd_pagas }}/{{ sit.qtd_parcelas }} paga(s)</div>
-            {% if sit.proximo_vencimento %}
-                <div class="{{ 'text-danger fw-semibold' if sit.status_exibicao == 'ATRASADO' else 'text-muted' }}">
-                    Venc. {{ sit.proximo_vencimento | data }}
-                </div>
-            {% endif %}
-        {% endif %}
-    </td>
-    <td class="num fw-semibold text-nowrap{% if cancelada %} text-decoration-line-through text-muted{% endif %}">{{ d.valor_cent | brl }}</td>
-    <td class="text-center">{{ badge_status(sit.status_exibicao) }}</td>
-    <td class="text-end text-nowrap">
-        <div class="btn-group btn-group-sm">
-            <button type="button"
-                    class="btn btn-outline-secondary"
-                    title="Ver detalhes e parcelas"
-                    hx-get="/despesas/{{ d.id }}"
-                    hx-target="#offcanvas-conteudo">
-                <i class="bi bi-eye"></i>
-            </button>
-            {% if not cancelada %}
-                <button type="button"
-                        class="btn btn-outline-secondary"
-                        title="Editar despesa"
-                        hx-get="/despesas/{{ d.id }}/editar"
-                        hx-target="#modal-conteudo">
-                    <i class="bi bi-pencil"></i>
-                </button>
-            {% endif %}
-        </div>
     </td>
 </tr>

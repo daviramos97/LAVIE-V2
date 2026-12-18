@@ -16,6 +16,7 @@ from app.routes._despesas_acoes import acoes_router
 from app.routes._despesas_aux import (
     OPCOES_STATUS_PAGAMENTO,
     OPCOES_TIPO_DESPESA,
+    contexto_detalhe_inicial,
     erro_json_htmx,
     listar_opcoes_filtros,
     parse_int_opcional,
@@ -95,12 +96,14 @@ def pagina_despesas(
     categoria_id: str = Query(default=""),
     fornecedor_id: str = Query(default=""),
     cartao_id: str = Query(default=""),
+    selecionado: str = Query(default=""),
     db: Session = Depends(get_db),
 ) -> Response:
     filtros = _filtros_da_query(
         q, busca, inicio, fim, status_pagamento, tipo, categoria_id, fornecedor_id, cartao_id
     )
     itens, resumo = listar_despesas(db, filtros, offset=0, limite=LIMITE_PADRAO)
+    ctx_det = {"selecionado_id": parse_int_opcional(selecionado)} if request.headers.get("HX-Request") == "true" else contexto_detalhe_inicial(db, itens, selecionado)
     return render(
         request,
         "despesas/lista.html",
@@ -114,6 +117,7 @@ def pagina_despesas(
             "hoje_iso": hoje().isoformat(),
             "url_proxima": url_proxima_pagina(filtros, 0, resumo.total_despesas),
             **listar_opcoes_filtros(db),
+            **ctx_det,
         },
         parcial="despesas/_tabela.html",
     )

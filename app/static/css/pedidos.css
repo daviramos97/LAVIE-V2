@@ -181,23 +181,28 @@
     flex-shrink: 0;
 }
 
-/* Painel direito de detalhes */
-#pedido-detalhe-painel {
+/* Painel direito de detalhes (Pedidos e Despesas) */
+.lavie-detalhe-painel {
     display: flex;
     flex-direction: column;
     height: 100%;
     min-height: 0;
 }
 
-#pedido-detalhe-painel .offcanvas-header {
+.lavie-detalhe-painel .offcanvas-header {
     padding: 0.75rem 1rem;
     background: var(--bs-tertiary-bg);
     flex-shrink: 0;
 }
 
-#pedido-detalhe-painel .offcanvas-body {
+.lavie-detalhe-painel .offcanvas-body {
     padding: 0.9rem 1rem;
     overflow-y: auto;
     flex: 1;
     min-height: 0;
+}
+
+.lavie-sentinela:hover td {
+    background-color: var(--lavie-vinho-suave);
+    color: var(--lavie-vinho-titulo) !important;
 }
