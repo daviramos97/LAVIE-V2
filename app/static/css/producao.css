@@ -1,0 +1,84 @@
+/* Badges oficiais das coleções (catálogo) e Engenharia de Custos */
+
+.badge-colecao {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 0.2rem 0.52rem;
+    border-radius: 999px;
+    line-height: 1.1;
+    border: 1px solid transparent;
+    white-space: nowrap;
+}
+.badge-col-signature { background-color: #647781; color: #FFFFFF; }
+.badge-col-strong    { background-color: #141414; color: #FFFFFF; }
+.badge-col-crush     { background-color: #870812; color: #FFFFFF; }
+.badge-col-dream     { background-color: #C47E84; color: #FFFFFF; }
+.badge-col-soft      { background-color: #F4EDE5; color: #1C1919; border-color: #D4C4B4; }
+.badge-col-soft-fem  { background-color: #F4EDE5; color: #870812; border-color: #D4C4B4; }
+.badge-col-joy       { background-color: #7DE9FF; color: #141414; border-color: #4AD5F2; }
+.badge-col-joy-fem   { background-color: #B9F2FF; color: #870812; border-color: #86E4FA; }
+.badge-col-default   { background-color: var(--lavie-borda); color: var(--lavie-texto); }
+
+.custo-card {
+    border: 1px solid var(--lavie-borda);
+    border-radius: 0.75rem;
+    background: var(--lavie-surface);
+    transition: box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.custo-card:hover {
+    border-color: var(--lavie-vinho-titulo);
+    box-shadow: 0 6px 20px rgba(135, 8, 18, 0.08);
+}
+.custo-barra {
+    display: flex;
+    height: 9px;
+    border-radius: 999px;
+    overflow: hidden;
+    background-color: var(--lavie-borda);
+}
+.custo-seg-ess    { background-color: #870812; }
+.custo-seg-base   { background-color: #C47E84; }
+.custo-seg-frasco { background-color: #647781; }
+.custo-seg-emb    { background-color: #B8A593; }
+.custo-legenda-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.lavie-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    border-bottom: 1px solid var(--lavie-borda);
+    padding-bottom: 0.5rem;
+    margin-bottom: 1rem;
+}
+.lavie-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.45rem 0.9rem;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--lavie-texto-suave, #6c757d);
+    text-decoration: none;
+    border: 1px solid transparent;
+    transition: all 0.12s ease;
+}
+.lavie-tab:hover {
+    background-color: var(--lavie-surface);
+    border-color: var(--lavie-borda);
+    color: var(--lavie-texto);
+}
+.lavie-tab.ativa {
+    background-color: #870812;
+    color: #FFFFFF;
+}

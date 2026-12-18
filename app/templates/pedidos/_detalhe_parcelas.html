@@ -1,6 +1,7 @@
 {% from "_macros.html" import badge_status %}
 {% set v = detalhe.venda %}
 {% set cancelada = (v.status == 'CANCELADA') %}
+{% set alvo = alvo_detalhe or '#offcanvas-conteudo' %}
 {% set tem_pendentes = (detalhe.situacao.aberto_cent > 0 or (detalhe.parcelas | selectattr('status', 'equalto', 'PENDENTE') | list | length) > 0) %}
 
 <div class="d-flex align-items-center justify-content-between mb-2">
@@ -23,7 +24,7 @@
           x-cloak
           class="row g-2 mt-1 pt-2 border-top align-items-end"
           hx-post="/pedidos/{{ v.id }}/pagar-tudo"
-          hx-target="#offcanvas-conteudo"
+          hx-target="{{ alvo }}"
           hx-swap="innerHTML">
         <div class="col-5">
             <label class="form-label small text-muted mb-1" for="pagar-tudo-data-{{ v.id }}">Data</label>
@@ -85,7 +86,7 @@
                             <button type="button"
                                     class="btn btn-outline-secondary btn-sm py-0 px-2"
                                     hx-post="/pedidos/{{ v.id }}/parcelas/{{ p.id }}/estornar"
-                                    hx-target="#offcanvas-conteudo"
+                                    hx-target="{{ alvo }}"
                                     hx-swap="innerHTML">
                                 <i class="bi bi-arrow-counterclockwise me-1"></i>Estornar
                             </button>
@@ -99,7 +100,7 @@
                   x-cloak
                   class="row g-2 mt-2 pt-2 border-top align-items-end"
                   hx-post="/pedidos/{{ v.id }}/parcelas/{{ p.id }}/pagar"
-                  hx-target="#offcanvas-conteudo"
+                  hx-target="{{ alvo }}"
                   hx-swap="innerHTML">
                 <div class="col-5">
                     <label class="form-label small text-muted mb-1" for="pago-em-{{ p.id }}">Data pagto.</label>

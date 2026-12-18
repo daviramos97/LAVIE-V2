@@ -12,7 +12,7 @@ from app.erros import RegraNegocioError
 from app.routes._pdv_parse import ler_payload_pdv, mensagem_erro_validacao, montar_venda_edicao_entrada
 from app.routes._pedidos_aux import (
     OPCOES_CANAL, OPCOES_STATUS_ENTREGA, OPCOES_STATUS_PAGAMENTO,
-    calcular_taxa_do_form, erro_json_htmx, listar_vendedores_filtro,
+    calcular_taxa_do_form, contexto_detalhe_inicial, erro_json_htmx, listar_vendedores_filtro,
     montar_contexto_canal_taxa, montar_contexto_edicao, parse_vendedor_filtro,
     render_detalhe_com_linha, url_proxima_pagina,
 )
@@ -73,10 +73,12 @@ def listar_pedidos(
     status_entrega: str = Query(default="TODOS"),
     vendedor_id: str = Query(default=""),
     canal: str = Query(default="TODOS"),
+    selecionado: str = Query(default=""),
     db: Session = Depends(get_db),
 ) -> Response:
     filtros = _filtros_da_query(q, busca, inicio, fim, status_pagamento, status_entrega, vendedor_id, canal)
     itens, resumo = listar_vendas(db, filtros, offset=0, limite=LIMITE_PADRAO)
+    ctx_det = {"selecionado_id": parse_vendedor_filtro(selecionado)} if request.headers.get("HX-Request") == "true" else contexto_detalhe_inicial(db, itens, selecionado)
     return render(
         request,
         "pedidos/lista.html",
@@ -90,6 +92,7 @@ def listar_pedidos(
             "opcoes_entrega": OPCOES_STATUS_ENTREGA,
             "opcoes_canal": OPCOES_CANAL,
             "url_proxima": url_proxima_pagina(filtros, 0, resumo.total_pedidos),
+            **ctx_det,
         },
         parcial="pedidos/_tabela.html",
     )

@@ -54,6 +54,7 @@ MENU_GRUPOS: list[dict[str, Any]] = [
             {"titulo": "Contas bancárias", "url": "/financeiro/contas", "icone": "bi-bank"},
             {"titulo": "Cartões", "url": "/financeiro/cartoes", "icone": "bi-credit-card"},
             {"titulo": "Custos fixos", "url": "/custos-fixos", "icone": "bi-arrow-repeat"},
+            {"titulo": "Engenharia de Custos", "url": "/producao/custos", "icone": "bi-calculator"},
             {"titulo": "Comissões", "url": "/comissoes", "icone": "bi-percent"},
         ],
     },
@@ -108,6 +109,25 @@ def centavos_input(cent: int | None) -> str:
     return f"{sinal}{reais_fmt},{centavos:02d}"
 
 
+def classe_colecao(colecao: str | None, genero: str | None = None) -> str:
+    """Retorna a classe CSS oficial (cores do catálogo) para a coleção e gênero."""
+    col = (colecao or "").strip().upper()
+    fem = (genero or "").strip().upper() == "FEMININO"
+    if col == "SIGNATURE":
+        return "badge-colecao badge-col-signature"
+    if col == "STRONG":
+        return "badge-colecao badge-col-strong"
+    if col == "CRUSH":
+        return "badge-colecao badge-col-crush"
+    if col == "DREAM":
+        return "badge-colecao badge-col-dream"
+    if col == "SOFT":
+        return "badge-colecao badge-col-soft-fem" if fem else "badge-colecao badge-col-soft"
+    if col == "JOY":
+        return "badge-colecao badge-col-joy-fem" if fem else "badge-colecao badge-col-joy"
+    return "badge-colecao badge-col-default"
+
+
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 templates.env.filters["brl"] = brl
 templates.env.filters["centavos_input"] = centavos_input
@@ -120,6 +140,7 @@ templates.env.filters["cpf"] = formatar_cpf
 templates.env.globals["MENU_GRUPOS"] = MENU_GRUPOS
 templates.env.globals["eh_menu_ativo"] = eh_menu_ativo
 templates.env.globals["opcoes_select"] = opcoes_select
+templates.env.globals["classe_colecao"] = classe_colecao
 def _eh_modo_dev() -> bool:
     import app.config
 

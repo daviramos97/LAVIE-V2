@@ -1,79 +1,137 @@
-{% from "_macros.html" import cartao_kpi, estado_vazio %}
+{% set vend_ativo = (filtros.vendedor_id is not none) %}
+{% set pag_ativo = (filtros.status_pagamento and filtros.status_pagamento != 'TODOS') %}
+{% set ent_ativo = (filtros.status_entrega and filtros.status_entrega != 'TODOS') %}
 
-{% set sub_qtd = (
-    'Somente cancelados no filtro' if resumo.inclui_canceladas
-    else (resumo.total_ativos ~ ' ativos · ' ~ resumo.total_cancelados ~ ' cancelado(s)' if resumo.total_cancelados > 0 else 'Todos ativos')
-) %}
-{% set sub_valor = (
-    'Valores estornados (cancelados)' if resumo.inclui_canceladas
-    else ('Desconsiderando ' ~ resumo.total_cancelados ~ ' cancelado(s)' if resumo.total_cancelados > 0 else 'Total dos pedidos ativos')
-) %}
-{% set sub_comissao = (
-    'Referência (pedidos cancelados)' if resumo.inclui_canceladas
-    else 'Base: subtotal − desconto (sem frete)'
-) %}
-{% set sub_recebido = (
-    'Parcelas canceladas' if resumo.inclui_canceladas
-    else 'Em aberto: ' ~ (resumo.soma_aberto_cent | brl)
-) %}
+{% set vend_rotulo = '' %}
+{% if filtros.vendedor_id == 0 %}
+    {% set vend_rotulo = 'Sem vendedor' %}
+{% elif filtros.vendedor_id %}
+    {% for vd in vendedores %}{% if vd.id == filtros.vendedor_id %}{% set vend_rotulo = vd.nome %}{% endif %}{% endfor %}
+{% endif %}
 
-<div class="row g-3 mb-3">
-    <div class="col-6 col-xl-3">
-        {{ cartao_kpi('Pedidos no filtro', resumo.total_pedidos, icone='bi-receipt', subtitulo=sub_qtd) }}
-    </div>
-    <div class="col-6 col-xl-3">
-        {{ cartao_kpi('Valor filtrado', resumo.soma_valor_cent | brl, icone='bi-cash-coin', subtitulo=sub_valor) }}
-    </div>
-    <div class="col-6 col-xl-3">
-        {{ cartao_kpi('Comissões', resumo.soma_comissao_cent | brl, icone='bi-percent', subtitulo=sub_comissao) }}
-    </div>
-    <div class="col-6 col-xl-3">
-        {{ cartao_kpi('Recebido', resumo.soma_pago_cent | brl, icone='bi-wallet2', subtitulo=sub_recebido) }}
-    </div>
+<div class="pedidos-meta">
+    <span>
+        Exibindo <strong class="text-body">{{ resumo.total_pedidos }}</strong>
+        {{ 'pedido' if resumo.total_pedidos == 1 else 'pedidos' }}
+        {% if resumo.inclui_canceladas %}
+            <span class="badge text-bg-secondary ms-1">Cancelados</span>
+        {% endif %}
+    </span>
+    <span class="text-nowrap">
+        Total filtrado: <strong class="text-body num">{{ resumo.soma_valor_cent | brl }}</strong>
+        · Em aberto: <strong class="texto-vinho num">{{ resumo.soma_aberto_cent | brl }}</strong>
+    </span>
 </div>
 
-<div class="card overflow-hidden">
-    <div class="card-header bg-transparent d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 px-3">
-        <span class="small text-muted">
-            Exibindo <strong class="text-body">{{ resumo.total_pedidos }}</strong>
-            {{ 'pedido' if resumo.total_pedidos == 1 else 'pedidos' }}
-            {% if resumo.total_cancelados > 0 and not resumo.inclui_canceladas %}
-                <span class="ms-1">(cancelados não entram nas somas financeiras)</span>
-            {% elif resumo.inclui_canceladas %}
-                <span class="badge text-bg-secondary ms-1">Filtro: Cancelados</span>
-            {% endif %}
-        </span>
-        <span class="small text-muted">Clique no pedido para abrir detalhes ou na entrega para alternar.</span>
-    </div>
+<div class="pedidos-tbl-wrap">
+    <table class="table table-hover align-middle table-pedidos-master">
+        <thead>
+            <tr>
+                <th style="width: 44%;">
+                    <span>Cliente</span>
+                    <div class="dropdown d-inline-block ms-1">
+                        <button type="button"
+                                class="th-excel-btn {% if vend_ativo %}ativo{% endif %}"
+                                data-bs-toggle="dropdown"
+                                data-bs-auto-close="true"
+                                data-bs-popper-config='{"strategy":"fixed"}'
+                                title="Filtrar por vendedor">
+                            <i class="bi bi-{{ 'funnel-fill' if vend_ativo else 'funnel' }}"></i>
+                            <span>{{ vend_rotulo[:14] if vend_ativo else 'Vendedor' }}</span>
+                        </button>
+                        <ul class="dropdown-menu th-excel-menu shadow-sm">
+                            <li>
+                                <button type="button" class="dropdown-item {% if not vend_ativo %}active{% endif %}"
+                                        onclick="window.LaViePedidos.aplicarFiltro('vendedor_id', '')">
+                                    Todos os vendedores
+                                </button>
+                            </li>
+                            <li>
+                                <button type="button" class="dropdown-item {% if filtros.vendedor_id == 0 %}active{% endif %}"
+                                        onclick="window.LaViePedidos.aplicarFiltro('vendedor_id', '0')">
+                                    Sem vendedor (direta)
+                                </button>
+                            </li>
+                            <li><hr class="dropdown-divider my-1"></li>
+                            {% for vd in vendedores %}
+                            <li>
+                                <button type="button" class="dropdown-item {% if filtros.vendedor_id == vd.id %}active{% endif %}"
+                                        onclick="window.LaViePedidos.aplicarFiltro('vendedor_id', '{{ vd.id }}')">
+                                    {{ vd.nome }}{% if not vd.ativo %} <span class="text-muted small">(inativo)</span>{% endif %}
+                                </button>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </th>
 
-    {% if itens %}
-        <div class="table-responsive">
-            <table class="table table-hover align-middle table-pedidos">
-                <thead>
-                    <tr>
-                        <th>Pedido</th>
-                        <th>Data</th>
-                        <th>Cliente</th>
-                        <th>Produtos</th>
-                        <th>Vendedor</th>
-                        <th class="num">Total</th>
-                        <th>Pagamento</th>
-                        <th>Entrega</th>
-                        <th class="text-end">Ações</th>
-                    </tr>
-                </thead>
-                <tbody id="tbody-pedidos">
-                    {% include "pedidos/_linhas.html" %}
-                </tbody>
-            </table>
-        </div>
-    {% else %}
-        {{ estado_vazio(
-            'Nenhum pedido encontrado para os filtros selecionados.',
-            icone='bi-receipt-cutoff',
-            titulo='Nenhum pedido localizado',
-            acao_texto='Nova venda no PDV',
-            acao_url='/pdv'
-        ) }}
-    {% endif %}
+                <th class="num" style="width: 17%;">Valor</th>
+
+                <th style="width: 20%;">
+                    <div class="dropdown d-inline-block">
+                        <button type="button"
+                                class="th-excel-btn {% if pag_ativo %}ativo{% endif %}"
+                                data-bs-toggle="dropdown"
+                                data-bs-auto-close="true"
+                                data-bs-popper-config='{"strategy":"fixed"}'
+                                title="Filtrar por pagamento">
+                            <i class="bi bi-{{ 'funnel-fill' if pag_ativo else 'funnel' }}"></i>
+                            <span>{% if pag_ativo %}{% for val, txt in opcoes_pagamento %}{% if val == filtros.status_pagamento %}{{ txt }}{% endif %}{% endfor %}{% else %}Pagamento{% endif %}</span>
+                        </button>
+                        <ul class="dropdown-menu th-excel-menu shadow-sm">
+                            {% for val, txt in opcoes_pagamento %}
+                            <li>
+                                <button type="button"
+                                        class="dropdown-item {% if filtros.status_pagamento == val %}active{% endif %}{% if val == 'CANCELADO' %} text-danger{% endif %}"
+                                        onclick="window.LaViePedidos.aplicarFiltro('status_pagamento', '{{ val }}')">
+                                    {{ 'Todos' if val == 'TODOS' else txt }}
+                                </button>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </th>
+
+                <th style="width: 19%;">
+                    <div class="dropdown d-inline-block">
+                        <button type="button"
+                                class="th-excel-btn {% if ent_ativo %}ativo{% endif %}"
+                                data-bs-toggle="dropdown"
+                                data-bs-auto-close="true"
+                                data-bs-popper-config='{"strategy":"fixed"}'
+                                title="Filtrar por entrega">
+                            <i class="bi bi-{{ 'funnel-fill' if ent_ativo else 'funnel' }}"></i>
+                            <span>{% if ent_ativo %}{% for val, txt in opcoes_entrega %}{% if val == filtros.status_entrega %}{{ txt }}{% endif %}{% endfor %}{% else %}Entrega{% endif %}</span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end th-excel-menu shadow-sm">
+                            {% for val, txt in opcoes_entrega %}
+                            <li>
+                                <button type="button"
+                                        class="dropdown-item {% if filtros.status_entrega == val %}active{% endif %}"
+                                        onclick="window.LaViePedidos.aplicarFiltro('status_entrega', '{{ val }}')">
+                                    {{ 'Todos' if val == 'TODOS' else txt }}
+                                </button>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </th>
+            </tr>
+        </thead>
+        <tbody id="tbody-pedidos">
+            {% if itens %}
+                {% include "pedidos/_linhas.html" %}
+            {% else %}
+                <tr>
+                    <td colspan="4" class="text-center text-muted py-5 small">
+                        <i class="bi bi-receipt-cutoff fs-3 d-block mb-2 opacity-50"></i>
+                        Nenhum pedido encontrado para os filtros selecionados.
+                        <div class="mt-2">
+                            <a href="/pedidos" class="btn btn-outline-secondary btn-sm">Limpar filtros</a>
+                        </div>
+                    </td>
+                </tr>
+            {% endif %}
+        </tbody>
+    </table>
 </div>

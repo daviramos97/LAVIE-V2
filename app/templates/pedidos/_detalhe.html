@@ -3,6 +3,7 @@
 {% set sit = detalhe.situacao %}
 {% set cancelada = (v.status == 'CANCELADA') %}
 {% set codigo_ped = v.numero | pedido %}
+{% set alvo = alvo_detalhe or '#offcanvas-conteudo' %}
 
 <div class="d-flex flex-column h-100" data-pedido-detalhe-id="{{ v.id }}" data-offcanvas-url="/pedidos/{{ v.id }}">
     <div class="offcanvas-header border-bottom">
@@ -24,7 +25,7 @@
                 {% if v.atualizado_em %} · Atualizado {{ v.atualizado_em | data_hora }}{% endif %}
             </div>
         </div>
-        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"></button>
+        {% if not em_painel %}<button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"></button>{% endif %}
     </div>
 
     <div class="offcanvas-body">
@@ -39,7 +40,7 @@
                     <button type="button"
                             class="btn btn-sm btn-danger"
                             hx-post="/pedidos/{{ v.id }}/reverter"
-                            hx-target="#offcanvas-conteudo"
+                            hx-target="{{ alvo }}"
                             hx-swap="innerHTML">
                         <i class="bi bi-arrow-counterclockwise me-1"></i>Reverter cancelamento
                     </button>
@@ -80,7 +81,7 @@
                         class="btn btn-outline-secondary btn-sm"
                         hx-post="/pedidos/{{ v.id }}/entrega"
                         hx-vals='{"origem": "detalhe"}'
-                        hx-target="#offcanvas-conteudo"
+                        hx-target="{{ alvo }}"
                         hx-swap="innerHTML">
                     <i class="bi {{ 'bi-box-seam' if v.status_entrega == 'ENTREGUE' else 'bi-truck' }} me-1"></i>
                     {{ 'Voltar p/ A entregar' if v.status_entrega == 'ENTREGUE' else 'Marcar entregue' }}
@@ -101,7 +102,7 @@
                     texto_botao='Sim, cancelar pedido',
                     classe='btn btn-outline-warning btn-sm',
                     icone='bi-x-circle',
-                    alvo='#offcanvas-conteudo',
+                    alvo=alvo,
                     swap='innerHTML'
                 ) }}
             {% endif %}

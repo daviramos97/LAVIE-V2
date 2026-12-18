@@ -1,0 +1,203 @@
+/* Layout Master-Detail (estilo SIC) da Central de Pedidos */
+
+.pedidos-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+@media (min-width: 992px) {
+    .pedidos-shell {
+        height: calc(100vh - 86px);
+        min-height: 520px;
+    }
+    .pedidos-split {
+        flex: 1;
+        display: flex;
+        gap: 0.75rem;
+        min-height: 0;
+    }
+    .pedidos-pane-left {
+        width: 51%;
+        flex-shrink: 0;
+    }
+    .pedidos-pane-right {
+        width: 49%;
+        flex: 1;
+        min-width: 0;
+    }
+}
+
+@media (max-width: 991.98px) {
+    .pedidos-split {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+    .pedidos-pane-left {
+        max-height: 55vh;
+    }
+}
+
+.pedidos-filterbar {
+    background: var(--lavie-surface);
+    border: 1px solid var(--lavie-borda);
+    border-radius: 0.55rem;
+    padding: 0.45rem 0.65rem;
+    flex-shrink: 0;
+}
+
+.pedidos-pane {
+    background: var(--lavie-surface);
+    border: 1px solid var(--lavie-borda);
+    border-radius: 0.65rem;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0;
+}
+
+.pedidos-meta {
+    padding: 0.4rem 0.75rem;
+    font-size: 0.76rem;
+    color: var(--bs-secondary-color);
+    border-bottom: 1px solid var(--lavie-borda);
+    background: var(--bs-tertiary-bg);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.35rem;
+    flex-shrink: 0;
+}
+
+.pedidos-tbl-wrap {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: auto;
+    position: relative;
+}
+
+.table-pedidos-master {
+    width: 100%;
+    margin-bottom: 0;
+    font-size: 0.82rem;
+}
+
+.table-pedidos-master thead th {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--bs-tertiary-bg);
+    color: var(--bs-secondary-color);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 0.45rem 0.6rem;
+    border-bottom: 1px solid var(--lavie-borda);
+    white-space: nowrap;
+}
+
+.table-pedidos-master tbody tr {
+    cursor: pointer;
+    transition: background-color 0.1s ease;
+}
+
+.table-pedidos-master tbody tr.pedido-selecionado {
+    background-color: var(--lavie-vinho-suave) !important;
+}
+
+.table-pedidos-master tbody tr.pedido-selecionado > td {
+    background-color: transparent !important;
+}
+
+.table-pedidos-master tbody tr.pedido-selecionado > td:first-child {
+    box-shadow: inset 3px 0 0 var(--lavie-vinho-titulo);
+}
+
+.table-pedidos-master tbody td {
+    padding: 0.45rem 0.6rem;
+    vertical-align: middle;
+}
+
+/* Filtro estilo Excel no cabeçalho da coluna */
+.th-excel-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 0.3rem;
+    padding: 0.1rem 0.35rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: inherit;
+    cursor: pointer;
+    line-height: 1.3;
+}
+
+.th-excel-btn:hover,
+.th-excel-btn:focus-visible {
+    background: var(--bs-secondary-bg);
+    color: var(--lavie-texto);
+}
+
+.th-excel-btn.ativo {
+    background: var(--lavie-vinho-suave);
+    color: var(--lavie-vinho-titulo);
+    border-color: rgba(135, 8, 18, 0.28);
+}
+
+.th-excel-menu {
+    min-width: 175px;
+    max-height: 280px;
+    overflow-y: auto;
+    font-size: 0.8rem;
+    text-transform: none;
+    letter-spacing: normal;
+    font-weight: 400;
+    z-index: 1050;
+}
+
+.th-excel-menu .dropdown-item.active,
+.th-excel-menu .dropdown-item:active {
+    background-color: var(--lavie-vinho-suave);
+    color: var(--lavie-vinho-titulo);
+    font-weight: 600;
+}
+
+.pedidos-left-foot {
+    padding: 0.32rem 0.75rem;
+    font-size: 0.7rem;
+    color: var(--bs-secondary-color);
+    border-top: 1px solid var(--lavie-borda);
+    background: var(--bs-tertiary-bg);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+/* Painel direito de detalhes */
+#pedido-detalhe-painel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+
+#pedido-detalhe-painel .offcanvas-header {
+    padding: 0.75rem 1rem;
+    background: var(--bs-tertiary-bg);
+    flex-shrink: 0;
+}
+
+#pedido-detalhe-painel .offcanvas-body {
+    padding: 0.9rem 1rem;
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
+}

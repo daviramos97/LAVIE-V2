@@ -1,0 +1,154 @@
+<form method="get" action="/producao/custos" class="card mb-3">
+    <input type="hidden" name="aba" value="formatos">
+    <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-3">
+            <div class="btn-group btn-group-sm" role="group" aria-label="Gênero do kit">
+                <a href="/producao/custos?aba=formatos&genero=MASCULINO{% if painel.canal_foco %}&canal_id={{ painel.canal_foco.id }}{% endif %}{% if incluir_inativos %}&incluir_inativos=1{% endif %}"
+                   class="btn {{ 'btn-primary' if genero == 'MASCULINO' else 'btn-outline-secondary' }}">Masculino</a>
+                <a href="/producao/custos?aba=formatos&genero=FEMININO{% if painel.canal_foco %}&canal_id={{ painel.canal_foco.id }}{% endif %}{% if incluir_inativos %}&incluir_inativos=1{% endif %}"
+                   class="btn {{ 'btn-primary' if genero == 'FEMININO' else 'btn-outline-secondary' }}">Feminino</a>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <label class="small text-muted mb-0 text-nowrap">Canal em destaque:</label>
+                <input type="hidden" name="genero" value="{{ genero }}">
+                <select name="canal_id" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+                    {% for c in painel.canais %}
+                    <option value="{{ c.id }}" {{ 'selected' if painel.canal_foco and painel.canal_foco.id == c.id else '' }}>{{ c.nome }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        <div class="form-check form-switch mb-0 small">
+            <input id="chk-arq-fmt" name="incluir_inativos" value="1" type="checkbox" class="form-check-input"
+                   {{ 'checked' if incluir_inativos else '' }} onchange="this.form.submit()">
+            <label class="form-check-label text-muted" for="chk-arq-fmt">Mostrar arquivados</label>
+        </div>
+    </div>
+</form>
+
+{% if painel.cards %}
+<div class="row g-3">
+    {% for card in painel.cards %}
+    {% set fmt = card.formato %}
+    {% set comp = card.comp %}
+    {% set foco = card.foco %}
+    <div class="col-12 col-md-6 col-xl-4">
+        <div class="custo-card h-100 d-flex flex-column {{ 'opacity-75' if not fmt.ativo else '' }}">
+            <div class="p-3 pb-2 d-flex justify-content-between align-items-start gap-2">
+                <div>
+                    <div class="d-flex align-items-center gap-2">
+                        <h3 class="h5 fw-bold mb-0 texto-vinho">{{ fmt.nome }}</h3>
+                        {% if not fmt.ativo %}<span class="badge text-bg-secondary">Arquivado</span>{% endif %}
+                    </div>
+                    <div class="small text-muted">{{ comp.kit_nome }}</div>
+                </div>
+                {% if foco %}
+                <span class="badge bg-{{ foco.saude }}-subtle text-{{ foco.saude }}-emphasis border border-{{ foco.saude }}-subtle fs-6 num">
+                    {{ '%.1f' | format(foco.margem_pct) }}%
+                </span>
+                {% endif %}
+            </div>
+
+            <div class="px-3 py-2">
+                <div class="row g-2 text-center mb-3">
+                    <div class="col-4">
+                        <div class="p-2 rounded border bg-body-tertiary h-100 d-flex flex-column justify-content-center">
+                            <div class="text-muted text-nowrap" style="font-size: 0.68rem;">CUSTO</div>
+                            <div class="fw-bold small text-nowrap">{{ comp.custo_total_cent | brl }}</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-2 rounded border bg-body-tertiary h-100 d-flex flex-column justify-content-center">
+                            <div class="text-muted text-nowrap" style="font-size: 0.68rem;">PREÇO</div>
+                            <div class="fw-bold small text-nowrap">{{ fmt.preco_venda_cent | brl }}</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-2 rounded border bg-body-tertiary h-100 d-flex flex-column justify-content-center">
+                            <div class="text-muted text-nowrap" style="font-size: 0.68rem;">LUCRO</div>
+                            <div class="fw-bold small text-nowrap text-{{ foco.saude if foco else 'body' }}">
+                                {{ foco.lucro_cent | brl if foco else '—' }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Barra proporcional de composição -->
+                <div class="custo-barra mb-2" title="Composição do custo base">
+                    <div class="custo-seg-ess" style="width: {{ comp.pct_essencia }}%;"></div>
+                    <div class="custo-seg-base" style="width: {{ comp.pct_base_outros }}%;"></div>
+                    <div class="custo-seg-frasco" style="width: {{ comp.pct_frasco }}%;"></div>
+                    <div class="custo-seg-emb" style="width: {{ comp.pct_embalagem }}%;"></div>
+                </div>
+                <div class="d-flex flex-wrap justify-content-between gap-1 text-muted mb-3" style="font-size: 0.72rem;">
+                    <span><i class="custo-legenda-dot custo-seg-ess me-1"></i>Ess. {{ comp.custo_essencia_cent | brl }}</span>
+                    <span><i class="custo-legenda-dot custo-seg-base me-1"></i>Base {{ comp.custo_base_outros_cent | brl }}</span>
+                    <span><i class="custo-legenda-dot custo-seg-frasco me-1"></i>Frasco {{ comp.custo_frasco_cent | brl }}</span>
+                    <span><i class="custo-legenda-dot custo-seg-emb me-1"></i>Emb. {{ comp.custo_embalagem_cent | brl }}</span>
+                </div>
+
+                <!-- Resumo compacto por canal -->
+                <div class="border-top pt-2">
+                    {% for m in card.margens %}
+                    <div class="d-flex justify-content-between align-items-center py-1 small">
+                        <span class="text-truncate pe-2">
+                            <span class="custo-legenda-dot me-1" style="background: {{ m.cor }};"></span>{{ m.canal_nome }}
+                        </span>
+                        <span class="num text-nowrap fw-medium text-{{ m.saude }}">
+                            {{ m.lucro_cent | brl }} <span class="text-muted">({{ '%.0f' | format(m.margem_pct) }}%)</span>
+                        </span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="mt-auto px-3 py-2 border-top d-flex justify-content-between align-items-center gap-2 bg-body-tertiary rounded-bottom">
+                <button type="button" class="btn btn-sm btn-outline-primary"
+                        hx-get="/producao/custos/formato/{{ fmt.id }}/composicao?genero={{ genero }}"
+                        hx-target="#offcanvas-conteudo"
+                        hx-on::after-request="window.LaVie.abrirOffcanvas()">
+                    <i class="bi bi-layers me-1"></i>Composição
+                </button>
+                <div class="d-flex gap-1">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" title="Editar tamanho"
+                            hx-get="/producao/custos/formato/form?formato_id={{ fmt.id }}"
+                            hx-target="#modal-conteudo"
+                            hx-on::after-request="window.LaVie.abrirModal()">
+                        <i class="bi bi-pencil"></i>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" title="{{ 'Arquivar' if fmt.ativo else 'Reativar' }}"
+                            hx-post="/producao/custos/formato/{{ fmt.id }}/alternar" hx-swap="none">
+                        <i class="bi bi-{{ 'archive' if fmt.ativo else 'arrow-counterclockwise' }}"></i>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" title="Excluir tamanho"
+                            data-confirmar-titulo="Excluir tamanho {{ fmt.nome }}?"
+                            data-confirmar-texto="O formato será removido da Engenharia de Custos. Seus produtos e lotes antigos permanecem intactos."
+                            data-confirmar-botao="Excluir"
+                            data-confirmar-url="/producao/custos/formato/{{ fmt.id }}/excluir"
+                            data-confirmar-metodo="POST">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+<p class="small text-muted mt-3 mb-0">
+    <i class="bi bi-info-circle me-1"></i>
+    Os cards acima usam a essência de referência padrão (<strong>{{ (painel.essencia_padrao_por_mil / 100) | int | brl }}</strong> / 10 ml).
+    Para ver o lucro exato de cada perfume com o preço real da essência, abra a aba <strong>Rentabilidade por Fragrância</strong>.
+</p>
+{% else %}
+<div class="card p-4 text-center text-muted">
+    <p class="mb-2">Nenhum tamanho cadastrado ainda.</p>
+    <div>
+        <button type="button" class="btn btn-primary btn-sm"
+                hx-get="/producao/custos/formato/form"
+                hx-target="#modal-conteudo"
+                hx-on::after-request="window.LaVie.abrirModal()">
+            <i class="bi bi-plus-lg me-1"></i>Criar primeiro tamanho
+        </button>
+    </div>
+</div>
+{% endif %}

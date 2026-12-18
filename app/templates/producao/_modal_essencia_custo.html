@@ -1,0 +1,91 @@
+<div class="modal-header">
+    <div>
+        <h5 class="modal-title fw-bold texto-vinho">
+            <i class="bi bi-droplet-fill me-2"></i>Custo da Essência · {{ fragrancia }}
+        </h5>
+        <div class="small text-muted">Padrão global atual: {{ padrao_10ml_cent | brl }} / 10 ml</div>
+    </div>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+</div>
+<form hx-post="/producao/custos/essencia" hx-swap="none"
+      x-data="{
+          modo: '{{ reg.modo_entrada if reg else '10ML' }}',
+          valor: '{{ (reg.valor_ref_cent | centavos_input) if reg else (padrao_10ml_cent | centavos_input) }}',
+          vol: {{ reg.volume_ref_ml if reg else 100 }},
+          parseBRL(s) {
+              const limpo = String(s || '0').replace(/\./g, '').replace(',', '.');
+              return parseFloat(limpo) || 0;
+          },
+          porMl() {
+              const v = this.parseBRL(this.valor);
+              if (this.modo === 'ML') return v;
+              if (this.modo === '10ML') return v / 10;
+              if (this.modo === '100ML') return v / 100;
+              return v / Math.max(0.01, parseFloat(this.vol) || 1);
+          },
+          fmt(n, d=2) { return 'R$ ' + Number(n || 0).toFixed(d).replace('.', ','); }
+      }">
+    <input type="hidden" name="fragrancia_nome" value="{{ fragrancia }}">
+    <div class="modal-body">
+        <div class="mb-3">
+            <label class="form-label small fw-medium">Como deseja informar o preço?</label>
+            <div class="btn-group btn-group-sm w-100" role="group">
+                <input type="radio" class="btn-check" name="modo_entrada" id="m-10" value="10ML" x-model="modo">
+                <label class="btn btn-outline-primary" for="m-10">Por 10 ml</label>
+                <input type="radio" class="btn-check" name="modo_entrada" id="m-100" value="100ML" x-model="modo">
+                <label class="btn btn-outline-primary" for="m-100">Por 100 ml</label>
+                <input type="radio" class="btn-check" name="modo_entrada" id="m-1" value="ML" x-model="modo">
+                <label class="btn btn-outline-primary" for="m-1">Por 1 ml</label>
+                <input type="radio" class="btn-check" name="modo_entrada" id="m-f" value="FRASCO" x-model="modo">
+                <label class="btn btn-outline-primary" for="m-f">Paguei X por Y ml</label>
+            </div>
+        </div>
+
+        <div class="row g-2 mb-3">
+            <div :class="modo === 'FRASCO' ? 'col-6' : 'col-12'">
+                <label class="form-label small fw-medium" x-text="modo === 'FRASCO' ? 'Valor pago (R$)' : 'Valor (R$)'"></label>
+                <input name="valor_ref" required x-model="valor" class="form-control form-control-sm num" placeholder="Ex.: 26,00">
+            </div>
+            <div class="col-6" x-show="modo === 'FRASCO'" x-cloak>
+                <label class="form-label small fw-medium">Volume comprado (ml)</label>
+                <input name="volume_ref_ml" type="number" step="1" min="1" x-model="vol" class="form-control form-control-sm num" placeholder="Ex.: 250">
+            </div>
+        </div>
+
+        <div class="p-3 rounded border bg-body-tertiary d-flex justify-content-around text-center mb-3">
+            <div>
+                <div class="small text-muted">Por 1 ml</div>
+                <div class="fw-bold num" x-text="fmt(porMl(), 2)"></div>
+            </div>
+            <div>
+                <div class="small text-muted">Por 10 ml (frasco 50ml)</div>
+                <div class="fw-bold texto-vinho num" x-text="fmt(porMl() * 10, 2)"></div>
+            </div>
+            <div>
+                <div class="small text-muted">Por 100 ml</div>
+                <div class="fw-bold num" x-text="fmt(porMl() * 100, 2)"></div>
+            </div>
+        </div>
+
+        <div>
+            <label class="form-label small fw-medium">Observação (opcional)</label>
+            <input name="observacao" value="{{ (reg.observacao or '') if reg else '' }}" class="form-control form-control-sm" placeholder="Ex.: Fornecedor X, lote dez/2026">
+        </div>
+    </div>
+    <div class="modal-footer justify-content-between">
+        <div>
+            {% if reg %}
+            <button type="button" class="btn btn-outline-danger btn-sm"
+                    hx-post="/producao/custos/essencia/remover"
+                    hx-vals='{"fragrancia_nome": "{{ fragrancia }}"}'
+                    hx-swap="none">
+                Voltar ao padrão
+            </button>
+            {% endif %}
+        </div>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-lg me-1"></i>Salvar preço</button>
+        </div>
+    </div>
+</form>

@@ -371,3 +371,5 @@ vw_situacao_despesa = Table(
     Column("proximo_vencimento", Text),
     Column("status_pagamento", Text),
 )
+
+import app.models_producao as _models_producao  # noqa: E402, F401

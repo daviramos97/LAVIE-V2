@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block titulo %}Engenharia de Custos — La Vie en Parfum{% endblock %}
+{% block titulo_pagina %}Engenharia de Custos{% endblock %}
+
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+        <h2 class="h4 fw-bold mb-0 texto-vinho">
+            <i class="bi bi-calculator me-2"></i>Engenharia de Custos
+        </h2>
+        <p class="text-muted small mb-0">
+            Formatos, margens por canal e rentabilidade real de cada fragrância.
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-outline-primary btn-sm"
+                hx-get="/producao/custos/formato/form"
+                hx-target="#modal-conteudo"
+                hx-on::after-request="window.LaVie.abrirModal()">
+            <i class="bi bi-plus-lg me-1"></i>Novo tamanho
+        </button>
+        <button type="button" class="btn btn-primary btn-sm"
+                data-confirmar-titulo="Sincronizar custos no catálogo?"
+                data-confirmar-texto="Isso atualizará o custo unitário de todos os produtos ativos com base nos formatos atuais e no custo real de essência de cada fragrância. Vendas antigas nunca são alteradas."
+                data-confirmar-botao="Sim, sincronizar custos"
+                data-confirmar-url="/producao/custos/sincronizar"
+                data-confirmar-metodo="POST">
+            <i class="bi bi-arrow-repeat me-1"></i>Sincronizar custos
+        </button>
+    </div>
+</div>
+
+<nav class="lavie-tabs" aria-label="Abas de Engenharia de Custos">
+    <a href="/producao/custos?aba=formatos" class="lavie-tab {{ 'ativa' if aba == 'formatos' else '' }}">
+        <i class="bi bi-grid-1x2"></i>Formatos &amp; Margens
+    </a>
+    <a href="/producao/custos?aba=fragrancias" class="lavie-tab {{ 'ativa' if aba == 'fragrancias' else '' }}">
+        <i class="bi bi-stars"></i>Rentabilidade por Fragrância
+    </a>
+    <a href="/producao/custos?aba=config" class="lavie-tab {{ 'ativa' if aba == 'config' else '' }}">
+        <i class="bi bi-sliders"></i>Canais &amp; Custos Base
+    </a>
+</nav>
+
+<div id="custos-conteudo">
+    {% if aba == 'formatos' %}
+        {% include "producao/_custos_aba_formatos.html" %}
+    {% elif aba == 'fragrancias' %}
+        {% include "producao/_custos_aba_fragrancias.html" %}
+    {% else %}
+        {% include "producao/_custos_aba_config.html" %}
+    {% endif %}
+</div>
+{% endblock %}

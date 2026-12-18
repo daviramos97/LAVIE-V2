@@ -1,0 +1,117 @@
+<div class="row g-3 mb-3">
+    <div class="col-4">
+        <div class="card h-100"><div class="card-body py-2 px-3">
+            <div class="small text-muted">Margem média</div>
+            <div class="h4 fw-bold mb-0 num texto-vinho">{{ '%.1f' | format(rent.media_margem_pct) }}%</div>
+            <div class="small text-muted">{{ rent.linhas | length }} fragrância(s)</div>
+        </div></div>
+    </div>
+    <div class="col-4">
+        <div class="card h-100"><div class="card-body py-2 px-3">
+            <div class="small text-muted">Essências personalizadas</div>
+            <div class="h4 fw-bold mb-0 num text-primary">{{ rent.qtd_custom }}</div>
+            <div class="small text-muted">Padrão: {{ rent.essencia_padrao_10ml_cent | brl }}/10ml</div>
+        </div></div>
+    </div>
+    <div class="col-4">
+        <div class="card h-100"><div class="card-body py-2 px-3">
+            <div class="small text-muted">Margem abaixo de 15%</div>
+            <div class="h4 fw-bold mb-0 num {{ 'text-danger' if rent.qtd_alerta > 0 else 'text-success' }}">{{ rent.qtd_alerta }}</div>
+            <div class="small text-muted">{{ 'Atenção à precificação' if rent.qtd_alerta > 0 else 'Tudo saudável' }}</div>
+        </div></div>
+    </div>
+</div>
+
+<form method="get" action="/producao/custos" class="card mb-3">
+    <input type="hidden" name="aba" value="fragrancias">
+    <div class="card-body py-2 px-3">
+        <div class="row g-2 align-items-center">
+            <div class="col-12 col-md-3">
+                <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Buscar fragrância ou inspiração...">
+            </div>
+            <div class="col-6 col-md-2">
+                <select name="colecao" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">Todas coleções</option>
+                    {% for col in rent.colecoes %}
+                    <option value="{{ col }}" {{ 'selected' if colecao == col else '' }}>{{ col }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <select name="formato_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                    {% for f in rent.formatos %}
+                    <option value="{{ f.id }}" {{ 'selected' if rent.formato_sel and rent.formato_sel.id == f.id else '' }}>{{ f.nome }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <select name="canal_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                    {% for c in rent.canais %}
+                    <option value="{{ c.id }}" {{ 'selected' if rent.canal_sel and rent.canal_sel.id == c.id else '' }}>{{ c.nome }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <select name="ordenar" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="margem_asc" {{ 'selected' if ordenar == 'margem_asc' else '' }}>Menor margem</option>
+                    <option value="margem_desc" {{ 'selected' if ordenar == 'margem_desc' else '' }}>Maior margem</option>
+                    <option value="custo_desc" {{ 'selected' if ordenar == 'custo_desc' else '' }}>Maior custo</option>
+                    <option value="custo_asc" {{ 'selected' if ordenar == 'custo_asc' else '' }}>Menor custo</option>
+                    <option value="nome" {{ 'selected' if ordenar == 'nome' else '' }}>A → Z</option>
+                </select>
+            </div>
+        </div>
+    </div>
+</form>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Fragrância</th>
+                    <th class="num">Essência (10 ml)</th>
+                    <th class="num">Custo total</th>
+                    <th class="num">Preço</th>
+                    <th class="num">Lucro líq.</th>
+                    <th class="num">Margem</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ln in rent.linhas %}
+                <tr>
+                    <td>
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <span class="fw-semibold">{{ ln.fragrancia }}</span>
+                            {% if ln.colecao %}
+                            <span class="{{ classe_colecao(ln.colecao, ln.genero) }}">{{ ln.colecao }}</span>
+                            {% endif %}
+                        </div>
+                        {% if ln.inspiracao %}<div class="small text-muted">{{ ln.inspiracao }}</div>{% endif %}
+                    </td>
+                    <td class="num">
+                        <button type="button" class="btn btn-sm py-0 px-2 {{ 'btn-outline-primary' if ln.ess_personalizada else 'btn-outline-secondary' }}"
+                                title="Clique para definir o preço real da essência desta fragrância"
+                                hx-get="/producao/custos/essencia/form?fragrancia={{ ln.fragrancia | urlencode }}"
+                                hx-target="#modal-conteudo"
+                                hx-on::after-request="window.LaVie.abrirModal()">
+                            <span class="num">{{ ln.ess_por_10ml_cent | brl }}</span>
+                            <span class="ms-1" style="font-size: 0.68rem;">{{ 'Real' if ln.ess_personalizada else 'Padrão' }}</span>
+                        </button>
+                    </td>
+                    <td class="num fw-medium">{{ ln.custo_total_cent | brl }}</td>
+                    <td class="num">{{ ln.preco_cent | brl }}</td>
+                    <td class="num fw-semibold text-{{ ln.saude }}">{{ ln.lucro_cent | brl }}</td>
+                    <td class="num">
+                        <span class="badge bg-{{ ln.saude }}-subtle text-{{ ln.saude }}-emphasis border border-{{ ln.saude }}-subtle num">
+                            {{ '%.1f' | format(ln.margem_pct) }}%
+                        </span>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-muted py-4">Nenhuma fragrância encontrada para este filtro.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>

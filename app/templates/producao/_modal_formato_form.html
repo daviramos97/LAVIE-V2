@@ -1,0 +1,102 @@
+<div class="modal-header">
+    <h5 class="modal-title fw-bold">
+        <i class="bi bi-rulers me-2 texto-vinho"></i>{{ 'Editar tamanho' if fmt else 'Novo tamanho de frasco' }}
+    </h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+</div>
+<form hx-post="/producao/custos/formato" hx-swap="none"
+      x-data="{
+          vol: {{ fmt.volume_ml if fmt else 100 }},
+          criarKits: {{ 'false' if fmt else 'true' }},
+          proporcional() {
+              const f = (parseFloat(this.vol) || 50) / 50;
+              this.$refs.ess.value = (10 * f).toFixed(2).replace(/\.00$/, '');
+              this.$refs.prop.value = (1 * f).toFixed(2).replace(/\.00$/, '');
+              this.$refs.agua.value = (1 * f).toFixed(2).replace(/\.00$/, '');
+              this.$refs.enh.value = (1 * f).toFixed(2).replace(/\.00$/, '');
+          }
+      }">
+    <input type="hidden" name="formato_id" value="{{ fmt.id if fmt else '' }}">
+    <div class="modal-body">
+        <div class="row g-2 mb-3">
+            <div class="col-6 col-md-5">
+                <label class="form-label small fw-medium">Nome do tamanho</label>
+                <input name="nome" required value="{{ fmt.nome if fmt else '' }}" class="form-control form-control-sm" placeholder="Ex.: 100 ml, 30 ml, Amostra 5 ml">
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small fw-medium">Volume (ml)</label>
+                <input name="volume_ml" required type="number" step="0.5" min="1" x-model="vol" class="form-control form-control-sm num">
+            </div>
+            <div class="col-8 col-md-3">
+                <label class="form-label small fw-medium">Preço venda (R$)</label>
+                <input name="preco_venda" required value="{{ (fmt.preco_venda_cent | centavos_input) if fmt else '0,00' }}" class="form-control form-control-sm num">
+            </div>
+            <div class="col-4 col-md-1">
+                <label class="form-label small fw-medium">Ord.</label>
+                <input name="ordem" type="number" value="{{ fmt.ordem if fmt else 40 }}" class="form-control form-control-sm num">
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="small fw-bold text-uppercase text-muted">Base líquida de referência (álcool compensado)</span>
+            <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" @click="proporcional()">
+                Preencher proporcional ao volume
+            </button>
+        </div>
+        <div class="row g-2 mb-3">
+            <div class="col-6 col-md-3">
+                <label class="form-label small mb-1">Essência (ml)</label>
+                <input x-ref="ess" name="essencia_ml" type="number" step="0.01" min="0" value="{{ fmt.essencia_ml if fmt else 20 }}" class="form-control form-control-sm num">
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small mb-1">Químicos (ml)</label>
+                <input x-ref="enh" name="enhancers_ml" type="number" step="0.01" min="0" value="{{ fmt.enhancers_ml if fmt else 2 }}" class="form-control form-control-sm num">
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small mb-1">Propileno (ml)</label>
+                <input x-ref="prop" name="propileno_ml" type="number" step="0.01" min="0" value="{{ fmt.propileno_ml if fmt else 2 }}" class="form-control form-control-sm num">
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small mb-1">Água Deion. (ml)</label>
+                <input x-ref="agua" name="agua_ml" type="number" step="0.01" min="0" value="{{ fmt.agua_ml if fmt else 2 }}" class="form-control form-control-sm num">
+            </div>
+        </div>
+
+        {% if not fmt %}
+        <div class="p-3 rounded border bg-body-tertiary mb-3">
+            <div class="form-check form-switch mb-2">
+                <input id="chk-criar-kits" name="criar_kits_automaticos" value="1" type="checkbox" class="form-check-input" x-model="criarKits">
+                <label class="form-check-label small fw-semibold" for="chk-criar-kits">Criar kits de embalagem (Masc/Fem) automaticamente</label>
+            </div>
+            <div x-show="criarKits">
+                <label class="form-label small text-muted mb-1">Copiar itens iniciais de (opcional):</label>
+                <select name="clonar_de_kit_id" class="form-select form-select-sm">
+                    <option value="">Começar kit vazio</option>
+                    {% for k in kits %}<option value="{{ k.id }}">{{ k.nome }}</option>{% endfor %}
+                </select>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="row g-2" x-show="!criarKits">
+            <div class="col-md-6">
+                <label class="form-label small fw-medium">Kit Masculino</label>
+                <select name="kit_masculino_id" class="form-select form-select-sm">
+                    <option value="">Nenhum</option>
+                    {% for k in kits %}<option value="{{ k.id }}" {{ 'selected' if fmt and fmt.kit_masculino_id == k.id else '' }}>{{ k.nome }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small fw-medium">Kit Feminino</label>
+                <select name="kit_feminino_id" class="form-select form-select-sm">
+                    <option value="">Nenhum</option>
+                    {% for k in kits %}<option value="{{ k.id }}" {{ 'selected' if fmt and fmt.kit_feminino_id == k.id else '' }}>{{ k.nome }}</option>{% endfor %}
+                </select>
+            </div>
+        </div>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-lg me-1"></i>Salvar tamanho</button>
+    </div>
+</form>

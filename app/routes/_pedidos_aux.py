@@ -89,16 +89,27 @@ def erro_json_htmx(mensagem: str, status: int = 422) -> Response:
     return toast(resp, mensagem, tipo="erro")
 
 
+def _alvo_detalhe(request: Request, em_painel: bool | None = None) -> tuple[str, bool]:
+    eh_painel = (
+        em_painel
+        if em_painel is not None
+        else request.headers.get("HX-Target", "").strip() == "pedido-detalhe-painel"
+    )
+    return ("#pedido-detalhe-painel" if eh_painel else "#offcanvas-conteudo"), eh_painel
+
+
 def render_detalhe_com_linha(
     request: Request,
     db: Session,
     venda_id: int,
     *,
     incluir_linha_oob: bool = True,
+    em_painel: bool | None = None,
 ) -> Response:
     detalhe = obter_venda_detalhada(db, venda_id)
     linha_oob = obter_linha_venda(db, venda_id) if incluir_linha_oob else None
     contas = listar_contas_ativas(db)
+    alvo, eh_painel = _alvo_detalhe(request, em_painel)
     return render(
         request,
         "pedidos/_detalhe.html",
@@ -107,8 +118,29 @@ def render_detalhe_com_linha(
             "linha_oob": linha_oob,
             "contas": contas,
             "data_hoje": hoje().isoformat(),
+            "alvo_detalhe": alvo,
+            "em_painel": eh_painel,
+            "selecionado_id": venda_id if eh_painel else None,
         },
     )
+
+
+def contexto_detalhe_inicial(
+    db: Session, itens: list[dict[str, Any]], selecionado_raw: str = ""
+) -> dict[str, Any]:
+    sel_id = parse_vendedor_filtro(selecionado_raw)
+    ids = [it["venda"].id for it in itens]
+    alvo_id = sel_id if (sel_id in ids) else (ids[0] if ids else None)
+    if alvo_id is None:
+        return {"selecionado_id": None, "detalhe": None, "contas": [], "data_hoje": hoje().isoformat(), "alvo_detalhe": "#pedido-detalhe-painel", "em_painel": True}
+    return {
+        "selecionado_id": alvo_id,
+        "detalhe": obter_venda_detalhada(db, alvo_id),
+        "contas": listar_contas_ativas(db),
+        "data_hoje": hoje().isoformat(),
+        "alvo_detalhe": "#pedido-detalhe-painel",
+        "em_painel": True,
+    }
 
 
 def montar_contexto_edicao(db: Session, venda_id: int) -> dict[str, Any]:
