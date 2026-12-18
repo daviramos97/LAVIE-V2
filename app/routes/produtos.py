@@ -66,11 +66,13 @@ def _url_proxima_pagina(filtros: svc.ProdutosFiltro, offset: int, total: int) ->
     return f"/produtos/linhas?{urlencode({k: v for k, v in params.items() if v != ''})}"
 
 
-def _enriquecer_produtos(itens: list) -> list[dict]:
-    return [
-        {"p": p, "margem": svc.calcular_margem(p.custo_cent, p.preco_cent), "lucro_cent": p.preco_cent - p.custo_cent}
-        for p in itens
-    ]
+def _enriquecer_produtos(itens: list, db: Session | None = None) -> list[dict]:
+    from app.services.estoque_ambar import info_ambar_produto, mapa_saldos_ambar
+    mapa = mapa_saldos_ambar(db) if db is not None else {}
+    return [{
+        "p": p, "margem": svc.calcular_margem(p.custo_cent, p.preco_cent), "lucro_cent": p.preco_cent - p.custo_cent,
+        **dict(zip(("fragrancia_base", "volume_ml", "saldo_ml", "minimo_ml"), info_ambar_produto(p.nome, mapa))),
+    } for p in itens]
 
 
 def _dados_form_produto(
@@ -157,7 +159,7 @@ def listar_produtos(
     itens, total = svc.listar(db, filtros, offset=0, limite=LIMITE_PADRAO)
     contexto = {
         "titulo_pagina": "Produtos",
-        "linhas": _enriquecer_produtos(itens),
+        "linhas": _enriquecer_produtos(itens, db),
         "total": total,
         "filtros": filtros,
         "Genero": Genero,
@@ -182,7 +184,7 @@ def linhas_produtos(
         request,
         "produtos/_linhas.html",
         {
-            "linhas": _enriquecer_produtos(itens),
+            "linhas": _enriquecer_produtos(itens, db),
             "url_proxima": _url_proxima_pagina(filtros, offset, total),
         },
     )

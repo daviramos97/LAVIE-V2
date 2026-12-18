@@ -34,12 +34,16 @@
             {% endif %}
         </td>
         <td class="num">
-            {% if p.estoque < 0 %}
-                <span class="estoque-negativo" title="Estoque negativo (mínimo {{ p.estoque_minimo }})">{{ p.estoque }}</span>
-            {% elif p.estoque <= p.estoque_minimo %}
-                <span class="estoque-baixo" title="Estoque baixo (mínimo {{ p.estoque_minimo }})">{{ p.estoque }}</span>
+            {% if item.volume_ml > 0 %}
+                {% if item.saldo_ml < 0 %}
+                    <span class="estoque-negativo" title="Saldo negativo (mínimo {{ '%g' | format(item.minimo_ml) }} ml)">{{ '%g' | format(item.saldo_ml) }} ml</span>
+                {% elif item.saldo_ml <= item.minimo_ml %}
+                    <span class="estoque-baixo" title="Estoque baixo (mínimo {{ '%g' | format(item.minimo_ml) }} ml)">{{ '%g' | format(item.saldo_ml) }} ml</span>
+                {% else %}
+                    <span class="fw-semibold">{{ '%g' | format(item.saldo_ml) }} ml</span>
+                {% endif %}
             {% else %}
-                <span class="fw-semibold">{{ p.estoque }}</span>
+                <span class="text-muted small">—</span>
             {% endif %}
         </td>
         <td class="text-end text-nowrap">

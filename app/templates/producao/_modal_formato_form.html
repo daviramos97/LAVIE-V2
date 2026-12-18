@@ -25,7 +25,7 @@
             </div>
             <div class="col-6 col-md-3">
                 <label class="form-label small fw-medium">Volume (ml)</label>
-                <input name="volume_ml" required type="number" step="0.5" min="1" x-model="vol" class="form-control form-control-sm num">
+                <input name="volume_ml" required type="number" step="any" min="1" x-model="vol" class="form-control form-control-sm num">
             </div>
             <div class="col-8 col-md-3">
                 <label class="form-label small fw-medium">Preço venda (R$)</label>
@@ -46,19 +46,19 @@
         <div class="row g-2 mb-3">
             <div class="col-6 col-md-3">
                 <label class="form-label small mb-1">Essência (ml)</label>
-                <input x-ref="ess" name="essencia_ml" type="number" step="0.01" min="0" value="{{ fmt.essencia_ml if fmt else 20 }}" class="form-control form-control-sm num">
+                <input x-ref="ess" name="essencia_ml" type="number" step="any" min="0" value="{{ fmt.essencia_ml if fmt else 20 }}" class="form-control form-control-sm num">
             </div>
             <div class="col-6 col-md-3">
                 <label class="form-label small mb-1">Químicos (ml)</label>
-                <input x-ref="enh" name="enhancers_ml" type="number" step="0.01" min="0" value="{{ fmt.enhancers_ml if fmt else 2 }}" class="form-control form-control-sm num">
+                <input x-ref="enh" name="enhancers_ml" type="number" step="any" min="0" value="{{ fmt.enhancers_ml if fmt else 2 }}" class="form-control form-control-sm num">
             </div>
             <div class="col-6 col-md-3">
                 <label class="form-label small mb-1">Propileno (ml)</label>
-                <input x-ref="prop" name="propileno_ml" type="number" step="0.01" min="0" value="{{ fmt.propileno_ml if fmt else 2 }}" class="form-control form-control-sm num">
+                <input x-ref="prop" name="propileno_ml" type="number" step="any" min="0" value="{{ fmt.propileno_ml if fmt else 2 }}" class="form-control form-control-sm num">
             </div>
             <div class="col-6 col-md-3">
                 <label class="form-label small mb-1">Água Deion. (ml)</label>
-                <input x-ref="agua" name="agua_ml" type="number" step="0.01" min="0" value="{{ fmt.agua_ml if fmt else 2 }}" class="form-control form-control-sm num">
+                <input x-ref="agua" name="agua_ml" type="number" step="any" min="0" value="{{ fmt.agua_ml if fmt else 2 }}" class="form-control form-control-sm num">
             </div>
         </div>
 

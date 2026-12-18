@@ -89,8 +89,8 @@
                                         <div class="text-end flex-shrink-0">
                                             <div class="fw-bold num" x-text="formatarCentavosBRL(prod.preco_cent)"></div>
                                             <div class="small"
-                                                 :class="prod.estoque <= 0 ? 'text-danger fw-semibold' : (prod.estoque <= prod.estoque_minimo ? 'text-warning-emphasis' : 'text-muted')"
-                                                 x-text="'Est: ' + prod.estoque"></div>
+                                                 :class="prod.volume_ml > 0 ? (prod.saldo_ml <= 0 ? 'text-danger fw-semibold' : (prod.saldo_ml <= prod.minimo_ml ? 'text-warning-emphasis' : 'text-muted')) : 'text-muted'"
+                                                 x-text="prod.volume_ml > 0 ? (prod.saldo_ml + ' ml') : ('Est: ' + prod.estoque)"></div>
                                         </div>
                                     </button>
                                 </li>
@@ -148,11 +148,11 @@
                                             <span x-text="item.nome"></span>
                                         </div>
                                         <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
-                                            <span class="small text-muted" x-text="'Estoque atual: ' + item.estoque_atual"></span>
+                                            <span class="small text-muted" x-text="item.volume_ml > 0 ? ('Âmbar: ' + item.saldo_ml + ' ml') : ('Estoque atual: ' + item.estoque_atual)"></span>
                                             <template x-if="estoqueAposVenda(item) <= 0">
                                                 <span class="badge rounded-pill pdv-aviso-estoque"
                                                       :class="estoqueAposVenda(item) < 0 ? 'text-bg-danger' : 'text-bg-warning'"
-                                                      x-text="estoqueAposVenda(item) < 0 ? ('Estoque ficará ' + estoqueAposVenda(item)) : 'Estoque ficará zerado'">
+                                                      x-text="item.volume_ml > 0 ? (estoqueAposVenda(item) < 0 ? ('Ficará ' + estoqueAposVenda(item) + ' ml') : 'Ficará 0 ml') : (estoqueAposVenda(item) < 0 ? ('Estoque ficará ' + estoqueAposVenda(item)) : 'Estoque ficará zerado')">
                                                 </span>
                                             </template>
                                         </div>

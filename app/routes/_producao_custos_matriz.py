@@ -20,23 +20,12 @@ from app.services.custos_matriz import (
     excluir_snapshot,
     listar_historico_precos,
 )
+from app.services._validacao import converter_float_br as _f
 from app.util.dinheiro import para_centavos
 from app.services.custos_producao import sincronizar_custos_produtos
 from app.web import fechar_modal, render, toast
 
 matriz_router = APIRouter()
-
-
-def _f(raw: str | None, default: float = 0.0) -> float:
-    txt = (raw or "").strip()
-    if not txt:
-        return default
-    if "," in txt:
-        txt = txt.replace(".", "").replace(",", ".")
-    try:
-        return float(txt)
-    except ValueError:
-        return default
 
 
 def _refresh(msg: str, tipo: str = "sucesso", db: Session | None = None) -> Response:

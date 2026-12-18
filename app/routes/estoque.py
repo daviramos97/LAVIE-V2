@@ -13,7 +13,7 @@ from app.enums import MotivoEstoque
 from app.erros import RegraNegocioError
 from app.services import estoque as svc
 from app.services import estoque_ambar as svc_amb
-from app.services._validacao import LIMITE_PADRAO, extrair_erros_pydantic
+from app.services._validacao import LIMITE_PADRAO, converter_float_br, extrair_erros_pydantic
 from app.web import adicionar_hx_trigger, fechar_modal, render, resposta_erro_formulario, toast
 
 router = APIRouter(prefix="/estoque", tags=["estoque"])
@@ -34,10 +34,10 @@ def _url_proxima_pagina(filtros: svc.MovimentosFiltro, offset: int, total: int) 
 
 
 def _parse_num_ml(raw: str) -> float:
-    t = (raw or "").strip()
-    if "," in t:
-        t = t.replace(".", "").replace(",", ".")
-    return float(t)
+    val = converter_float_br(raw, float("nan"))
+    if val != val:
+        raise ValueError("invalid float")
+    return val
 
 
 @router.get("")

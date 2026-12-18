@@ -55,9 +55,9 @@
         </div>
         <div class="col-6">
             <div class="card p-2">
-                <span class="text-muted small">Estoque atual (mín. {{ produto.estoque_minimo }})</span>
-                <strong class="fs-5 {{ 'text-danger' if produto.estoque <= produto.estoque_minimo else '' }}">
-                    {{ produto.estoque }}
+                <span class="text-muted small">Saldo em âmbar (mín. {{ '%g' | format(minimo_ml) }} ml)</span>
+                <strong class="fs-5 {{ 'text-danger' if saldo_ml <= minimo_ml else '' }}">
+                    {{ '%g' | format(saldo_ml) }} ml
                 </strong>
             </div>
         </div>
@@ -86,7 +86,7 @@
 
     <div class="d-flex align-items-center justify-content-between mb-2">
         <h6 class="fw-bold mb-0">Últimos movimentos de estoque</h6>
-        <a href="/estoque?q={{ produto.codigo }}" class="small texto-vinho text-decoration-none">Ver todos</a>
+        <a href="/estoque?q={{ (fragrancia_base or produto.nome) | urlencode }}" class="small texto-vinho text-decoration-none">Ver no estoque</a>
     </div>
 
     {% if movimentos %}

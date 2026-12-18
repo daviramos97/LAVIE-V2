@@ -206,15 +206,13 @@ def obter_detalhe(db: Session, produto_id: int) -> dict[str, Any]:
             func.coalesce(func.sum(VendaItem.quantidade), 0),
         ).where(VendaItem.produto_id == produto_id)
     ).one()
+    from app.services.estoque_ambar import info_ambar_produto, mapa_saldos_ambar
+    f_base, f_vol, f_saldo, f_min = info_ambar_produto(produto.nome, mapa_saldos_ambar(db))
     return {
-        "produto": produto,
-        "margem": calcular_margem(produto.custo_cent, produto.preco_cent),
-        "lucro_cent": produto.preco_cent - produto.custo_cent,
-        "qtd_vendas": int(vendas_row[0] or 0),
-        "qtd_vendida": int(vendas_row[1] or 0),
-        "movimentos": [
-            {"mov": m, "pedido_numero": num} for m, num in movimentos
-        ],
+        "produto": produto, "margem": calcular_margem(produto.custo_cent, produto.preco_cent),
+        "lucro_cent": produto.preco_cent - produto.custo_cent, "qtd_vendas": int(vendas_row[0] or 0),
+        "qtd_vendida": int(vendas_row[1] or 0), "movimentos": [{"mov": m, "pedido_numero": num} for m, num in movimentos],
+        "fragrancia_base": f_base, "volume_ml": f_vol, "saldo_ml": f_saldo, "minimo_ml": f_min,
     }
 
 

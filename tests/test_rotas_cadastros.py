@@ -137,7 +137,8 @@ def test_estoque_rotas_entrada_multilinha_e_ajuste_422(client_autenticado: TestC
     )
     assert r_aj_ok.status_code == 200
 
-    r_est = client_autenticado.get("/estoque")
+    assert client_autenticado.get("/estoque").status_code == 200
+    r_est = client_autenticado.get("/estoque/linhas")
     assert "Lote 1" in r_est.text
     assert "Amostra" in r_est.text
 

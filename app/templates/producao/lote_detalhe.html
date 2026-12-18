@@ -183,16 +183,22 @@
                     <div class="form-check form-switch mb-3">
                         <input id="chk-cred-prod" name="creditar_produtos" value="1" type="checkbox" class="form-check-input" checked>
                         <label class="form-check-label" for="chk-cred-prod">
-                            <strong>Somar frascos prontos no Estoque de Venda</strong> (+{{ total_unidades }} frasco(s))
+                            <strong>Somar líquido no Estoque (âmbar)</strong> (+{{ '%g' | format(total_ml) }} ml)
                         </label>
-                        <div class="form-text">Desmarque se este lote for apenas teste/amostra. Se houver pedidos "A produzir" com esses perfumes, serão atualizados para "Pronto".</div>
+                        <div class="form-text">Desmarque se este lote for apenas teste/amostra. Pedidos "A produzir" atendidos serão atualizados para "Pronto".</div>
                     </div>
-                    <div class="form-check form-switch">
+                    <div class="form-check form-switch mb-3">
                         <input id="chk-baix-ins" name="baixar_insumos" value="1" type="checkbox" class="form-check-input" {% if not lote.baixou_insumos %}checked{% endif %}>
                         <label class="form-check-label" for="chk-baix-ins">
-                            <strong>Abater insumos e embalagens da bancada</strong> {% if lote.baixou_insumos %}<span class="badge text-bg-success ms-1">Já baixado na maceração</span>{% endif %}
+                            <strong>Abater líquidos da bancada</strong> (álcool, essência, químicos) {% if lote.baixou_insumos %}<span class="badge text-bg-success ms-1">Já baixado na maceração</span>{% endif %}
                         </label>
-                        <div class="form-text">Desmarque se ainda não estiver controlando o saldo de matéria-prima/embalagens.</div>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input id="chk-baix-emb" name="baixar_embalagens" value="1" type="checkbox" class="form-check-input">
+                        <label class="form-check-label" for="chk-baix-emb">
+                            <strong>Abater embalagens</strong> (vidros, tampas, caixas)
+                        </label>
+                        <div class="form-text">Deixe desmarcado se você só envidra depois da venda.</div>
                     </div>
                 </div>
                 <div class="modal-footer">

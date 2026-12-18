@@ -210,6 +210,7 @@ def concluir_lote_route(
     lote_id: int,
     creditar_produtos: str = Form(default=""),
     baixar_insumos: str = Form(default=""),
+    baixar_embalagens: str = Form(default=""),
     db: Session = Depends(get_db),
 ) -> Response:
     concluir_lote(
@@ -217,6 +218,7 @@ def concluir_lote_route(
         lote_id,
         creditar_produtos=bool(creditar_produtos),
         baixar_insumos=bool(baixar_insumos),
+        baixar_embalagens=bool(baixar_embalagens),
     )
     return RedirectResponse(f"/producao/lotes/{lote_id}", status_code=303)
 

@@ -275,6 +275,24 @@ def listar_ambares(db: Session, *, q: str = "", filtro: str = "TODOS", colecao: 
     return linhas, resumo
 
 
+def mapa_saldos_ambar(db: Session) -> dict[str, tuple[float, float]]:
+    """Retorna {fragrancia_normalizada: (saldo_ml, minimo_ml)} em 1 query leve."""
+    return {
+        normalizar(a.fragrancia_nome): (round(float(a.saldo_ml), 2), round(float(a.minimo_ml), 2))
+        for a in db.execute(select(EstoqueAmbar.fragrancia_nome, EstoqueAmbar.saldo_ml, EstoqueAmbar.minimo_ml)).all()
+    }
+
+
+def info_ambar_produto(nome_produto: str, mapa: dict[str, tuple[float, float]]) -> tuple[str, float, float, float]:
+    """Retorna (fragrancia_base, volume_ml, saldo_ml, minimo_ml) para um produto."""
+    base, vol = extrair_fragrancia_e_volume(nome_produto)
+    chave = (base or "").strip().upper()
+    if not chave or vol <= 0 or not _eh_fragrancia_valida(chave):
+        return "", 0.0, 0.0, 0.0
+    saldo, minimo = mapa.get(normalizar(chave), (0.0, 50.0))
+    return chave, float(vol), saldo, minimo
+
+
 def resumo_ambar(db: Session) -> dict[str, Any]:
     """Resumo rápido em 1 consulta SQL (evita custo pesado em toda abertura do Dashboard)."""
     from sqlalchemy import case

@@ -143,3 +143,16 @@ def extrair_erros_pydantic(exc: ValidationError) -> dict[str, str]:
             msg = msg[len("Value error, ") :]
         erros.setdefault(campo, msg)
     return erros
+
+
+def converter_float_br(valor: str | None, padrao: float = 0.0) -> float:
+    """Converte string numérica PT-BR (vírgula ou ponto) em float; retorna padrao se inválido."""
+    txt = (valor or "").strip()
+    if not txt:
+        return padrao
+    if "," in txt:
+        txt = txt.replace(".", "").replace(",", ".")
+    try:
+        return float(txt)
+    except ValueError:
+        return padrao

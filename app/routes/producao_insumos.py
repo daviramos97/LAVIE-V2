@@ -22,20 +22,11 @@ from app.services.insumos import (
     por_mil_para_reais,
     registrar_movimento_insumo,
 )
+from app.services._validacao import converter_float_br as _parse_float
 from app.util.dinheiro import para_centavos
 from app.web import fechar_modal, render
 
 router = APIRouter(prefix="/producao/insumos", tags=["producao-insumos"])
-
-
-def _parse_float(raw: str | None, default: float = 0.0) -> float:
-    txt = (raw or "").strip().replace(".", "").replace(",", ".") if (raw and "," in raw) else (raw or "").strip()
-    if not txt:
-        return default
-    try:
-        return float(txt)
-    except ValueError:
-        return default
 
 
 def _parse_opt_int(raw: str | None) -> int | None:

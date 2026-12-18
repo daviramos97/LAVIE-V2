@@ -84,11 +84,12 @@ def obter_lote_detalhado(db: Session, lote_id: int) -> dict[str, Any]:
     }
 
 
-def _baixar_insumos_do_lote(db: Session, lote: LoteProducao) -> None:
+def _baixar_insumos_do_lote(db: Session, lote: LoteProducao, *, incluir_embalagens: bool = True) -> None:
     if lote.baixou_insumos:
         return
     cons = consolidar_insumos_lote(db, lote)
-    for grupo in (cons["liquidos"], cons["embalagens"]):
+    grupos = (cons["liquidos"], cons["embalagens"]) if incluir_embalagens else (cons["liquidos"],)
+    for grupo in grupos:
         for ent in grupo:
             if ent["insumo_id"] and ent["necessario"] > 0:
                 db.add(
@@ -104,8 +105,8 @@ def _baixar_insumos_do_lote(db: Session, lote: LoteProducao) -> None:
     lote.baixou_insumos = 1
 
 
-def _regularizar_pedidos_a_produzir(db: Session, produto_ids: set[int]) -> int:
-    if not produto_ids:
+def _regularizar_pedidos_a_produzir(db: Session, produto_ids: set[int], frags_creditadas: set[str] | None = None) -> int:
+    if not produto_ids and not frags_creditadas:
         return 0
     vendas_pend = list(
         db.execute(
@@ -119,12 +120,30 @@ def _regularizar_pedidos_a_produzir(db: Session, produto_ids: set[int]) -> int:
     )
     if not vendas_pend:
         return 0
+    from app.services.estoque_ambar import info_ambar_produto, mapa_saldos_ambar
+
     prods_est = {p.id: p.estoque for p in db.execute(select(Produto)).scalars()}
+    mapa_amb = mapa_saldos_ambar(db)
+    frags = {f.upper() for f in (frags_creditadas or set())}
     atualizadas = 0
     for v in vendas_pend:
-        if not any(it.produto_id in produto_ids for it in v.itens):
+        toca = any(
+            it.produto_id in produto_ids or info_ambar_produto(it.produto_nome, mapa_amb)[0] in frags
+            for it in v.itens
+        )
+        if not toca:
             continue
-        if all(prods_est.get(it.produto_id, 0) >= 0 for it in v.itens):
+        ok = True
+        for it in v.itens:
+            base, vol, saldo_ml, _ = info_ambar_produto(it.produto_nome, mapa_amb)
+            if base and vol > 0 and base in frags:
+                if saldo_ml < -0.01:
+                    ok = False
+                    break
+            elif prods_est.get(it.produto_id, 0) < 0:
+                ok = False
+                break
+        if ok:
             v.status_producao = StatusProducaoPedido.PRONTO.value
             v.atualizado_em = agora()
             atualizadas += 1
@@ -139,7 +158,7 @@ def iniciar_maceracao(db: Session, lote_id: int, baixar_insumos: bool = True) ->
     with transacao(db):
         lote.status = StatusLote.EM_MACERACAO.value
         if baixar_insumos:
-            _baixar_insumos_do_lote(db, lote)
+            _baixar_insumos_do_lote(db, lote, incluir_embalagens=False)
         db.flush()
     db.expire_all()
     return obter_lote_detalhado(db, lote_id)["lote"]
@@ -150,6 +169,7 @@ def concluir_lote(
     lote_id: int,
     creditar_produtos: bool = True,
     baixar_insumos: bool = True,
+    baixar_embalagens: bool = True,
 ) -> dict[str, Any]:
     det = obter_lote_detalhado(db, lote_id)
     lote: LoteProducao = det["lote"]
@@ -157,10 +177,11 @@ def concluir_lote(
         raise RegraNegocioError("Este lote já foi finalizado ou cancelado.")
 
     prods_creditados: set[int] = set()
+    frags_creditadas: set[str] = set()
     pedidos_liberados = 0
     with transacao(db):
-        if baixar_insumos:
-            _baixar_insumos_do_lote(db, lote)
+        if baixar_insumos or baixar_embalagens:
+            _baixar_insumos_do_lote(db, lote, incluir_embalagens=baixar_embalagens)
         if creditar_produtos and not lote.creditou_produtos:
             for it in lote.itens:
                 if it.produto_id:
@@ -176,13 +197,14 @@ def concluir_lote(
                     prods_creditados.add(it.produto_id)
                 if it.fragrancia_nome and it.volume_total_ml > 0:
                     movimentar_ambar(db, it.fragrancia_nome, it.volume_total_ml, "PRODUCAO", lote_id=lote.id, observacao=f"Lote {lote.codigo}", commit=False)
+                    frags_creditadas.add(it.fragrancia_nome.strip().upper())
             lote.creditou_produtos = 1
         lote.status = StatusLote.CONCLUIDO.value
         lote.concluido_em = agora()
         db.flush()
         db.expire_all()
-        if prods_creditados:
-            pedidos_liberados = _regularizar_pedidos_a_produzir(db, prods_creditados)
+        if prods_creditados or frags_creditadas:
+            pedidos_liberados = _regularizar_pedidos_a_produzir(db, prods_creditados, frags_creditadas)
             db.flush()
 
     db.expire_all()

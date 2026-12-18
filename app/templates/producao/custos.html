@@ -20,13 +20,14 @@
                 hx-on::after-request="window.LaVie.abrirModal()">
             <i class="bi bi-plus-lg me-1"></i>Novo tamanho
         </button>
-        <button type="button" class="btn btn-primary btn-sm"
+        <button type="button" class="btn btn-outline-secondary btn-sm"
+                title="A sincronização já acontece automaticamente ao salvar preços e itens"
                 data-confirmar-titulo="Sincronizar custos no catálogo?"
-                data-confirmar-texto="Isso atualizará o custo unitário de todos os produtos ativos com base nos formatos atuais e no custo real de essência de cada fragrância. Vendas antigas nunca são alteradas."
-                data-confirmar-botao="Sim, sincronizar custos"
+                data-confirmar-texto="Os custos já são sincronizados automaticamente ao salvar. Deseja forçar a atualização de todos os produtos ativos agora? Vendas antigas nunca são alteradas."
+                data-confirmar-botao="Forçar sincronização"
                 data-confirmar-url="/producao/custos/sincronizar"
                 data-confirmar-metodo="POST">
-            <i class="bi bi-arrow-repeat me-1"></i>Sincronizar custos
+            <i class="bi bi-arrow-repeat me-1"></i>Resincronizar
         </button>
     </div>
 </div>

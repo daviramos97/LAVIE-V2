@@ -15,8 +15,6 @@ from app.services.custos_config import (
     CanalEntrada,
     FormatoEntrada,
     alternar_ativo_formato,
-    atualizar_custo_flat_insumo,
-    criar_insumo_flat,
     excluir_canal,
     excluir_formato,
     listar_canais,
@@ -43,23 +41,12 @@ from app.services.custos_producao import (
     calcular_rentabilidade_fragrancias,
     sincronizar_custos_produtos,
 )
+from app.services._validacao import converter_float_br as _f
 from app.util.dinheiro import para_centavos
 from app.web import adicionar_hx_trigger, fechar_modal, fechar_offcanvas, render, toast
 
 router = APIRouter(prefix="/producao/custos", tags=["producao-custos"])
 router.include_router(matriz_router)
-
-
-def _f(raw: str | None, default: float = 0.0) -> float:
-    txt = (raw or "").strip()
-    if not txt:
-        return default
-    if "," in txt:
-        txt = txt.replace(".", "").replace(",", ".")
-    try:
-        return float(txt)
-    except ValueError:
-        return default
 
 
 def _opt_int(raw: str | None) -> int | None:
@@ -345,37 +332,7 @@ def remover_essencia_custo_route(fragrancia_nome: str = Form(...), db: Session =
     return resp
 
 
-# ==================== CUSTOS FLAT & SINCRONIZAÇÃO ====================
-
-@router.post("/insumo-flat/novo")
-def criar_flat_route(
-    nome: str = Form(...),
-    grupo: str = Form(default="EMBALAGEM"),
-    unidade: str = Form(default="UN"),
-    valor: str = Form(default="0,00"),
-    por_quantidade: str = Form(default="1"),
-    db: Session = Depends(get_db),
-) -> Response:
-    tipo = "EMBALAGEM" if grupo in ("FRASCO", "EMBALAGEM") else "ADITIVO_BASE"
-    sub = grupo if grupo in ("FRASCO", "EMBALAGEM") else "LIQUIDO"
-    ins = criar_insumo_flat(
-        db, nome=nome, tipo=tipo, subgrupo=sub, unidade=unidade,
-        valor_cent=para_centavos(valor), por_quantidade=_f(por_quantidade, 1.0),
-    )
-    return _recarregar(f"Item '{ins.nome}' cadastrado!")
-
-
-@router.post("/insumo-flat/{insumo_id}")
-def atualizar_flat_route(
-    insumo_id: int,
-    valor: str = Form(...),
-    por_quantidade: str = Form(default="1"),
-    db: Session = Depends(get_db),
-) -> Response:
-    ins = atualizar_custo_flat_insumo(db, insumo_id, para_centavos(valor), _f(por_quantidade, 1.0))
-    resp = Response(status_code=200)
-    adicionar_hx_trigger(resp, "atualizarLista", True)
-    return toast(resp, f"Custo de '{ins.nome}' atualizado!", tipo="sucesso")
+# ==================== SINCRONIZAÇÃO ====================
 
 
 @router.post("/sincronizar")

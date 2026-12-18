@@ -306,6 +306,18 @@ def _checar_estoque_insumos(conn: sqlite3.Connection) -> ItemVerificacao:
     )
 
 
+def _checar_estoque_ambar(conn: sqlite3.Connection) -> ItemVerificacao:
+    linhas = conn.execute(
+        "SELECT a.id, a.fragrancia_nome, a.saldo_ml, ROUND(COALESCE(SUM(m.quantidade_ml), 0), 2) AS soma_mov "
+        "FROM estoques_ambar a LEFT JOIN movimentos_ambar m ON m.ambar_id = a.id "
+        "GROUP BY a.id HAVING ABS(a.saldo_ml - ROUND(COALESCE(SUM(m.quantidade_ml), 0), 2)) > 0.01 ORDER BY a.id"
+    ).fetchall()
+    ok = len(linhas) == 0
+    det = [f"Âmbar #{r['id']} ({r['fragrancia_nome']}): cache={r['saldo_ml']} ml, mov={r['soma_mov']} ml" for r in linhas[:_MAX_DETALHES]]
+    return ItemVerificacao(codigo="estoque_ambar", titulo="Reconciliação de estoque em ml (âmbar)", ok=ok,
+        resumo="Todos os âmbares batem exatamente com os movimentos." if ok else f"{len(linhas)} âmbar(es) divergente(s).", detalhes=det)
+
+
 def _coletar_contagens(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     contagens: list[dict[str, Any]] = []
     for tabela, rotulo in _TABELAS_CONTAGEM:
@@ -330,6 +342,7 @@ def verificar_integridade(caminho_db: str | Path) -> RelatorioIntegridade:
             _checar_foreign_keys(conn),
             _checar_estoque_produtos(conn),
             _checar_estoque_insumos(conn),
+            _checar_estoque_ambar(conn),
             _checar_parcelas_vendas(conn),
             _checar_parcelas_despesas(conn),
             _checar_consistencia_cancelamento(conn),

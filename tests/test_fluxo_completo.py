@@ -267,4 +267,4 @@ def test_fluxo_completo_dia_real_perfumaria(db: Session, db_path: Path) -> None:
     rel = verificar_integridade(db_path)
     assert rel.ok is True
     assert rel.total_falhas == 0
-    assert rel.total_ok == 8
+    assert rel.total_ok == 9

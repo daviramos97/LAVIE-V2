@@ -71,21 +71,19 @@ def listar_produtos_json(db: Session = Depends(get_db)) -> JSONResponse:
             .order_by(func.norm(Produto.nome), Produto.codigo)
         ).scalars()
     )
-    return JSONResponse(
-        content=[
-            {
-                "id": p.id,
-                "codigo": p.codigo,
-                "nome": p.nome,
-                "inspiracao": p.inspiracao or "",
-                "genero": p.genero,
-                "preco_cent": p.preco_cent,
-                "estoque": p.estoque,
-                "estoque_minimo": p.estoque_minimo,
-            }
-            for p in produtos
-        ]
-    )
+    from app.services.estoque_ambar import info_ambar_produto, mapa_saldos_ambar
+
+    mapa_amb = mapa_saldos_ambar(db)
+    payload = []
+    for p in produtos:
+        base, vol, saldo_ml, min_ml = info_ambar_produto(p.nome, mapa_amb)
+        payload.append({
+            "id": p.id, "codigo": p.codigo, "nome": p.nome,
+            "inspiracao": p.inspiracao or "", "genero": p.genero,
+            "preco_cent": p.preco_cent, "estoque": p.estoque, "estoque_minimo": p.estoque_minimo,
+            "fragrancia_base": base, "volume_ml": vol, "saldo_ml": saldo_ml, "minimo_ml": min_ml,
+        })
+    return JSONResponse(content=payload)
 
 
 @router.post("/calcular")

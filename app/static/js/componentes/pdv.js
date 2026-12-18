@@ -106,6 +106,8 @@ document.addEventListener('alpine:init', () => {
                     chave: this.proximoChaveItem++, produto_id: prod.id,
                     codigo: prod.codigo, nome: prod.nome,
                     estoque_atual: prod.estoque, estoque_minimo: prod.estoque_minimo,
+                    fragrancia_base: prod.fragrancia_base || '', volume_ml: prod.volume_ml || 0,
+                    saldo_ml: prod.saldo_ml ?? 0, minimo_ml: prod.minimo_ml ?? 0,
                     quantidade: 1, preco_unit: centInput(prod.preco_cent),
                     desconto_tipo: 'VALOR', desconto_valor: '', subtotal_fmt: '',
                 });
@@ -119,6 +121,12 @@ document.addEventListener('alpine:init', () => {
         },
 
         estoqueAposVenda(item) {
+            if (item.volume_ml > 0 && item.fragrancia_base) {
+                const somaMl = this.itens
+                    .filter((i) => i.fragrancia_base === item.fragrancia_base)
+                    .reduce((acc, i) => acc + (parseInt(i.quantidade, 10) || 0) * (i.volume_ml || 0), 0);
+                return Math.round((item.saldo_ml - somaMl) * 10) / 10;
+            }
             const somaQtd = this.itens
                 .filter((i) => i.produto_id === item.produto_id)
                 .reduce((acc, i) => acc + (parseInt(i.quantidade, 10) || 0), 0);
