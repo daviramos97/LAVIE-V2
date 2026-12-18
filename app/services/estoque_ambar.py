@@ -60,7 +60,9 @@ def garantir_ambares_catalogo(db: Session) -> int:
 
 
 def mapa_custo_liquido_por_mil(db: Session) -> dict[str, int]:
-    """Retorna custo do líquido pronto em centavos por 1.000 ml (sem vidro/embalagem)."""
+    """Retorna custo do líquido pronto em centavos por 1.000 ml (usando fórmula ativa se existir)."""
+    from app.models_producao import Insumo
+    from app.services._custos_helpers import calcular_custo_liquido_formula, mapa_formulas_ativas
     from app.services.custos_config import mapa_custos_essencia
     from app.services.custos_producao import _custo_medio_enhancer_por_mil, _resolver_insumos_base, custo_quantidade_cent
 
@@ -72,7 +74,8 @@ def mapa_custo_liquido_por_mil(db: Session) -> dict[str, int]:
     enh_ml = float(fmt.enhancers_ml) if fmt else 1.0
     alc_ml = max(0.0, vol - (ess_ml + prop_ml + agua_ml + enh_ml))
 
-    ins_todos = listar_insumos_ativos(db)
+    ins_todos = list(db.execute(select(Insumo)).scalars())
+    ins_por_id = {i.id: i for i in ins_todos}
     base = _resolver_insumos_base(ins_todos)
     enh_pm = _custo_medio_enhancer_por_mil(ins_todos)
     ess_pad = base["essencia"].custo_por_mil_cent if base["essencia"] else 280000
@@ -86,10 +89,19 @@ def mapa_custo_liquido_por_mil(db: Session) -> dict[str, int]:
     fator = 1000.0 / max(1.0, vol)
     padrao_pm = int(round((c_fixo + custo_quantidade_cent(ess_pad, ess_ml)) * fator))
     ess_map = mapa_custos_essencia(db)
+    formulas_ativas = mapa_formulas_ativas(db)
     out = {"__PADRAO__": padrao_pm}
-    for k, reg in ess_map.items():
-        c_liq = c_fixo + custo_quantidade_cent(reg.custo_por_mil_cent, ess_ml)
-        out[k.upper()] = int(round(c_liq * fator))
+    for k in set(ess_map) | set(formulas_ativas):
+        reg = ess_map.get(k)
+        ess_pm = reg.custo_por_mil_cent if reg else None
+        form = formulas_ativas.get(k)
+        if form is not None:
+            vol_f = float(form.volume_base_ml or vol)
+            liq = calcular_custo_liquido_formula(form, vol_f, ins_por_id, base, essencia_por_mil_override=ess_pm)
+            out[k.upper()] = int(round(liq["c_liquido"] * (1000.0 / max(1.0, vol_f))))
+        elif reg is not None:
+            c_liq = c_fixo + custo_quantidade_cent(reg.custo_por_mil_cent, ess_ml)
+            out[k.upper()] = int(round(c_liq * fator))
     # Hidratante usa o próprio custo/ml cadastrado em Produto (não a fórmula de perfume)
     hids = db.execute(select(Produto).where(Produto.ativo == 1, func.upper(Produto.nome).like("%HIDRATANTE%"), Produto.custo_cent > 0)).scalars().all()
     if hids:

@@ -16,6 +16,7 @@ from app.models_producao import (
     Insumo,
     KitEmbalagem,
 )
+from app.services._custos_helpers import calcular_custo_liquido_formula, mapa_formulas_ativas
 from app.services.custos_config import (
     custo_quantidade_cent,
     extrair_fragrancia_e_volume,
@@ -115,32 +116,37 @@ def calcular_custo_unitario_formato(
     kits_por_id: dict[int, KitEmbalagem],
     ins_por_id: dict[int, Insumo],
     essencia_por_mil_override: int | None = None,
+    formula: Formula | None = None,
 ) -> dict[str, Any]:
-    """Calcula a composição completa de custo de 1 formato (suporta essência customizada)."""
+    """Calcula a composição completa de custo de 1 formato (suporta essência e fórmula ativa)."""
     gen = (genero or "MASCULINO").upper()
     kit_id = fmt.kit_feminino_id if gen == "FEMININO" else fmt.kit_masculino_id
     if not kit_id:
         kit_id = fmt.kit_masculino_id or fmt.kit_feminino_id
     kit = kits_por_id.get(kit_id) if kit_id else None
 
-    alcool_ml = max(0.0, fmt.volume_ml - (fmt.essencia_ml + fmt.propileno_ml + fmt.agua_ml + fmt.enhancers_ml))
-    ins_alc = base_ins["solvente"]
-    ins_prop = base_ins["propileno"]
-    ins_agua = base_ins["agua"]
-    ins_ess = base_ins["essencia"]
-
-    ess_pm = (
-        essencia_por_mil_override
-        if essencia_por_mil_override is not None
-        else (ins_ess.custo_por_mil_cent if ins_ess else 280000)
-    )
-    c_ess = custo_quantidade_cent(ess_pm, fmt.essencia_ml)
-    c_alc = custo_quantidade_cent(ins_alc.custo_por_mil_cent, alcool_ml) if ins_alc else 0
-    c_prop = custo_quantidade_cent(ins_prop.custo_por_mil_cent, fmt.propileno_ml) if ins_prop else 0
-    c_agua = custo_quantidade_cent(ins_agua.custo_por_mil_cent, fmt.agua_ml) if ins_agua else 0
-    c_enh = custo_quantidade_cent(enh_por_mil, fmt.enhancers_ml)
-    c_base_outros = c_alc + c_prop + c_agua + c_enh
-    c_liquido = c_ess + c_base_outros
+    if formula is not None:
+        liq = calcular_custo_liquido_formula(
+            formula, fmt.volume_ml, ins_por_id, base_ins, essencia_por_mil_override=essencia_por_mil_override
+        )
+        alcool_ml, ess_ml, prop_ml, agua_ml, enh_ml = liq["alc_ml"], liq["ess_ml"], liq["prop_ml"], liq["agua_ml"], liq["enh_ml"]
+        c_ess, c_alc, c_prop, c_agua, c_enh = liq["c_ess"], liq["c_alc"], liq["c_prop"], liq["c_agua"], liq["c_enh"]
+        c_base_outros, c_liquido = liq["c_base_outros"], liq["c_liquido"]
+        ins_alc, ins_prop, ins_agua = liq["ins_alc"], liq["ins_prop"], liq["ins_agua"]
+        lbl_enh = "Químicos aromáticos (fórmula)"
+    else:
+        ess_ml, prop_ml, agua_ml, enh_ml = fmt.essencia_ml, fmt.propileno_ml, fmt.agua_ml, fmt.enhancers_ml
+        alcool_ml = max(0.0, fmt.volume_ml - (ess_ml + prop_ml + agua_ml + enh_ml))
+        ins_alc, ins_prop, ins_agua, ins_ess = base_ins["solvente"], base_ins["propileno"], base_ins["agua"], base_ins["essencia"]
+        ess_pm = essencia_por_mil_override if essencia_por_mil_override is not None else (ins_ess.custo_por_mil_cent if ins_ess else 280000)
+        c_ess = custo_quantidade_cent(ess_pm, ess_ml)
+        c_alc = custo_quantidade_cent(ins_alc.custo_por_mil_cent, alcool_ml) if ins_alc else 0
+        c_prop = custo_quantidade_cent(ins_prop.custo_por_mil_cent, prop_ml) if ins_prop else 0
+        c_agua = custo_quantidade_cent(ins_agua.custo_por_mil_cent, agua_ml) if ins_agua else 0
+        c_enh = custo_quantidade_cent(enh_por_mil, enh_ml)
+        c_base_outros = c_alc + c_prop + c_agua + c_enh
+        c_liquido = c_ess + c_base_outros
+        lbl_enh = "Químicos aromáticos (média)"
 
     c_frasco, c_emb, itens_kit = _custo_kit_detalhado(kit, ins_por_id)
     total = c_liquido + c_frasco + c_emb
@@ -151,6 +157,7 @@ def calcular_custo_unitario_formato(
         "kit_nome": kit.nome if kit else "Sem kit vinculado",
         "alcool_ml": round(alcool_ml, 2),
         "custo_essencia_cent": c_ess,
+        "custo_enhancers_cent": c_enh,
         "custo_base_outros_cent": c_base_outros,
         "custo_liquido_cent": c_liquido,
         "custo_frasco_cent": c_frasco,
@@ -161,11 +168,11 @@ def calcular_custo_unitario_formato(
         "pct_frasco": round((c_frasco / denom) * 100.0, 1),
         "pct_embalagem": round((c_emb / denom) * 100.0, 1),
         "linhas_liquido": [
-            {"nome": "Essência (referência)", "qtd": fmt.essencia_ml, "un": "ml", "custo_cent": c_ess},
+            {"nome": "Essência (referência)", "qtd": round(ess_ml, 2), "un": "ml", "custo_cent": c_ess},
             {"nome": ins_alc.nome if ins_alc else "Solvente", "qtd": round(alcool_ml, 2), "un": "ml", "custo_cent": c_alc},
-            {"nome": "Químicos aromáticos (média)", "qtd": fmt.enhancers_ml, "un": "ml", "custo_cent": c_enh},
-            {"nome": ins_prop.nome if ins_prop else "Propilenoglicol", "qtd": fmt.propileno_ml, "un": "ml", "custo_cent": c_prop},
-            {"nome": ins_agua.nome if ins_agua else "Água Deionizada", "qtd": fmt.agua_ml, "un": "ml", "custo_cent": c_agua},
+            {"nome": lbl_enh, "qtd": round(enh_ml, 2), "un": "ml", "custo_cent": c_enh},
+            {"nome": ins_prop.nome if ins_prop else "Propilenoglicol", "qtd": round(prop_ml, 2), "un": "ml", "custo_cent": c_prop},
+            {"nome": ins_agua.nome if ins_agua else "Água Deionizada", "qtd": round(agua_ml, 2), "un": "ml", "custo_cent": c_agua},
         ],
         "itens_kit": itens_kit,
     }
@@ -242,10 +249,7 @@ def calcular_rentabilidade_fragrancias(
     enh_pm = _custo_medio_enhancer_por_mil(ins_lista)
     ess_padrao_pm = base_ins["essencia"].custo_por_mil_cent if base_ins["essencia"] else 280000
     ess_map = mapa_custos_essencia(db)
-    formulas_ativas = {
-        f.fragrancia_nome.upper(): f
-        for f in db.execute(select(Formula).where(Formula.ativa == 1)).scalars()
-    }
+    formulas_ativas = mapa_formulas_ativas(db)
 
     prods = list(db.execute(select(Produto).where(Produto.ativo == 1).order_by(func.norm(Produto.nome))).scalars())
     agrupado: dict[str, dict[str, Any]] = {}
@@ -276,6 +280,7 @@ def calcular_rentabilidade_fragrancias(
                 fmt, genero=ent["genero"], base_ins=base_ins, enh_por_mil=enh_pm,
                 kits_por_id=kits_por_id, ins_por_id=ins_por_id,
                 essencia_por_mil_override=ess_pm,
+                formula=formulas_ativas.get(base),
             )
             preco = ent["preco_prod"] if ent["preco_prod"] is not None else fmt.preco_venda_cent
             margem = _margem_no_canal(preco, comp["custo_total_cent"], canal)
@@ -345,6 +350,7 @@ def sincronizar_custos_produtos(
     base_ins = _resolver_insumos_base(ins_lista)
     enh_pm = _custo_medio_enhancer_por_mil(ins_lista)
     ess_map = mapa_custos_essencia(db) if usar_essencia_individual else {}
+    formulas_ativas = mapa_formulas_ativas(db)
 
     atualizados = 0
     momento = agora()
@@ -362,6 +368,7 @@ def sincronizar_custos_produtos(
                 fmt, genero=p.genero, base_ins=base_ins, enh_por_mil=enh_pm,
                 kits_por_id=kits_por_id, ins_por_id=ins_por_id,
                 essencia_por_mil_override=(reg_ess.custo_por_mil_cent if reg_ess else None),
+                formula=formulas_ativas.get(base),
             )
             novo = int(comp["custo_total_cent"])
             if p.custo_cent != novo:

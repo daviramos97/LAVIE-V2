@@ -181,3 +181,86 @@ def test_engenharia_de_custos_dinamica_essencia_variavel_e_sync(db: Session, cli
     r_vazio = client_autenticado.get("/producao/lotes/novo?origem=a_produzir")
     assert r_vazio.status_code == 200
     assert "Nenhum pedido marcado como" in r_vazio.text
+
+
+def test_custo_usa_formula_ativa_e_sync_automatico(db: Session, client_autenticado: TestClient) -> None:
+    import json
+    from app.services.estoque_ambar import mapa_custo_liquido_por_mil
+
+    isoe = obter_insumo_por_codigo(db, "ISOE")
+    cedro = obter_insumo_por_codigo(db, "CEDROCH")
+    assert isoe and cedro  # ISOE = R$0,40/ml, CEDROCH = R$2,00/ml
+
+    p50_a = Produto(codigo="FA50", nome="FRAG A 50ML", genero="MASCULINO", colecao="STRONG", custo_cent=4000, preco_cent=9990)
+    p15_a = Produto(codigo="FA15", nome="FRAG A 15ML", genero="MASCULINO", colecao="STRONG", custo_cent=2000, preco_cent=3990)
+    p50_b = Produto(codigo="FB50", nome="FRAG B 50ML", genero="MASCULINO", colecao="STRONG", custo_cent=4000, preco_cent=9990)
+    db.add_all([p50_a, p15_a, p50_b])
+    db.commit()
+
+    # FRAG A: 1,0 ml de ISOE (R$ 0,40) | FRAG B: 0,5 ml ISOE + 0,5 ml CEDROCH (R$ 0,20 + R$ 1,00 = R$ 1,20) -> diferença de R$ 0,80 em 50 ml
+    salvar_formula(
+        db,
+        FormulaEntrada(
+            fragrancia_nome="FRAG A",
+            genero="MASCULINO",
+            volume_base_ml=50.0,
+            essencia_ml=10.0,
+            propileno_ml=1.0,
+            agua_ml=1.0,
+            itens=[EnhancerEntrada(isoe.id, "ML", 1.0)],
+        ),
+    )
+    salvar_formula(
+        db,
+        FormulaEntrada(
+            fragrancia_nome="FRAG B",
+            genero="MASCULINO",
+            volume_base_ml=50.0,
+            essencia_ml=10.0,
+            propileno_ml=1.0,
+            agua_ml=1.0,
+            itens=[EnhancerEntrada(isoe.id, "ML", 0.5), EnhancerEntrada(cedro.id, "ML", 0.5)],
+        ),
+    )
+
+    painel = calcular_painel_formatos(db, genero="MASCULINO")
+    fmt50 = next(c["formato"] for c in painel["cards"] if abs(c["formato"].volume_ml - 50.0) < 0.1)
+    rent = calcular_rentabilidade_fragrancias(db, formato_id=fmt50.id)
+    por_nome = {ln["fragrancia"]: ln for ln in rent["linhas"]}
+    assert por_nome["FRAG B"]["custo_total_cent"] - por_nome["FRAG A"]["custo_total_cent"] == 80
+
+    # Mapa de custo líquido no âmbar (por 1000 ml) reflete exatamente os +R$ 0,80 em 50 ml (= +R$ 16,00 em 1000 ml)
+    mapa_amb = mapa_custo_liquido_por_mil(db)
+    assert mapa_amb["FRAG B"] - mapa_amb["FRAG A"] == 1600
+
+    # Sync em Produtos (50 ml e 15 ml proporcional)
+    sincronizar_custos_produtos(db)
+    db.refresh(p50_a)
+    db.refresh(p15_a)
+    db.refresh(p50_b)
+    assert p50_b.custo_cent - p50_a.custo_cent == 80
+    custo_15_antes = p15_a.custo_cent
+
+    # Alterar FRAG A via rota POST /producao/formulas/salvar atualiza produtos.custo_cent automaticamente (50ml e 15ml)
+    r = client_autenticado.post(
+        "/producao/formulas/salvar",
+        data={
+            "fragrancia_nome": "FRAG A",
+            "genero": "MASCULINO",
+            "volume_base_ml": "50",
+            "essencia_ml": "10",
+            "propileno_ml": "1",
+            "agua_ml": "1",
+            "dias_maceracao": "15",
+            "itens_json": json.dumps([
+                {"insumo_id": isoe.id, "unidade_entrada": "ML", "quantidade_entrada": 0.5},
+                {"insumo_id": cedro.id, "unidade_entrada": "ML", "quantidade_entrada": 0.5},
+            ]),
+        },
+        follow_redirects=False,
+    )
+    assert r.status_code == 303
+    db.refresh(p50_a)
+    db.refresh(p15_a)
+    assert p50_a.custo_cent == p50_b.custo_cent
+    assert p15_a.custo_cent - custo_15_antes == 24  # 80 * (15/50) = 24 centavos

@@ -110,7 +110,8 @@
                     </td>
                     <td class="text-end">
                         <a href="/producao/formulas/editor?fragrancia={{ ln.fragrancia | urlencode }}"
-                           class="btn btn-sm btn-link text-muted p-1" title="Abrir fórmula">
+                           class="btn btn-sm btn-link {{ 'text-primary' if ln.tem_formula else 'text-muted' }} p-1"
+                           title="{{ 'Fórmula ativa aplicada no custo' if ln.tem_formula else 'Abrir fórmula (usando média global)' }}">
                             <i class="bi bi-eyedropper"></i>
                         </a>
                     </td>

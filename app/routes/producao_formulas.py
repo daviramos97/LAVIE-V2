@@ -15,6 +15,7 @@ from app.enums import UnidadeMedidaFormula
 from app.erros import RegraNegocioError
 from app.models import Produto
 from app.services.custos_config import listar_formatos, obter_custo_essencia_por_mil
+from app.services.custos_producao import sincronizar_custos_produtos
 from app.services.formulas import (
     EnhancerEntrada,
     FormulaEntrada,
@@ -288,6 +289,7 @@ def salvar_formula_route(
             forcar_nova_versao=bool(forcar_nova_versao),
         ),
     )
+    sincronizar_custos_produtos(db, usar_essencia_individual=True)
     resp = RedirectResponse(f"/producao/formulas/editor?fragrancia={form.fragrancia_nome}&salvo=v{form.versao}", status_code=303)
     return resp
 
@@ -295,6 +297,7 @@ def salvar_formula_route(
 @router.post("/formulas/{formula_id}/restaurar")
 def restaurar_versao_route(formula_id: int, request: Request, db: Session = Depends(get_db)) -> Response:
     f = restaurar_versao_formula(db, formula_id)
+    sincronizar_custos_produtos(db, usar_essencia_individual=True)
     destino = f"/producao/formulas/editor?fragrancia={f.fragrancia_nome}&salvo=v{f.versao}"
     if eh_htmx(request):
         resp = Response(status_code=200)
@@ -318,4 +321,6 @@ def aplicar_template_lote_route(
         genero=genero,
         apenas_sem_formula=bool(apenas_sem_formula),
     )
+    if qtd > 0:
+        sincronizar_custos_produtos(db, usar_essencia_individual=True)
     return fechar_modal(mensagem=f"Template aplicado em {qtd} fragrância(s)!", eventos={"atualizarLista": True})
