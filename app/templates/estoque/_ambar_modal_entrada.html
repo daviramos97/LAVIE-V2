@@ -1,0 +1,94 @@
+<div class="modal-header">
+    <h5 class="modal-title fw-bold">
+        <i class="bi bi-plus-circle me-2 texto-vinho"></i>{{ ('Lançar em ' ~ selecionado.fragrancia_nome) if selecionado else 'Lançar entrada em lote (ml)' }}
+    </h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+</div>
+<form hx-post="/estoque/ambar/entrada" hx-swap="none"
+      x-data="{
+          motivo: 'ENTRADA',
+          linhas: [{ id: Date.now(), ambar_id: '{{ selecionado.id if selecionado else '' }}', qtd: '' }],
+          add() { this.linhas.push({ id: Date.now() + Math.random(), ambar_id: '', qtd: '' }); },
+          rm(i) { if (this.linhas.length > 1) this.linhas.splice(i, 1); },
+          totalMl() { return this.linhas.reduce((s, l) => s + (parseFloat(String(l.qtd || 0).replace(',', '.')) || 0), 0); },
+          validos() { return this.linhas.filter(l => l.ambar_id && l.qtd !== '').length; }
+      }">
+    <div class="modal-body">
+        <div class="row g-2 mb-3">
+            <div class="col-md-5">
+                <label class="form-label small fw-medium">Tipo de lançamento</label>
+                <select name="motivo" x-model="motivo" class="form-select form-select-sm">
+                    <option value="ENTRADA">Entrada (+ ml)</option>
+                    <option value="AJUSTE">Ajuste (+ ou − ml)</option>
+                    <option value="SALDO_INICIAL">Definir saldo exato (contagem)</option>
+                </select>
+            </div>
+            <div class="col-md-7">
+                <label class="form-label small fw-medium">Observação geral <span class="text-muted fw-normal">(opcional)</span></label>
+                <input name="observacao" class="form-control form-control-sm" placeholder="Ex.: Produção do dia / contagem">
+            </div>
+        </div>
+
+        <div class="table-responsive mb-2">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Item</th>
+                        <th style="width: 145px;" x-text="motivo === 'SALDO_INICIAL' ? 'Saldo contado (ml)' : 'Quantidade (ml)'"></th>
+                        <th style="width: 36px;"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <template x-for="(ln, idx) in linhas" :key="ln.id">
+                        <tr>
+                            <td>
+                                <select name="ambar_id" x-model="ln.ambar_id" class="form-select form-select-sm" required>
+                                    <option value="">Selecione...</option>
+                                    {% for it in ambares %}
+                                        {% set a = it.ambar %}
+                                        <option value="{{ a.id }}">{{ a.fragrancia_nome }} ({{ '%g' | format(a.saldo_ml) }} ml)</option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+                            <td>
+                                <input name="quantidade_ml" x-model="ln.qtd" type="number" step="any" required
+                                       class="form-control form-control-sm num text-center"
+                                       :placeholder="motivo === 'AJUSTE' ? '50 ou -15' : '100'">
+                            </td>
+                            <td class="text-end">
+                                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1"
+                                        x-show="linhas.length > 1" @click="rm(idx)" title="Remover linha">
+                                    <i class="bi bi-x"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <button type="button" class="btn btn-outline-primary btn-sm" @click="add()">
+                <i class="bi bi-plus-lg me-1"></i>Adicionar outro item
+            </button>
+            <span class="small text-muted num" x-text="validos() + ' item(ns) · ' + totalMl().toFixed(1).replace(/\.0$/, '') + ' ml'"></span>
+        </div>
+
+        <div class="mt-3 pt-2 border-top" x-show="linhas.length === 1 && linhas[0].ambar_id">
+            <div class="row g-2 align-items-center">
+                <div class="col-auto">
+                    <label class="form-label small text-muted mb-0">Alterar mínimo deste item (ml):</label>
+                </div>
+                <div class="col-auto">
+                    <input name="minimo_ml" type="number" step="any" min="0"
+                           value="{{ ('%g' | format(selecionado.minimo_ml)) if selecionado else '' }}"
+                           class="form-control form-control-sm num" style="width: 96px;" placeholder="Manter">
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-lg me-1"></i>Lançar</button>
+    </div>
+</form>

@@ -12,6 +12,7 @@ from app.db import get_db
 from app.enums import MotivoEstoque
 from app.erros import RegraNegocioError
 from app.services import estoque as svc
+from app.services import estoque_ambar as svc_amb
 from app.services._validacao import LIMITE_PADRAO, extrair_erros_pydantic
 from app.web import adicionar_hx_trigger, fechar_modal, render, resposta_erro_formulario, toast
 
@@ -32,28 +33,138 @@ def _url_proxima_pagina(filtros: svc.MovimentosFiltro, offset: int, total: int) 
     return f"/estoque/linhas?{urlencode({k: v for k, v in params.items() if v != ''})}"
 
 
+def _parse_num_ml(raw: str) -> float:
+    t = (raw or "").strip()
+    if "," in t:
+        t = t.replace(".", "").replace(",", ".")
+    return float(t)
+
+
 @router.get("")
 def pagina_estoque(
     request: Request,
     q: str = Query(default=""),
-    motivo: str = Query(default=""),
-    data_inicio: str = Query(default=""),
-    data_fim: str = Query(default=""),
+    filtro: str = Query(default="TODOS"),
     db: Session = Depends(get_db),
 ) -> Response:
-    filtros = svc.MovimentosFiltro(q=q, motivo=motivo, data_inicio=data_inicio, data_fim=data_fim)
-    resumo = svc.resumo_estoque(db)
-    itens, total = svc.listar_movimentos(db, filtros, offset=0, limite=LIMITE_PADRAO)
-    contexto = {
+    linhas_amb, res_amb = svc_amb.listar_ambares(db, q=q, filtro=filtro)
+    ctx = {
         "titulo_pagina": "Estoque",
-        "resumo": resumo,
-        "itens": itens,
-        "total": total,
-        "filtros": filtros,
-        "MotivoEstoque": MotivoEstoque,
-        "url_proxima": _url_proxima_pagina(filtros, 0, total),
+        "q": q,
+        "filtro": filtro.upper(),
+        "ambares": linhas_amb,
+        "resumo_ambar": res_amb,
+        "movimentos": svc_amb.listar_movimentos_ambar(db, limite=30),
     }
-    return render(request, "estoque/lista.html", contexto, parcial="estoque/_conteudo.html")
+    return render(request, "estoque/lista.html", ctx, parcial="estoque/_ambar_conteudo.html")
+
+
+@router.get("/ambar/entrada")
+def modal_entrada_ambar(
+    request: Request,
+    ambar_id: str = Query(default=""),
+    db: Session = Depends(get_db),
+) -> Response:
+    linhas_amb, _ = svc_amb.listar_ambares(db)
+    sel_id = int(ambar_id) if ambar_id.strip().isdigit() else None
+    sel = next((ln["ambar"] for ln in linhas_amb if ln["ambar"].id == sel_id), None) if sel_id else None
+    return render(
+        request,
+        "estoque/_ambar_modal_entrada.html",
+        {"ambares": linhas_amb, "selecionado": sel},
+    )
+
+
+@router.post("/ambar/entrada")
+def salvar_entrada_ambar(
+    ambar_id: list[str] = Form(default=[]),
+    motivo: str = Form(default="ENTRADA"),
+    quantidade_ml: list[str] = Form(default=[]),
+    minimo_ml: str = Form(default=""),
+    observacao: str = Form(default=""),
+    db: Session = Depends(get_db),
+) -> Response:
+    from app.db import transacao
+    from app.models_producao import EstoqueAmbar
+
+    mot = (motivo or "ENTRADA").strip().upper()
+    if mot not in ("ENTRADA", "AJUSTE", "SALDO_INICIAL"):
+        mot = "ENTRADA"
+    obs_geral = (observacao or "").strip()
+    n_linhas = max(len(ambar_id), len(quantidade_ml))
+    lancados = 0
+    with transacao(db):
+        for idx in range(n_linhas):
+            aid_raw = (ambar_id[idx] if idx < len(ambar_id) else "").strip()
+            qtd_raw = (quantidade_ml[idx] if idx < len(quantidade_ml) else "").strip()
+            if not aid_raw and not qtd_raw:
+                continue
+            if not aid_raw.isdigit():
+                raise RegraNegocioError(f"Linha {idx + 1}: selecione um item válido.")
+            try:
+                qtd = _parse_num_ml(qtd_raw)
+            except ValueError as exc:
+                raise RegraNegocioError(f"Linha {idx + 1}: informe uma quantidade válida em ml.") from exc
+            amb = db.get(EstoqueAmbar, int(aid_raw))
+            if amb is None:
+                raise RegraNegocioError(f"Linha {idx + 1}: item não encontrado.")
+            if mot == "SALDO_INICIAL":
+                delta = round(qtd - float(amb.saldo_ml), 2)
+                if abs(delta) >= 0.01:
+                    svc_amb.movimentar_ambar(db, amb.fragrancia_nome, delta, "SALDO_INICIAL", observacao=obs_geral or "Contagem de estoque", commit=False)
+            elif mot == "ENTRADA":
+                if qtd <= 0:
+                    raise RegraNegocioError(f"{amb.fragrancia_nome}: informe uma quantidade maior que zero.")
+                svc_amb.movimentar_ambar(db, amb.fragrancia_nome, qtd, "ENTRADA", observacao=obs_geral or "Entrada em lote", commit=False)
+            else:
+                if abs(qtd) < 0.01:
+                    raise RegraNegocioError(f"{amb.fragrancia_nome}: informe uma quantidade diferente de zero.")
+                svc_amb.movimentar_ambar(db, amb.fragrancia_nome, qtd, "AJUSTE", observacao=obs_geral or "Ajuste manual", commit=False)
+            lancados += 1
+            if (minimo_ml or "").strip() and n_linhas == 1:
+                try:
+                    amb.minimo_ml = max(0.0, round(_parse_num_ml(minimo_ml), 2))
+                except ValueError:
+                    pass
+        if lancados == 0:
+            raise RegraNegocioError("Adicione pelo menos um item e quantidade em ml.")
+        db.flush()
+    msg = f"{lancados} lançamento(s) de estoque registrado(s)!"
+    resp = fechar_modal(mensagem=msg)
+    resp.headers["HX-Refresh"] = "true"
+    return resp
+
+
+@router.get("/ambar/minimo-lote")
+def modal_minimo_lote_ambar(request: Request, db: Session = Depends(get_db)) -> Response:
+    linhas, res = svc_amb.listar_ambares(db)
+    colecoes = sorted({ln["colecao"] for ln in linhas if ln["colecao"]})
+    return render(request, "estoque/_ambar_modal_minimo.html", {"colecoes": colecoes, "total": res["total_fragrancias"]})
+
+
+@router.post("/ambar/minimo-lote")
+def salvar_minimo_lote_ambar(
+    minimo_ml: str = Form(...),
+    colecao: str = Form(default=""),
+    db: Session = Depends(get_db),
+) -> Response:
+    try:
+        val = _parse_num_ml(minimo_ml)
+    except ValueError as exc:
+        raise RegraNegocioError("Informe um valor numérico válido em ml.") from exc
+    qtd = svc_amb.atualizar_minimo_lote(db, val, colecao=colecao)
+    escopo = f"na coleção {colecao.upper()}" if colecao.strip() else "em todos os itens"
+    resp = fechar_modal(mensagem=f"Mínimo atualizado para {val:g} ml ({qtd} item(ns) {escopo}).")
+    resp.headers["HX-Refresh"] = "true"
+    return resp
+
+
+@router.post("/ambar/movimento/{movimento_id}/excluir")
+def excluir_movimento_ambar_route(movimento_id: int, db: Session = Depends(get_db)) -> Response:
+    svc_amb.excluir_movimento_ambar(db, movimento_id)
+    resp = Response(status_code=200)
+    resp.headers["HX-Refresh"] = "true"
+    return toast(resp, "Movimentação removida e saldo estornado.")
 
 
 @router.get("/linhas")

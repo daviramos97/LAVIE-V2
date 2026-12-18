@@ -281,6 +281,11 @@ def test_abas_vendas_despesas_resultado_recompra_breakeven_e_pareto(db: Session)
     assert len(ar["pareto"]) == 2
     assert ar["pareto"][-1]["pct_acumulado"] == 100.0
     assert sum(p["receita_cent"] for p in ar["pareto"]) == 28000
+    assert ar["lucratividade"]["antes_2025"] is False
+    assert sum(p["lucro_cent"] for p in ar["lucratividade"]["periodo"]) == 17000
+    assert len(ar["lucratividade"]["unitaria"]) >= 2
+    ar_2024 = svc_dash.aba_resultado(db, date(2024, 1, 1), date(2024, 12, 31), "competencia")
+    assert ar_2024["lucratividade"]["antes_2025"] is True and ar_2024["lucratividade"]["periodo"] == []
 
     # Cenário onde despesas > faturamento -> ponto de equilíbrio > 0
     ar_caixa_deficit = svc_dash.aba_resultado(db, date(2026, 11, 8), date(2026, 11, 18), "caixa")

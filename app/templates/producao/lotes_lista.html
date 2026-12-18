@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "_macros.html" import barra_filtros, cartao_kpi, badge_status %}
+
+{% block titulo %}Lotes & Produção — La Vie en Parfum{% endblock %}
+{% block titulo_pagina %}Lotes & Produção{% endblock %}
+
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+        <h2 class="h4 fw-bold mb-0 texto-vinho">
+            <i class="bi bi-clipboard2-check me-2"></i>Lotes &amp; Bancada de Produção
+        </h2>
+        <p class="text-muted small mb-0">Gere lotes multi-fragrância, acompanhe a maceração e imprima a folha A4 de bancada.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="/producao/lotes/novo?origem=a_produzir" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-lightning-charge me-1"></i>Puxar pedidos "A produzir"
+            {% if kpi_pedidos_a_produzir > 0 %}
+                <span class="badge text-bg-danger ms-1">{{ kpi_pedidos_a_produzir }}</span>
+            {% endif %}
+        </a>
+        <a href="/producao/lotes/novo" class="btn btn-primary btn-sm">
+            <i class="bi bi-plus-lg me-1"></i>Novo lote de produção
+        </a>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3">{{ cartao_kpi('Pedidos a produzir', kpi_pedidos_a_produzir, icone='bi-exclamation-circle', subtitulo='Unidades sem estoque') }}</div>
+    <div class="col-6 col-md-3">{{ cartao_kpi('Em maceração', kpi_macerando, icone='bi-hourglass-split', subtitulo='Lotes descansando') }}</div>
+    <div class="col-6 col-md-3">{{ cartao_kpi('Prontos p/ envase', kpi_prontos_envase, icone='bi-check2-circle', subtitulo='Maceração concluída') }}</div>
+    <div class="col-6 col-md-3">{{ cartao_kpi('Lotes concluídos', kpi_concluidos, icone='bi-box-seam', subtitulo='Histórico rastreável') }}</div>
+</div>
+
+{% if em_maceracao %}
+<div class="card mb-3 border-warning">
+    <div class="card-header fw-bold small text-uppercase text-muted">
+        <i class="bi bi-hourglass-split me-1 text-warning"></i>Radar de Maceração
+    </div>
+    <div class="list-group list-group-flush">
+        {% for m in em_maceracao %}
+        <a href="/producao/lotes/{{ m.lote.id }}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+            <div>
+                <strong class="texto-vinho">{{ m.lote.codigo }}</strong>
+                <span class="small text-muted ms-2">{{ m.fragrancias_resumo }} ({{ m.total_unidades }} un · {{ '%g' | format(m.total_ml) }} ml)</span>
+            </div>
+            <div>
+                {% if m.dias_restantes is not none and m.dias_restantes <= 0 %}
+                    <span class="badge text-bg-success">Pronto para envase!</span>
+                {% elif m.dias_restantes is not none %}
+                    <span class="badge text-bg-warning text-dark">Faltam {{ m.dias_restantes }} dia(s) ({{ m.lote.data_fim_maceracao | data }})</span>
+                {% endif %}
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% call barra_filtros('/producao/lotes', '#lotes-tabela', busca=q, placeholder='Buscar por código (LVP-2026-001) ou fragrância...') %}
+    <div class="col-6 col-md-3">
+        <label class="form-label small text-muted mb-1" for="filtro-status">Status do lote</label>
+        <select id="filtro-status" name="status" class="form-select form-select-sm">
+            <option value="">Todos</option>
+            {% for val, txt in opcoes_select(StatusLote) %}
+                <option value="{{ val }}"{% if status == val %} selected{% endif %}>{{ txt }}</option>
+            {% endfor %}
+        </select>
+    </div>
+{% endcall %}
+
+<div id="lotes-tabela">
+    {% include "producao/_lotes_tabela.html" %}
+</div>
+{% endblock %}

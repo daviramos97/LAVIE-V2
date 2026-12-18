@@ -10,7 +10,7 @@
             <i class="bi bi-calculator me-2"></i>Engenharia de Custos
         </h2>
         <p class="text-muted small mb-0">
-            Formatos, margens por canal e rentabilidade real de cada fragrância.
+            Preço único por item, ficha técnica em matriz, rentabilidade por fragrância e histórico de reajustes.
         </p>
     </div>
     <div class="d-flex flex-wrap gap-2">
@@ -33,23 +33,33 @@
 
 <nav class="lavie-tabs" aria-label="Abas de Engenharia de Custos">
     <a href="/producao/custos?aba=formatos" class="lavie-tab {{ 'ativa' if aba == 'formatos' else '' }}">
-        <i class="bi bi-grid-1x2"></i>Formatos &amp; Margens
+        <i class="bi bi-grid-1x2"></i>Formatos
+    </a>
+    <a href="/producao/custos?aba=matriz" class="lavie-tab {{ 'ativa' if aba == 'matriz' else '' }}">
+        <i class="bi bi-table"></i>Matriz de Custos
     </a>
     <a href="/producao/custos?aba=fragrancias" class="lavie-tab {{ 'ativa' if aba == 'fragrancias' else '' }}">
-        <i class="bi bi-stars"></i>Rentabilidade por Fragrância
+        <i class="bi bi-stars"></i>Fragrâncias
     </a>
-    <a href="/producao/custos?aba=config" class="lavie-tab {{ 'ativa' if aba == 'config' else '' }}">
-        <i class="bi bi-sliders"></i>Canais &amp; Custos Base
+    <a href="/producao/custos?aba=historico" class="lavie-tab {{ 'ativa' if aba == 'historico' else '' }}">
+        <i class="bi bi-clock-history"></i>Histórico
+    </a>
+    <a href="/producao/custos?aba=canais" class="lavie-tab {{ 'ativa' if aba == 'canais' else '' }}">
+        <i class="bi bi-shop"></i>Canais
     </a>
 </nav>
 
 <div id="custos-conteudo">
     {% if aba == 'formatos' %}
         {% include "producao/_custos_aba_formatos.html" %}
+    {% elif aba == 'matriz' %}
+        {% include "producao/_custos_aba_matriz.html" %}
     {% elif aba == 'fragrancias' %}
         {% include "producao/_custos_aba_fragrancias.html" %}
+    {% elif aba == 'historico' %}
+        {% include "producao/_custos_aba_historico.html" %}
     {% else %}
-        {% include "producao/_custos_aba_config.html" %}
+        {% include "producao/_custos_aba_canais.html" %}
     {% endif %}
 </div>
 {% endblock %}

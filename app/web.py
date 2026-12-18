@@ -12,6 +12,7 @@ from fastapi.templating import Jinja2Templates
 
 from app.config import settings
 from app.enums import ROTULOS, rotulo
+from app.services.insumos import formatar_custo_unitario
 from app.util.datas import formatar_data, formatar_data_hora, formatar_pedido
 from app.util.dinheiro import brl
 from app.util.texto import formatar_cpf, formatar_telefone
@@ -31,6 +32,15 @@ MENU_GRUPOS: list[dict[str, Any]] = [
         "itens": [
             {"titulo": "PDV", "url": "/pdv", "icone": "bi-cart-plus"},
             {"titulo": "Pedidos", "url": "/pedidos", "icone": "bi-receipt-cutoff"},
+        ],
+    },
+    {
+        "grupo": "Produção",
+        "itens": [
+            {"titulo": "Fórmulas", "url": "/producao/formulas", "icone": "bi-eyedropper"},
+            {"titulo": "Lotes & Bancada", "url": "/producao/lotes", "icone": "bi-clipboard2-check"},
+            {"titulo": "Insumos & Embalagens", "url": "/producao/insumos", "icone": "bi-droplet-half"},
+            {"titulo": "Engenharia de Custos", "url": "/producao/custos", "icone": "bi-calculator"},
         ],
     },
     {
@@ -54,7 +64,6 @@ MENU_GRUPOS: list[dict[str, Any]] = [
             {"titulo": "Contas bancárias", "url": "/financeiro/contas", "icone": "bi-bank"},
             {"titulo": "Cartões", "url": "/financeiro/cartoes", "icone": "bi-credit-card"},
             {"titulo": "Custos fixos", "url": "/custos-fixos", "icone": "bi-arrow-repeat"},
-            {"titulo": "Engenharia de Custos", "url": "/producao/custos", "icone": "bi-calculator"},
             {"titulo": "Comissões", "url": "/comissoes", "icone": "bi-percent"},
         ],
     },
@@ -137,6 +146,7 @@ templates.env.filters["pedido"] = formatar_pedido
 templates.env.filters["rotulo"] = rotulo
 templates.env.filters["telefone"] = formatar_telefone
 templates.env.filters["cpf"] = formatar_cpf
+templates.env.filters["custo_unit"] = formatar_custo_unitario
 templates.env.globals["MENU_GRUPOS"] = MENU_GRUPOS
 templates.env.globals["eh_menu_ativo"] = eh_menu_ativo
 templates.env.globals["opcoes_select"] = opcoes_select

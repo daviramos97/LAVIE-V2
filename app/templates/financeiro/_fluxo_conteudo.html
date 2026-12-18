@@ -1,18 +1,7 @@
 {% from "_macros.html" import estado_vazio %}
 
 <div class="row g-3 mb-3">
-    {% if visao == 'REALIZADO' %}
-        <div class="col-6 col-lg-3">
-            <div class="card h-100 border-start border-4 border-secondary">
-                <div class="card-body py-2 px-3">
-                    <div class="text-muted small text-uppercase fw-semibold">Saldo anterior</div>
-                    <div class="fs-5 fw-bold num">{{ bloco.saldo_anterior_cent | brl }}</div>
-                    <div class="small text-muted">Antes de {{ dados.inicio | data }}</div>
-                </div>
-            </div>
-        </div>
-    {% endif %}
-    <div class="col-6 col-lg-3">
+    <div class="col-12 col-md-4">
         <div class="card h-100 border-start border-4 border-success">
             <div class="card-body py-2 px-3">
                 <div class="text-muted small text-uppercase fw-semibold">
@@ -23,7 +12,7 @@
             </div>
         </div>
     </div>
-    <div class="col-6 col-lg-3">
+    <div class="col-12 col-md-4">
         <div class="card h-100 border-start border-4 border-danger">
             <div class="card-body py-2 px-3">
                 <div class="text-muted small text-uppercase fw-semibold">
@@ -34,18 +23,14 @@
             </div>
         </div>
     </div>
-    <div class="col-6 col-lg-3">
+    <div class="col-12 col-md-4">
         <div class="card h-100 border-start border-4 {{ 'border-primary' if bloco.saldo_periodo_cent >= 0 else 'border-danger' }}">
             <div class="card-body py-2 px-3">
                 <div class="text-muted small text-uppercase fw-semibold">Saldo do período</div>
                 <div class="fs-5 fw-bold num {{ 'text-success' if bloco.saldo_periodo_cent >= 0 else 'text-danger' }}">
                     {{ bloco.saldo_periodo_cent | brl }}
                 </div>
-                {% if visao == 'REALIZADO' %}
-                    <div class="small text-muted">Acumulado final: <strong class="text-body">{{ bloco.saldo_final_cent | brl }}</strong></div>
-                {% else %}
-                    <div class="small text-muted">Projeção líquida do intervalo</div>
-                {% endif %}
+                <div class="small text-muted">{{ 'Entradas menos saídas no intervalo' if visao == 'REALIZADO' else 'Projeção líquida do intervalo' }}</div>
             </div>
         </div>
     </div>
@@ -77,7 +62,6 @@
                             <th class="num">Entradas</th>
                             <th class="num">Saídas</th>
                             <th class="num">Saldo do dia</th>
-                            <th class="num">Saldo acumulado</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -89,9 +73,6 @@
                                 <td class="num text-danger fw-semibold">{{ d.saidas_cent | brl }}</td>
                                 <td class="num fw-semibold {{ 'text-success' if d.saldo_dia_cent >= 0 else 'text-danger' }}">
                                     {{ d.saldo_dia_cent | brl }}
-                                </td>
-                                <td class="num fw-bold {{ 'text-body' if d.saldo_acumulado_cent >= 0 else 'text-danger' }}">
-                                    {{ d.saldo_acumulado_cent | brl }}
                                 </td>
                             </tr>
                         {% endfor %}
@@ -113,7 +94,6 @@
                             <th>Forma</th>
                             <th>Conta</th>
                             <th class="num">Valor</th>
-                            <th class="num">Saldo acumulado</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -144,9 +124,6 @@
                                 <td class="small text-muted">{{ item.conta_nome }}</td>
                                 <td class="num fw-semibold text-nowrap {{ 'text-success' if item.tipo == 'ENTRADA' else 'text-danger' }}">
                                     {{ item.valor_assinado_cent | brl }}
-                                </td>
-                                <td class="num fw-bold text-nowrap {{ 'text-body' if item.saldo_acumulado_cent >= 0 else 'text-danger' }}">
-                                    {{ item.saldo_acumulado_cent | brl }}
                                 </td>
                             </tr>
                         {% endfor %}

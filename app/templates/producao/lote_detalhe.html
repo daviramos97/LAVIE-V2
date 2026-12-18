@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge_status %}
+
+{% block titulo %}Lote {{ lote.codigo }} — La Vie en Parfum{% endblock %}
+{% block titulo_pagina %}Lote {{ lote.codigo }}{% endblock %}
+
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+        <a href="/producao/lotes" class="small text-decoration-none text-muted"><i class="bi bi-arrow-left me-1"></i>Voltar aos Lotes</a>
+        <h2 class="h4 fw-bold mb-0 texto-vinho mt-1">
+            {{ lote.codigo }} <span class="ms-2">{{ badge_status(lote.status) }}</span>
+        </h2>
+        <p class="text-muted small mb-0">
+            Produzido em {{ lote.data_producao | data }} · {{ total_unidades }} frasco(s) · {{ '%.1f' | format(total_ml) }} ml · Custo est. {{ lote.custo_total_cent | brl }}
+            {% if lote.data_fim_maceracao %} · Fim maceração: {{ lote.data_fim_maceracao | data }}{% endif %}
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="/producao/lotes/{{ lote.id }}/imprimir" target="_blank" class="btn btn-primary btn-sm">
+            <i class="bi bi-printer me-1"></i>Imprimir Folha A4 (PDF)
+        </a>
+        {% if lote.status == 'RASCUNHO' %}
+        <button type="button" class="btn btn-warning btn-sm text-dark"
+                data-confirmar-titulo="Iniciar maceração do lote {{ lote.codigo }}?"
+                data-confirmar-texto="O lote passará para 'Em maceração' e dará baixa nos insumos e embalagens da bancada. Seu financeiro (receitas/despesas) não é alterado."
+                data-confirmar-botao="Iniciar maceração"
+                data-confirmar-url="/producao/lotes/{{ lote.id }}/maceracao"
+                data-confirmar-metodo="POST">
+            <i class="bi bi-hourglass-split me-1"></i>Iniciar maceração
+        </button>
+        {% endif %}
+        {% if lote.status in ('RASCUNHO', 'EM_MACERACAO') %}
+        <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modal-concluir-lote">
+            <i class="bi bi-check2-all me-1"></i>Concluir / Envasar
+        </button>
+        {% endif %}
+        {% if lote.status != 'CANCELADO' %}
+        <button type="button" class="btn btn-outline-danger btn-sm"
+                data-confirmar-titulo="Cancelar lote {{ lote.codigo }}?"
+                data-confirmar-texto="O lote será marcado como cancelado e qualquer entrada de frascos prontos ou baixa de insumos já feita por ele será estornada automaticamente. Seu financeiro não é alterado."
+                data-confirmar-botao="Sim, cancelar lote"
+                data-confirmar-url="/producao/lotes/{{ lote.id }}/cancelar"
+                data-confirmar-metodo="POST">
+            <i class="bi bi-x-circle me-1"></i>Cancelar
+        </button>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Bloco 1: Consolidado de Separação da Bancada -->
+<div class="row g-3 mb-3">
+    <div class="col-12 col-lg-7">
+        <div class="card h-100">
+            <div class="card-header fw-bold small text-uppercase text-muted">
+                <i class="bi bi-droplet me-1"></i>Consolidado da Bancada — Líquidos &amp; Químicos
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Insumo</th>
+                            <th class="num">Total ml</th>
+                            <th class="num">Total g</th>
+                            <th class="num">Saldo atual</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in consolidado.liquidos %}
+                        <tr>
+                            <td class="fw-medium">{{ r.nome }}</td>
+                            <td class="num fw-semibold">{{ '%.2f' | format(r.ml) }} ml</td>
+                            <td class="num text-muted">{{ '%.2f' | format(r.g) }} g</td>
+                            <td class="num small">
+                                {% if r.suficiente %}
+                                    <span class="text-success"><i class="bi bi-check-circle me-1"></i>{{ '%.1f' | format(r.saldo_atual) }}</span>
+                                {% else %}
+                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" title="Não trava produção"><i class="bi bi-exclamation-triangle me-1"></i>{{ '%.1f' | format(r.saldo_atual) }} (falta {{ '%.1f' | format(r.faltante) }})</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-5">
+        <div class="card h-100">
+            <div class="card-header fw-bold small text-uppercase text-muted">
+                <i class="bi bi-box-seam me-1"></i>Consolidado — Vidros, Tampas &amp; Embalagens
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Embalagem</th>
+                            <th class="num">Qtd</th>
+                            <th class="num">Saldo</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for e in consolidado.embalagens %}
+                        <tr>
+                            <td class="small fw-medium">{{ e.nome }}</td>
+                            <td class="num fw-semibold">{{ '%g' | format(e.necessario) }} {{ e.unidade | lower }}</td>
+                            <td class="num small">
+                                {% if e.suficiente %}
+                                    <span class="text-success">{{ '%g' | format(e.saldo_atual) }}</span>
+                                {% else %}
+                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">{{ '%g' | format(e.saldo_atual) }} (falta {{ '%g' | format(e.faltante) }})</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="3" class="text-center text-muted small py-3">Sem embalagens vinculadas neste lote.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bloco 2: Fichas Individuais (Snapshot Imutável de cada Fragrância) -->
+<div class="row g-3">
+    {% for it in lote.itens %}
+    <div class="col-12 col-lg-6">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <strong class="texto-vinho">{{ it.fragrancia_nome }}</strong>
+                    {% if it.colecao %}<span class="{{ classe_colecao(it.colecao, it.genero) }} ms-1">{{ it.colecao }}</span>{% endif %}
+                    <span class="badge text-bg-light border ms-1">{{ ('Fórmula v' ~ it.formula_versao) if it.formula_versao else 'Base padrão' }}</span>
+                    {% if it.inspiracao %}<div class="small text-muted">Insp.: {{ it.inspiracao }}</div>{% endif %}
+                </div>
+                <div class="text-end">
+                    <div class="fw-bold">{{ it.quantidade_unidades }}× {{ '%g' | format(it.volume_unidade_ml) }} ml</div>
+                    <div class="small text-muted">Custo un. {{ it.custo_unit_estimado_cent | brl }}</div>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead>
+                        <tr>
+                            <th>Ordem · Ingrediente</th>
+                            <th class="num">ml</th>
+                            <th class="num">g (balança)</th>
+                            <th class="num">gotas</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in it.snapshots if s.tipo != 'EMBALAGEM' %}
+                        <tr>
+                            <td class="small">{{ s.insumo_nome }}</td>
+                            <td class="num fw-semibold">{{ '%.2f' | format(s.quantidade_ml) }}</td>
+                            <td class="num">{{ '%.2f' | format(s.quantidade_g) }}</td>
+                            <td class="num text-muted">{{ ('%.0f' | format(s.quantidade_gotas)) if s.quantidade_gotas > 0 else '—' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Modal Concluir / Envasar -->
+<div class="modal fade" id="modal-concluir-lote" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold"><i class="bi bi-check2-all me-2 text-success"></i>Concluir Lote {{ lote.codigo }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <form method="post" action="/producao/lotes/{{ lote.id }}/concluir">
+                <div class="modal-body">
+                    <div class="alert alert-light border py-2 px-3 small mb-3">
+                        <i class="bi bi-shield-check me-1 text-success"></i>
+                        Concluir um lote <strong>não altera seu financeiro</strong> (o custo é apenas informativo). Escolha abaixo quais estoques movimentar:
+                    </div>
+                    <div class="form-check form-switch mb-3">
+                        <input id="chk-cred-prod" name="creditar_produtos" value="1" type="checkbox" class="form-check-input" checked>
+                        <label class="form-check-label" for="chk-cred-prod">
+                            <strong>Somar frascos prontos no Estoque de Venda</strong> (+{{ total_unidades }} frasco(s))
+                        </label>
+                        <div class="form-text">Desmarque se este lote for apenas teste/amostra. Se houver pedidos "A produzir" com esses perfumes, serão atualizados para "Pronto".</div>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input id="chk-baix-ins" name="baixar_insumos" value="1" type="checkbox" class="form-check-input" {% if not lote.baixou_insumos %}checked{% endif %}>
+                        <label class="form-check-label" for="chk-baix-ins">
+                            <strong>Abater insumos e embalagens da bancada</strong> {% if lote.baixou_insumos %}<span class="badge text-bg-success ms-1">Já baixado na maceração</span>{% endif %}
+                        </label>
+                        <div class="form-text">Desmarque se ainda não estiver controlando o saldo de matéria-prima/embalagens.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-check-lg me-1"></i>Confirmar conclusão</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -56,7 +56,8 @@
     </div>
 </div>
 
-{# ==================== RECEITAS × DESPESAS × LUCRO + PARETO ==================== #}
+{# ==================== RECEITAS × DESPESAS × LUCRO + LUCRATIVIDADE ==================== #}
+<div x-data="{ modoLucro: 'periodo', trocar(m) { this.modoLucro = m; this.$nextTick(() => window.LaVieDashLucro && window.LaVieDashLucro(m)); } }">
 <div class="row g-3 mb-3">
     <div class="col-12 col-lg-7">
         <div class="card h-100">
@@ -78,18 +79,35 @@
 
     <div class="col-12 col-lg-5">
         <div class="card h-100">
-            <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2">
-                <h2 class="h6 fw-bold mb-0">Curva Pareto (80/20) — Produtos</h2>
-                <span class="small text-muted">Receita × % Acumulado</span>
+            <div class="card-header bg-transparent d-flex flex-wrap align-items-center justify-content-between gap-2 py-2">
+                <h2 class="h6 fw-bold mb-0">Fragrâncias mais lucrativas</h2>
+                <div class="btn-group btn-group-sm" role="group">
+                    <button type="button" class="btn py-0 px-2"
+                            :class="modoLucro === 'periodo' ? 'btn-primary' : 'btn-outline-secondary'"
+                            @click="trocar('periodo')">Lucro no período</button>
+                    <button type="button" class="btn py-0 px-2"
+                            :class="modoLucro === 'unitaria' ? 'btn-primary' : 'btn-outline-secondary'"
+                            @click="trocar('unitaria')">Margem unitária</button>
+                </div>
             </div>
             <div class="card-body">
-                {% if graficos.pareto.rotulos %}
-                    <div class="dash-chart-lg">
-                        <canvas id="grafico-resultado-pareto"></canvas>
-                    </div>
-                {% else %}
-                    {{ estado_vazio('Sem receita de produtos no período.', icone='bi-bar-chart') }}
-                {% endif %}
+                {% set luc = dados_aba.lucratividade %}
+                <div x-show="modoLucro === 'periodo'">
+                    {% if luc.periodo %}
+                        <div class="dash-chart-lg"><canvas id="grafico-resultado-lucro-periodo"></canvas></div>
+                    {% elif luc.antes_2025 %}
+                        {{ estado_vazio('Análise de lucro disponível apenas para vendas a partir de 2025.', icone='bi-calendar-range') }}
+                    {% else %}
+                        {{ estado_vazio('Sem vendas de fragrâncias no período.', icone='bi-bar-chart') }}
+                    {% endif %}
+                </div>
+                <div x-show="modoLucro === 'unitaria'" x-cloak>
+                    {% if luc.unitaria %}
+                        <div class="dash-chart-lg"><canvas id="grafico-resultado-lucro-unitaria"></canvas></div>
+                    {% else %}
+                        {{ estado_vazio('Nenhum produto ativo com preço cadastrado.', icone='bi-bar-chart') }}
+                    {% endif %}
+                </div>
             </div>
         </div>
     </div>
@@ -173,46 +191,89 @@
 
     <div class="col-12 col-lg-7">
         <div class="card h-100">
-            <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2">
-                <h2 class="h6 fw-bold mb-0">Análise Pareto (80/20) — Produtos por Receita</h2>
-                <span class="small text-muted">{{ dados_aba.pareto | length }} produto(s)</span>
+            {% set luc = dados_aba.lucratividade %}
+            <div class="card-header bg-transparent d-flex flex-wrap align-items-center justify-content-between gap-2 py-2">
+                <h2 class="h6 fw-bold mb-0" x-text="modoLucro === 'periodo' ? 'Ranking de Lucro por Fragrância' : 'Ranking de Margem Unitária (Catálogo)'"></h2>
+                <span class="small text-muted" x-show="modoLucro === 'periodo'">
+                    {{ luc.periodo | length }} fragrância(s) · {{ 'a partir de 2025' if luc.recortado_2025 else '2025+' }} · custo atual
+                </span>
+                <span class="small text-muted" x-show="modoLucro === 'unitaria'" x-cloak>
+                    {{ luc.unitaria | length }} fragrância(s) · referência 50 ml
+                </span>
             </div>
             <div class="card-body p-0">
-                {% if dados_aba.pareto %}
-                    <div class="table-responsive" style="max-height: 360px; overflow-y: auto;">
-                        <table class="table table-hover dash-lista-ranking">
-                            <thead class="sticky-top">
-                                <tr>
-                                    <th>#</th>
-                                    <th>Produto</th>
-                                    <th class="text-center">ABC</th>
-                                    <th class="num">Receita</th>
-                                    <th class="num">% Ind.</th>
-                                    <th class="num">% Acum.</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for p in dados_aba.pareto %}
+                <div x-show="modoLucro === 'periodo'">
+                    {% if luc.periodo %}
+                        <div class="table-responsive" style="max-height: 360px; overflow-y: auto;">
+                            <table class="table table-hover dash-lista-ranking mb-0">
+                                <thead class="sticky-top">
                                     <tr>
-                                        <td class="text-muted">{{ loop.index }}</td>
-                                        <td class="fw-medium">{{ p.nome }}</td>
-                                        <td class="text-center">
-                                            <span class="badge {{ 'text-bg-success' if p.classe_abc == 'A' else ('text-bg-warning text-dark' if p.classe_abc == 'B' else 'text-bg-secondary') }}">
-                                                {{ p.classe_abc }}
-                                            </span>
-                                        </td>
-                                        <td class="num">{{ p.receita_cent | brl }}</td>
-                                        <td class="num">{{ '%.1f%%' | format(p.pct_individual) | replace('.', ',') }}</td>
-                                        <td class="num fw-semibold">{{ '%.1f%%' | format(p.pct_acumulado) | replace('.', ',') }}</td>
+                                        <th>#</th>
+                                        <th>Fragrância</th>
+                                        <th class="num">Qtd</th>
+                                        <th class="num">Receita</th>
+                                        <th class="num">Custo</th>
+                                        <th class="num">Lucro</th>
+                                        <th class="num">Margem</th>
                                     </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                {% else %}
-                    {{ estado_vazio('Sem vendas ativas de produtos no período para gerar Pareto.', icone='bi-list-ol') }}
-                {% endif %}
+                                </thead>
+                                <tbody>
+                                    {% for p in luc.periodo %}
+                                        <tr>
+                                            <td class="text-muted">{{ loop.index }}</td>
+                                            <td class="fw-medium">{{ p.nome }}</td>
+                                            <td class="num">{{ p.quantidade }}</td>
+                                            <td class="num text-muted">{{ p.receita_cent | brl }}</td>
+                                            <td class="num text-muted">{{ p.custo_cent | brl }}</td>
+                                            <td class="num fw-semibold {{ 'text-success' if p.lucro_cent >= 0 else 'text-danger' }}">{{ p.lucro_cent | brl }}</td>
+                                            <td class="num">{{ '%.1f%%' | format(p.margem_pct) | replace('.', ',') }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% elif luc.antes_2025 %}
+                        {{ estado_vazio('Análise de lucro disponível apenas para vendas a partir de 2025.', icone='bi-calendar-range') }}
+                    {% else %}
+                        {{ estado_vazio('Sem vendas de fragrâncias no período.', icone='bi-list-ol') }}
+                    {% endif %}
+                </div>
+                <div x-show="modoLucro === 'unitaria'" x-cloak>
+                    {% if luc.unitaria %}
+                        <div class="table-responsive" style="max-height: 360px; overflow-y: auto;">
+                            <table class="table table-hover dash-lista-ranking mb-0">
+                                <thead class="sticky-top">
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Fragrância</th>
+                                        <th class="num">Vol.</th>
+                                        <th class="num">Preço</th>
+                                        <th class="num">Custo</th>
+                                        <th class="num">Lucro / un</th>
+                                        <th class="num">Margem</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for p in luc.unitaria %}
+                                        <tr>
+                                            <td class="text-muted">{{ loop.index }}</td>
+                                            <td class="fw-medium">{{ p.nome }}</td>
+                                            <td class="num text-muted">{{ p.volume_ml }} ml</td>
+                                            <td class="num">{{ p.preco_cent | brl }}</td>
+                                            <td class="num text-muted">{{ p.custo_cent | brl }}</td>
+                                            <td class="num fw-semibold {{ 'text-success' if p.lucro_cent >= 0 else 'text-danger' }}">{{ p.lucro_cent | brl }}</td>
+                                            <td class="num fw-semibold">{{ '%.1f%%' | format(p.margem_pct) | replace('.', ',') }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        {{ estado_vazio('Nenhum produto ativo com preço cadastrado.', icone='bi-list-ol') }}
+                    {% endif %}
+                </div>
             </div>
         </div>
     </div>
+</div>
 </div>

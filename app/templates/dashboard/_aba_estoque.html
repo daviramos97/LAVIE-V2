@@ -1,0 +1,156 @@
+{% from "_macros.html" import estado_vazio %}
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 border-start border-4" style="border-left-color: #870812 !important;">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small text-uppercase fw-semibold">Total em estoque</div>
+                <div class="fs-4 fw-bold num texto-vinho">{{ dados_aba.total_cent | brl }}</div>
+                <div class="small text-muted">Posição atual (custo real)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 border-start border-4 border-primary">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small text-uppercase fw-semibold">Líquido nos âmbares</div>
+                <div class="fs-4 fw-bold num">{{ dados_aba.ambar_cent | brl }}</div>
+                <div class="small text-muted">{{ '%g' | format(dados_aba.resumo_ambar.total_ml) }} ml ({{ dados_aba.resumo_ambar.com_saldo }} frag.)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 border-start border-4 border-secondary">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small text-uppercase fw-semibold">Frascos &amp; embalagens</div>
+                <div class="fs-4 fw-bold num">{{ dados_aba.frasco_emb_cent | brl }}</div>
+                <div class="small text-muted">Vidros, tampas, caixas</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 border-start border-4 border-success">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small text-uppercase fw-semibold">Base, químicos &amp; essências</div>
+                <div class="fs-4 fw-bold num">{{ dados_aba.insumos_cent | brl }}</div>
+                <div class="small text-muted">Álcool, aditivos e aromáticos</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if dados_aba.total_cent == 0 %}
+    <div class="alert alert-light border small mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <span><i class="bi bi-info-circle me-1"></i>Seu valor em estoque está zerado porque ainda não há saldos lançados nos âmbares nem em insumos.</span>
+        <span class="d-flex gap-2">
+            <a href="/estoque" class="btn btn-sm btn-primary py-0 px-2">Lançar entradas</a>
+            <a href="/producao/insumos" class="btn btn-sm btn-outline-secondary py-0 px-2">Lançar insumos</a>
+        </span>
+    </div>
+{% endif %}
+
+<div class="row g-3 mb-3">
+    <div class="col-12 col-lg-5">
+        <div class="card h-100">
+            <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2">
+                <h2 class="h6 fw-bold mb-0">Onde está o seu dinheiro</h2>
+                <span class="small text-muted">Composição por grupo</span>
+            </div>
+            <div class="card-body">
+                {% if dados_aba.fatias %}
+                    <div class="dash-chart-md mb-3"><canvas id="grafico-estoque-composicao"></canvas></div>
+                    <div class="d-flex flex-column gap-1 small">
+                        {% for f in dados_aba.fatias %}
+                            <div class="d-flex align-items-center justify-content-between">
+                                <span><span class="d-inline-block rounded-circle me-2" style="width: 10px; height: 10px; background: {{ f.cor }};"></span>{{ f.rotulo }}</span>
+                                <span class="num fw-semibold">{{ f.valor_cent | brl }} <span class="text-muted fw-normal">({{ '%.1f%%' | format(f.pct) | replace('.', ',') }})</span></span>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    {{ estado_vazio('Sem saldo valorizado para exibir o gráfico.', icone='bi-pie-chart') }}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-7">
+        <div class="card h-100">
+            <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2">
+                <h2 class="h6 fw-bold mb-0">Top 10 itens com maior valor em estoque</h2>
+                <span class="small text-muted">Âmbares + insumos</span>
+            </div>
+            <div class="card-body">
+                {% if dados_aba.graficos.top.rotulos %}
+                    <div class="dash-chart-lg"><canvas id="grafico-estoque-top"></canvas></div>
+                {% else %}
+                    {{ estado_vazio('Sem itens com saldo positivo.', icone='bi-bar-chart') }}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-12 col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2">
+                <h2 class="h6 fw-bold mb-0">Âmbares (líquido pronto)</h2>
+                <a href="/estoque" class="btn btn-sm btn-link text-decoration-none py-0">Ver estoque →</a>
+            </div>
+            <div class="table-responsive" style="max-height: 360px; overflow-y: auto;">
+                <table class="table table-sm table-hover align-middle mb-0 small">
+                    <thead class="sticky-top">
+                        <tr>
+                            <th>Fragrância</th>
+                            <th class="num">Saldo</th>
+                            <th class="num">Valor</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for a in dados_aba.ambares if a.saldo_ml > 0 %}
+                            <tr>
+                                <td class="fw-medium">{{ a.nome }}</td>
+                                <td class="num text-muted">{{ '%g' | format(a.saldo_ml) }} ml</td>
+                                <td class="num fw-semibold">{{ a.valor_cent | brl }}</td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="3" class="text-center text-muted py-4">Nenhum âmbar com saldo positivo.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-6">
+        <div class="card h-100">
+            <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-2">
+                <h2 class="h6 fw-bold mb-0">Insumos &amp; Embalagens</h2>
+                <a href="/producao/insumos" class="btn btn-sm btn-link text-decoration-none py-0">Editar saldos →</a>
+            </div>
+            <div class="table-responsive" style="max-height: 360px; overflow-y: auto;">
+                <table class="table table-sm table-hover align-middle mb-0 small">
+                    <thead class="sticky-top">
+                        <tr>
+                            <th>Item</th>
+                            <th>Grupo</th>
+                            <th class="num">Saldo</th>
+                            <th class="num">Valor</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for i in dados_aba.insumos if i.saldo > 0 %}
+                            <tr>
+                                <td class="fw-medium">{{ i.nome }}</td>
+                                <td class="text-muted">{{ i.grupo }}</td>
+                                <td class="num text-muted">{{ '%g' | format(i.saldo) }} {{ i.unidade }}</td>
+                                <td class="num fw-semibold">{{ i.valor_cent | brl }}</td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="4" class="text-center text-muted py-4">Nenhum insumo com saldo positivo.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

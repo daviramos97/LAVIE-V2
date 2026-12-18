@@ -196,6 +196,7 @@ class VendasFiltro:
     fim: str = ""
     status_pagamento: str = "TODOS"
     status_entrega: str = "TODOS"
+    status_producao: str = "TODOS"
     vendedor_id: int | None = None
     canal: str = "TODOS"
 

@@ -8,7 +8,7 @@ from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.db import transacao
-from app.enums import FormaPagamento, MotivoEstoque, StatusEntrega, StatusParcela, StatusVenda
+from app.enums import FormaPagamento, MotivoEstoque, StatusEntrega, StatusParcela, StatusProducaoPedido, StatusVenda
 from app.erros import NaoEncontradoError, RegraNegocioError
 from app.models import Config, Parcela, Venda
 from app.services._vendas_aux import (
@@ -20,12 +20,9 @@ from app.services._vendas_aux import (
     validar_conta,
 )
 from app.services._vendas_canal import remover_despesa_taxa, sincronizar_despesa_taxa, vincular_canal_e_taxa
-from app.services._vendas_consulta import (
-    listar_vendas, obter_linha_venda, obter_lista_producao, obter_venda_detalhada,
-)
-from app.services._vendas_modelos import (
-    ItemCalculado, ItemVendaEntrada, ResumoVendas, TotaisVenda, VendaEdicaoEntrada, VendaEntrada, VendasFiltro,
-)
+from app.services._vendas_consulta import listar_vendas, obter_linha_venda, obter_lista_producao, obter_venda_detalhada
+from app.services._vendas_modelos import ItemCalculado, ItemVendaEntrada, ResumoVendas, TotaisVenda, VendaEdicaoEntrada, VendaEntrada, VendasFiltro
+from app.services.estoque_ambar import ambar_insuficiente_para_venda
 from app.services.parcelas import estornar_pagamento, marcar_paga, pagar_em_lote
 from app.util.datas import agora, formatar_pedido
 from app.util.dinheiro import aplicar_percentual, brl
@@ -117,7 +114,7 @@ def criar_venda(db: Session, dados: VendaEntrada) -> Venda:
         parcelas_planejadas = preparar_parcelas(dados, totais.total_cent, data_venda_dia)
         cliente_id, cliente_avulso = resolver_cliente(db, dados.cliente_id, dados.cliente_nome)
         numero = consumir_proximo_numero(db)
-
+        st_prod = StatusProducaoPedido.A_PRODUZIR.value if any(produtos[it.produto_id].estoque < it.quantidade or ambar_insuficiente_para_venda(db, produtos[it.produto_id].nome, it.quantidade) for it in totais.itens) else StatusProducaoPedido.PRONTO.value
         venda = Venda(
             numero=numero,
             data_venda=data_venda_str,
@@ -132,6 +129,7 @@ def criar_venda(db: Session, dados: VendaEntrada) -> Venda:
             forma_pagamento=dados.forma_pagamento.value,
             status=StatusVenda.ATIVA.value,
             status_entrega=StatusEntrega.A_ENTREGAR.value,
+            status_producao=st_prod,
             observacoes=dados.observacoes,
             canal=dados.canal.value,
             pedido_externo=dados.pedido_externo,
@@ -158,11 +156,12 @@ def alternar_entrega(db: Session, venda_id: int) -> Venda:
         raise NaoEncontradoError("Pedido não encontrado.")
     if venda.status == StatusVenda.CANCELADA.value:
         raise RegraNegocioError("Não é possível alterar a entrega de uma venda cancelada.")
-
     with transacao(db):
         entregue = venda.status_entrega == StatusEntrega.ENTREGUE.value
         venda.status_entrega = StatusEntrega.A_ENTREGAR.value if entregue else StatusEntrega.ENTREGUE.value
         venda.entregue_em = None if entregue else agora()
+        if not entregue:
+            venda.status_producao = StatusProducaoPedido.PRONTO.value
         venda.atualizado_em = agora()
         db.flush()
     return venda

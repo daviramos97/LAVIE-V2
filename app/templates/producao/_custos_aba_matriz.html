@@ -1,0 +1,268 @@
+<form method="get" action="/producao/custos" class="card mb-3">
+    <input type="hidden" name="aba" value="matriz">
+    <input type="hidden" name="genero" value="{{ genero }}">
+    <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <div class="btn-group btn-group-sm" role="group" aria-label="Visualizar gênero">
+                <a href="/producao/custos?aba=matriz&genero=MASCULINO{% if q %}&q={{ q | urlencode }}{% endif %}"
+                   class="btn {{ 'btn-primary' if genero == 'MASCULINO' else 'btn-outline-secondary' }}">Masculino</a>
+                <a href="/producao/custos?aba=matriz&genero=FEMININO{% if q %}&q={{ q | urlencode }}{% endif %}"
+                   class="btn {{ 'btn-primary' if genero == 'FEMININO' else 'btn-outline-secondary' }}">Feminino</a>
+            </div>
+            <div class="input-group input-group-sm" style="width: 240px;">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Filtrar item...">
+            </div>
+        </div>
+        <span class="small text-muted">
+            <i class="bi bi-info-circle me-1"></i>
+            Mude o preço <strong>1 vez</strong> e tudo recalcula com histórico. Itens <strong>Todos</strong> atualizam Masc e Fem juntos.
+        </span>
+    </div>
+</form>
+
+<div class="card mb-3 overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th style="min-width: 230px;">Item / Escopo</th>
+                    <th style="min-width: 225px;">Preço base (1 só lugar)</th>
+                    {% for f in matriz.formatos %}
+                    <th class="text-center text-nowrap" style="min-width: 108px;">{{ f.nome }}</th>
+                    {% endfor %}
+                    <th style="width: 72px;" class="text-end">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr class="table-light">
+                    <td colspan="{{ 3 + (matriz.formatos | length) }}" class="small fw-bold text-uppercase text-muted py-1 px-3">
+                        1. Base líquida &amp; Essência padrão
+                    </td>
+                </tr>
+                {% for ln in matriz.linhas_base %}
+                {% set i = ln.ins %}
+                <tr>
+                    <td>
+                        <div class="fw-medium small">{{ i.nome }}</div>
+                        <span class="text-muted" style="font-size: 0.7rem;">Unidade: {{ i.unidade_estoque | lower }}</span>
+                    </td>
+                    <td>
+                        <form hx-post="/producao/custos/matriz/preco/{{ i.id }}" hx-swap="none" class="d-flex align-items-center gap-1">
+                            <input name="valor" value="{{ ln.ref_cent | centavos_input }}" class="form-control form-control-sm num" style="width: 82px;">
+                            <span class="small text-muted">/</span>
+                            <input name="por_quantidade" value="{{ ln.ref_qtd }}" class="form-control form-control-sm num" style="width: 58px;">
+                            <span class="text-muted" style="font-size: 0.72rem; width: 20px;">{{ i.unidade_estoque | lower }}</span>
+                            <button type="submit" class="btn btn-sm btn-outline-primary py-0 px-1" title="Salvar preço no histórico">
+                                <i class="bi bi-check-lg"></i>
+                            </button>
+                        </form>
+                    </td>
+                    {% for f in matriz.formatos %}
+                    {% set cel = ln.celulas[f.id] %}
+                    <td class="text-center small">
+                        <div class="text-muted" style="font-size: 0.72rem;">{{ '%g' | format(cel.qtd) }} ml</div>
+                        <div class="num fw-medium">{{ cel.custo_cent | brl }}</div>
+                    </td>
+                    {% endfor %}
+                    <td class="text-end text-nowrap">
+                        <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1"
+                                title="Ver histórico de preços ({{ ln.qtd_hist }})"
+                                hx-get="/producao/custos/historico/item/{{ i.id }}"
+                                hx-target="#modal-conteudo"
+                                hx-on::after-request="window.LaVie.abrirModal()">
+                            <i class="bi bi-clock-history"></i>
+                        </button>
+                        {% if ln.pode_excluir %}
+                        <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" title="Excluir item"
+                                data-confirmar-titulo="Excluir {{ i.nome }}?"
+                                data-confirmar-texto="O item será removido da matriz (o histórico de preços antigos é preservado)."
+                                data-confirmar-botao="Excluir"
+                                data-confirmar-url="/producao/custos/insumo-flat/{{ i.id }}/excluir"
+                                data-confirmar-metodo="POST">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+                {% if matriz.linha_enhancers %}
+                <tr class="text-muted">
+                    <td>
+                        <div class="fw-medium small">Químicos aromáticos (média)</div>
+                        <span style="font-size: 0.7rem;">Cálculo automático · ml</span>
+                    </td>
+                    <td class="small text-muted">{{ matriz.linha_enhancers.ref_cent | brl }} / {{ matriz.linha_enhancers.ref_qtd }} ml</td>
+                    {% for f in matriz.formatos %}
+                    {% set cel = matriz.linha_enhancers.celulas[f.id] %}
+                    <td class="text-center small">
+                        <div style="font-size: 0.72rem;">{{ '%g' | format(cel.qtd) }} ml</div>
+                        <div class="num">{{ cel.custo_cent | brl }}</div>
+                    </td>
+                    {% endfor %}
+                    <td></td>
+                </tr>
+                {% endif %}
+
+                <tr class="table-light">
+                    <td colspan="{{ 3 + (matriz.formatos | length) }}" class="small fw-bold text-uppercase text-muted py-1 px-3">
+                        2. Frascos, pasta &amp; embalagens (digite a quantidade por tamanho)
+                    </td>
+                </tr>
+                {% for ln in matriz.linhas_emb %}
+                {% set i = ln.ins %}
+                {% set esc = (i.escopo_genero or 'TODOS') %}
+                <tr class="{{ 'opacity-50' if not ln.entra_no_genero else '' }}">
+                    <td>
+                        <div class="d-flex align-items-center gap-1 flex-wrap">
+                            <span class="fw-medium small">{{ i.nome }}</span>
+                            <form hx-post="/producao/custos/matriz/escopo/{{ i.id }}" hx-swap="none" class="d-inline">
+                                <select name="escopo_genero" class="form-select form-select-sm py-0 ps-2 pe-4 text-muted border-0 bg-body-secondary"
+                                        style="font-size: 0.68rem; width: auto; height: 22px; background-position: right 0.35rem center; background-size: 10px 8px;" title="Aplica em qual gênero?"
+                                        onchange="this.form.requestSubmit()">
+                                    <option value="TODOS" {{ 'selected' if esc == 'TODOS' else '' }}>Todos</option>
+                                    <option value="MASCULINO" {{ 'selected' if esc == 'MASCULINO' else '' }}>Masc</option>
+                                    <option value="FEMININO" {{ 'selected' if esc == 'FEMININO' else '' }}>Fem</option>
+                                </select>
+                            </form>
+                        </div>
+                        <span class="text-muted" style="font-size: 0.7rem;">{{ i.subgrupo | capitalize }} · {{ i.unidade_estoque | lower }}</span>
+                    </td>
+                    <td>
+                        <form hx-post="/producao/custos/matriz/preco/{{ i.id }}" hx-swap="none" class="d-flex align-items-center gap-1">
+                            <input name="valor" value="{{ ln.ref_cent | centavos_input }}" class="form-control form-control-sm num" style="width: 82px;">
+                            <span class="small text-muted">/</span>
+                            <input name="por_quantidade" value="{{ ln.ref_qtd }}" class="form-control form-control-sm num" style="width: 58px;">
+                            <span class="text-muted" style="font-size: 0.72rem; width: 20px;">{{ i.unidade_estoque | lower }}</span>
+                            <button type="submit" class="btn btn-sm btn-outline-primary py-0 px-1" title="Salvar preço no histórico">
+                                <i class="bi bi-check-lg"></i>
+                            </button>
+                        </form>
+                    </td>
+                    {% for f in matriz.formatos %}
+                    {% set cel = ln.celulas[f.id] %}
+                    <td class="text-center">
+                        <form hx-post="/producao/custos/matriz/celula" hx-swap="none" class="d-inline-flex flex-column align-items-center">
+                            <input type="hidden" name="insumo_id" value="{{ i.id }}">
+                            <input type="hidden" name="formato_id" value="{{ f.id }}">
+                            <input name="quantidade" type="number" step="any" min="0"
+                                   value="{{ ('%g' | format(cel.qtd)) if cel.qtd > 0 else '' }}"
+                                   placeholder="—"
+                                   class="form-control form-control-sm text-center py-0 px-1"
+                                   style="width: 68px; font-size: 0.8rem;"
+                                   onchange="this.form.requestSubmit()">
+                            <span class="text-muted num mt-1" style="font-size: 0.68rem;">
+                                {{ (cel.custo_cent | brl) if cel.qtd > 0 else '—' }}
+                            </span>
+                        </form>
+                    </td>
+                    {% endfor %}
+                    <td class="text-end text-nowrap">
+                        <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1"
+                                title="Aplicar 1 em todos os tamanhos"
+                                hx-post="/producao/custos/matriz/aplicar-todos"
+                                hx-vals='{"insumo_id": {{ i.id }}, "quantidade": "1"}'
+                                hx-swap="none">
+                            <i class="bi bi-arrows-expand-vertical"></i>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1"
+                                title="Ver histórico de preços ({{ ln.qtd_hist }})"
+                                hx-get="/producao/custos/historico/item/{{ i.id }}"
+                                hx-target="#modal-conteudo"
+                                hx-on::after-request="window.LaVie.abrirModal()">
+                            <i class="bi bi-clock-history"></i>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" title="Excluir item"
+                                data-confirmar-titulo="Excluir {{ i.nome }}?"
+                                data-confirmar-texto="O item será removido de todos os tamanhos (o histórico de preços antigos é preservado)."
+                                data-confirmar-botao="Excluir"
+                                data-confirmar-url="/producao/custos/insumo-flat/{{ i.id }}/excluir"
+                                data-confirmar-metodo="POST">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr class="table-light small">
+                    <td colspan="2" class="text-end text-muted fw-semibold">Subtotal Líquido</td>
+                    {% for f in matriz.formatos %}
+                    <td class="text-center num fw-semibold">{{ matriz.totais[f.id].liquido_cent | brl }}</td>
+                    {% endfor %}
+                    <td></td>
+                </tr>
+                <tr class="table-light small">
+                    <td colspan="2" class="text-end text-muted fw-semibold">Subtotal Frasco &amp; Embalagem ({{ 'Masc' if genero == 'MASCULINO' else 'Fem' }})</td>
+                    {% for f in matriz.formatos %}
+                    <td class="text-center num fw-semibold">{{ matriz.totais[f.id].emb_cent | brl }}</td>
+                    {% endfor %}
+                    <td></td>
+                </tr>
+                <tr style="background-color: var(--lavie-vinho-suave);">
+                    <td colspan="2" class="text-end fw-bold texto-vinho">CUSTO TOTAL BASE ({{ 'MASC' if genero == 'MASCULINO' else 'FEM' }})</td>
+                    {% for f in matriz.formatos %}
+                    <td class="text-center fw-bold texto-vinho num">{{ matriz.totais[f.id].total_cent | brl }}</td>
+                    {% endfor %}
+                    <td></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+
+<!-- Novo item de custo -->
+<div class="card">
+    <div class="card-header fw-bold small text-uppercase text-muted py-2">
+        <i class="bi bi-plus-circle me-1"></i>Adicionar novo item à matriz
+    </div>
+    <div class="card-body py-2 px-3">
+        <form hx-post="/producao/custos/matriz/novo-item" hx-swap="none" class="row g-2 align-items-end">
+            <div class="col-12 col-md-3">
+                <label class="form-label small mb-1">Nome do item</label>
+                <input name="nome" required class="form-control form-control-sm" placeholder="Ex.: Vidro 100ml, Saco veludo...">
+            </div>
+            <div class="col-4 col-md-2">
+                <label class="form-label small mb-1">Grupo</label>
+                <select name="grupo" class="form-select form-select-sm">
+                    <option value="FRASCO">Frasco</option>
+                    <option value="EMBALAGEM" selected>Embalagem</option>
+                    <option value="LIQUIDO">Base</option>
+                </select>
+            </div>
+            <div class="col-4 col-md-1">
+                <label class="form-label small mb-1">Gênero</label>
+                <select name="escopo_genero" class="form-select form-select-sm">
+                    <option value="TODOS" selected>Todos</option>
+                    <option value="MASCULINO">Masc</option>
+                    <option value="FEMININO">Fem</option>
+                </select>
+            </div>
+            <div class="col-4 col-md-1">
+                <label class="form-label small mb-1">Unid.</label>
+                <select name="unidade" class="form-select form-select-sm">
+                    <option value="UN">un</option>
+                    <option value="G">g</option>
+                    <option value="ML">ml</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-1">
+                <label class="form-label small mb-1">Valor</label>
+                <input name="valor" value="0,00" class="form-control form-control-sm num">
+            </div>
+            <div class="col-6 col-md-1">
+                <label class="form-label small mb-1">Por qtd</label>
+                <input name="por_quantidade" value="1" class="form-control form-control-sm num">
+            </div>
+            <div class="col-8 col-md-2 d-flex align-items-center pb-1">
+                <div class="form-check form-switch mb-0 small">
+                    <input id="chk-ap-todos" name="aplicar_todos" value="1" type="checkbox" class="form-check-input">
+                    <label class="form-check-label" for="chk-ap-todos">Pôr 1 em todos</label>
+                </div>
+            </div>
+            <div class="col-4 col-md-1">
+                <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-plus-lg"></i></button>
+            </div>
+        </form>
+    </div>
+</div>

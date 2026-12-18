@@ -283,58 +283,49 @@
             },
         });
 
-        const par = dados.pareto || {};
-        if ((par.rotulos || []).length > 0) {
-            registrarGrafico('grafico-resultado-pareto', {
+        const luc = dados.lucratividade || {};
+        const renderBarLucro = (id, serie, ehPct) => {
+            if (!(serie && (serie.rotulos || []).length)) return;
+            registrarGrafico(id, {
                 type: 'bar',
                 data: {
-                    labels: par.rotulos,
-                    datasets: [
-                        {
-                            type: 'line',
-                            label: 'Acumulado %',
-                            data: par.acumulado,
-                            borderColor: c.vinho,
-                            backgroundColor: c.vinho,
-                            yAxisID: 'yPct',
-                            tension: 0.25,
-                            pointRadius: 3,
-                            order: 1,
-                        },
-                        {
-                            type: 'bar',
-                            label: 'Receita (R$)',
-                            data: par.valores,
-                            backgroundColor: c.cinza,
-                            borderRadius: 3,
-                            yAxisID: 'yVal',
-                            order: 2,
-                        },
-                    ],
+                    labels: serie.rotulos,
+                    datasets: [{
+                        label: ehPct ? 'Margem (%)' : 'Lucro (R$)',
+                        data: serie.valores,
+                        backgroundColor: ehPct ? c.vinho : c.verde,
+                        borderRadius: 4,
+                    }],
                 },
                 options: {
+                    indexAxis: 'y',
                     responsive: true,
                     maintainAspectRatio: false,
                     plugins: {
-                        legend: { position: 'top', labels: { color: c.texto, boxWidth: 12 } },
+                        legend: { display: false },
                         tooltip: {
                             callbacks: {
-                                label: (ctx) => (
-                                    ctx.dataset.yAxisID === 'yPct'
-                                        ? `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1).replace('.', ',')}%`
-                                        : `${ctx.dataset.label}: ${fmtMoeda.format(ctx.parsed.y)}`
-                                ),
+                                label: (ctx) => {
+                                    const i = ctx.dataIndex;
+                                    if (ehPct) return `${ctx.parsed.x.toFixed(1).replace('.', ',')}% (${fmtMoeda.format((serie.lucros || [])[i] || 0)}/un)`;
+                                    return `${fmtMoeda.format(ctx.parsed.x)} (margem ${((serie.margens || [])[i] || 0).toFixed(1).replace('.', ',')}%)`;
+                                },
                             },
                         },
                     },
                     scales: {
-                        x: { grid: { display: false }, ticks: { color: c.textoSuave, display: false } },
-                        yVal: { position: 'left', beginAtZero: true, grid: { color: c.grade }, ticks: { color: c.textoSuave, callback: (v) => fmtMoedaCurta.format(v) } },
-                        yPct: { position: 'right', min: 0, max: 100, grid: { drawOnChartArea: false }, ticks: { color: c.textoSuave, callback: (v) => `${v}%` } },
+                        x: { beginAtZero: true, grid: { color: c.grade }, ticks: { color: c.textoSuave, callback: (v) => (ehPct ? `${v}%` : fmtMoedaCurta.format(v)) } },
+                        y: { grid: { display: false }, ticks: { color: c.texto, font: { size: 11 } } },
                     },
                 },
             });
-        }
+        };
+        window.LaVieDashLucro = (m) => renderBarLucro(
+            m === 'unitaria' ? 'grafico-resultado-lucro-unitaria' : 'grafico-resultado-lucro-periodo',
+            m === 'unitaria' ? luc.unitaria : luc.periodo,
+            m === 'unitaria'
+        );
+        window.LaVieDashLucro('periodo');
     }
 
     function limparTooltips() {
@@ -363,7 +354,7 @@
         const cores = lerCoresTema();
         if (dados.aba === 'despesas') renderizarAbaDespesas(dados, cores);
         else if (dados.aba === 'resultado') renderizarAbaResultado(dados, cores);
-        else renderizarAbaVendas(dados, cores);
+        else if (dados.aba === 'vendas') renderizarAbaVendas(dados, cores);
     }
 
     function agendarRenderizacao() {

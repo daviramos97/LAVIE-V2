@@ -233,9 +233,9 @@
                 <a href="/estoque" class="dash-pendencia-linha">
                     <span class="text-nowrap"><i class="bi bi-boxes text-secondary me-1"></i>Estoque</span>
                     <span class="dash-pendencia-valor num fw-semibold">
-                        <span>{{ kpis.estoque.total_itens }} un.</span>
-                        {% if kpis.estoque.alertas > 0 %}
-                            <span class="badge text-bg-warning text-dark dash-pendencia-badge" title="Produtos com estoque ≤ mínimo">{{ kpis.estoque.alertas }} alerta{{ '' if kpis.estoque.alertas == 1 else 's' }}</span>
+                        <span>{{ '%g' | format(kpis.estoque.ambar_ml) }} ml</span>
+                        {% if kpis.estoque.ambar_alertas > 0 %}
+                            <span class="badge text-bg-warning text-dark dash-pendencia-badge" title="Itens com saldo ≤ mínimo">{{ kpis.estoque.ambar_alertas }} alerta{{ '' if kpis.estoque.ambar_alertas == 1 else 's' }}</span>
                         {% endif %}
                     </span>
                 </a>
@@ -258,6 +258,7 @@
                 {% if aba_chave == 'vendas' %}<i class="bi bi-bag-check me-1"></i>{% endif %}
                 {% if aba_chave == 'despesas' %}<i class="bi bi-wallet2 me-1"></i>{% endif %}
                 {% if aba_chave == 'resultado' %}<i class="bi bi-bar-chart-line me-1"></i>{% endif %}
+                {% if aba_chave == 'estoque' %}<i class="bi bi-boxes me-1"></i>{% endif %}
                 {{ aba_rotulo }}
             </button>
         </li>
@@ -268,6 +269,8 @@
     {% include "dashboard/_aba_despesas.html" %}
 {% elif aba == 'resultado' %}
     {% include "dashboard/_aba_resultado.html" %}
+{% elif aba == 'estoque' %}
+    {% include "dashboard/_aba_estoque.html" %}
 {% else %}
     {% include "dashboard/_aba_vendas.html" %}
 {% endif %}

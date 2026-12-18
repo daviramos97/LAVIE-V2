@@ -64,7 +64,7 @@
             <template x-for="(it, idx) in itens" :key="idx">
                 <div class="list-group-item py-2 px-3 d-flex align-items-center gap-2 small">
                     <span class="flex-grow-1 text-truncate fw-medium" x-text="it.nome"></span>
-                    <input type="number" step="0.05" min="0.01" x-model="it.quantidade"
+                    <input type="number" step="any" min="0.001" x-model="it.quantidade"
                            class="form-control form-control-sm num" style="width: 74px;">
                     <span class="text-muted" style="width: 20px;" x-text="(it.unidade || 'un').toLowerCase()"></span>
                     <span class="num text-end" style="width: 66px;" x-text="fmtR(custoItem(it))"></span>
@@ -85,7 +85,7 @@
                 <option value="{{ e.id }}">{{ e.nome }} ({{ e.unidade_estoque | lower }})</option>
                 {% endfor %}
             </select>
-            <input type="number" step="0.1" min="0.01" x-model="addQtd" class="form-control num" style="max-width: 75px;" placeholder="Qtd">
+            <input type="number" step="any" min="0.001" x-model="addQtd" class="form-control num" style="max-width: 75px;" placeholder="Qtd">
             <button type="button" class="btn btn-outline-primary" @click="adicionar()" :disabled="!addId">Incluir</button>
         </div>
 

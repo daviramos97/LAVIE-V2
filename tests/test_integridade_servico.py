@@ -68,7 +68,7 @@ def test_integridade_banco_saudavel_e_cli_exit_0(db_path: Path) -> None:
 
     assert rel.ok is True
     assert rel.total_falhas == 0
-    assert len(rel.verificacoes) == 7
+    assert len(rel.verificacoes) == 8
     assert rel.versao_schema >= 2
     assert rel.tamanho_bytes > 0
     cont_mapa = {c["tabela"]: c["quantidade"] for c in rel.contagens}

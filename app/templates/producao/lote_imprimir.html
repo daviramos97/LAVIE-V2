@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="pt-BR" translate="no">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="google" content="notranslate">
+    <title>Folha de Bancada {{ lote.codigo }} — {{ empresa_nome }}</title>
+    <link rel="icon" type="image/x-icon" href="/static/img/icone.ico">
+    <link rel="stylesheet" href="/static/vendor/inter/inter.css">
+    <link rel="stylesheet" href="/static/vendor/bootstrap/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/static/vendor/bootstrap-icons/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="{{ asset_url('css/recibo.css') }}">
+    <link rel="stylesheet" href="{{ asset_url('css/producao.css') }}">
+    <style>
+        .bancada-ficha { border: 1.4px solid #cfc5bc; border-radius: 6px; margin-bottom: 14px; break-inside: avoid; page-break-inside: avoid; overflow: hidden; }
+        .bancada-ficha-topo { background: #faf5f0; border-bottom: 1.5px solid #870812; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; }
+        .bancada-check { display: inline-block; width: 15px; height: 15px; border: 1.6px solid #555; border-radius: 3px; vertical-align: middle; }
+        .bancada-obs-linha { border-top: 1px dashed #ccc; padding: 6px 12px; font-size: 0.78rem; color: #555; display: flex; justify-content: space-between; }
+        .bancada-tab th, .bancada-tab td { padding: 5px 8px !important; font-size: 0.90rem; }
+        .bancada-tab .val-destaque { font-weight: 700; font-size: 0.96rem; }
+        body.ocultar-emb .bloco-emb { display: none !important; }
+        .badge-colecao { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        @media print {
+            @page { size: A4 portrait; margin: 10mm; }
+            body { background: #fff !important; }
+            .recibo-container { padding: 0 !important; }
+            .recibo-folha { max-width: 100% !important; border: none !important; box-shadow: none !important; padding: 0 !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="recibo-toolbar no-print">
+        <a href="/producao/lotes/{{ lote.id }}" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i>Voltar ao Lote
+        </a>
+        <div class="d-flex align-items-center gap-3">
+            <div class="form-check mb-0 small">
+                <input id="chk-emb" class="form-check-input" type="checkbox" checked onchange="document.body.classList.toggle('ocultar-emb', !this.checked)">
+                <label class="form-check-label" for="chk-emb">Incluir separação de embalagens</label>
+            </div>
+            <button type="button" class="btn btn-sm btn-vinho" onclick="window.print()">
+                <i class="bi bi-printer me-1"></i>Imprimir / Salvar PDF (A4)
+            </button>
+        </div>
+    </div>
+
+    <div class="recibo-container">
+        <article class="recibo-folha">
+            <header class="recibo-cabecalho">
+                <div class="d-flex align-items-center gap-3">
+                    <img src="/static/img/logo.png" alt="{{ empresa_nome }}" class="recibo-logo">
+                    <div>
+                        <h1 class="recibo-empresa">{{ empresa_nome }}</h1>
+                        <div class="small text-muted">Ordem de Produção · Folha de Bancada A4</div>
+                    </div>
+                </div>
+                <div class="text-end">
+                    <div class="recibo-pedido-num">{{ lote.codigo }}</div>
+                    <div class="small text-muted">Data: {{ lote.data_producao | data }}</div>
+                </div>
+            </header>
+
+            <section class="recibo-meta" style="grid-template-columns: repeat(4, minmax(0, 1fr));">
+                <div>
+                    <div class="recibo-meta-rotulo">Frascos no Lote</div>
+                    <div class="fw-bold">{{ total_unidades }} un. ({{ lote.itens | length }} frag.)</div>
+                </div>
+                <div>
+                    <div class="recibo-meta-rotulo">Volume Líquido</div>
+                    <div class="fw-bold">{{ '%.1f' | format(total_ml) }} ml</div>
+                </div>
+                <div>
+                    <div class="recibo-meta-rotulo">Fim Maceração</div>
+                    <div class="fw-bold">{{ (lote.data_fim_maceracao | data) if lote.data_fim_maceracao else '—' }}</div>
+                </div>
+                <div>
+                    <div class="recibo-meta-rotulo">Perda Técnica</div>
+                    <div class="fw-bold">{{ '%g' | format(lote.margem_perda_pct) }}%</div>
+                </div>
+            </section>
+
+            <!-- SEÇÃO 1: SEPARAÇÃO GERAL DA BANCADA -->
+            <section class="mb-3" style="break-inside: avoid;">
+                <div class="recibo-secao-titulo">1. Separação Geral da Bancada (Totais do Lote)</div>
+                <div class="row g-3">
+                    <div class="col-7">
+                        <table class="recibo-tabela bancada-tab mb-0">
+                            <thead>
+                                <tr>
+                                    <th style="width: 24px;"></th>
+                                    <th>Líquido / Químico</th>
+                                    <th class="num">Total ml</th>
+                                    <th class="num">Total g</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for r in consolidado.liquidos %}
+                                <tr>
+                                    <td><span class="bancada-check"></span></td>
+                                    <td class="fw-medium">{{ r.nome }}</td>
+                                    <td class="num val-destaque">{{ '%.2f' | format(r.ml) }} ml</td>
+                                    <td class="num">{{ '%.2f' | format(r.g) }} g</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="col-5 bloco-emb">
+                        <table class="recibo-tabela bancada-tab mb-0">
+                            <thead>
+                                <tr>
+                                    <th style="width: 24px;"></th>
+                                    <th>Frasco / Embalagem</th>
+                                    <th class="num">Qtd</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for e in consolidado.embalagens %}
+                                <tr>
+                                    <td><span class="bancada-check"></span></td>
+                                    <td>{{ e.nome }}</td>
+                                    <td class="num val-destaque">{{ '%g' | format(e.necessario) }} {{ e.unidade | lower }}</td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="3" class="text-muted small">Sem embalagens.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SEÇÃO 2: FICHAS INDIVIDUAIS NA ORDEM EXATA DE MISTURA -->
+            <section>
+                <div class="recibo-secao-titulo">2. Preparo por Fragrância (Ordem: 1º Álcool → 2º Essência → 3º Químicos → 4º Propileno → 5º Água)</div>
+                {% for it in lote.itens %}
+                <div class="bancada-ficha">
+                    <div class="bancada-ficha-topo">
+                        <div>
+                            <strong style="font-size: 1.05rem; color: #870812;">{{ it.fragrancia_nome }}</strong>
+                            {% if it.colecao %}<span class="{{ classe_colecao(it.colecao, it.genero) }} ms-2">{{ it.colecao }}</span>{% endif %}
+                            {% if it.inspiracao %}<span class="ms-2 small text-muted">Insp.: {{ it.inspiracao }}</span>{% endif %}
+                        </div>
+                        <div class="text-end">
+                            <span class="fw-bold" style="font-size: 1.02rem;">{{ it.quantidade_unidades }}× {{ '%g' | format(it.volume_unidade_ml) }} ml</span>
+                            <span class="small text-muted ms-2">({{ '%.1f' | format(it.volume_total_ml) }} ml · {{ ('v' ~ it.formula_versao) if it.formula_versao else 'Padrão' }})</span>
+                        </div>
+                    </div>
+                    <table class="recibo-tabela bancada-tab mb-0">
+                        <thead>
+                            <tr>
+                                <th style="width: 26px;"></th>
+                                <th>Ordem · Ingrediente</th>
+                                <th class="num" style="width: 92px;">ml</th>
+                                <th class="num" style="width: 98px;">g (balança)</th>
+                                <th class="num" style="width: 78px;">gotas</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for s in it.snapshots if s.tipo != 'EMBALAGEM' %}
+                            <tr>
+                                <td><span class="bancada-check"></span></td>
+                                <td><span class="fw-semibold">{{ loop.index }}.</span> {{ s.insumo_nome }}</td>
+                                <td class="num val-destaque">{{ '%.2f' | format(s.quantidade_ml) }}</td>
+                                <td class="num val-destaque">{{ '%.2f' | format(s.quantidade_g) }}</td>
+                                <td class="num">{{ ('%.0f' | format(s.quantidade_gotas)) if s.quantidade_gotas > 0 else '—' }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <div class="bancada-obs-linha">
+                        <span>Obs. / Aspecto: ___________________________________________</span>
+                        <span>Conferido: _________</span>
+                    </div>
+                </div>
+                {% endfor %}
+            </section>
+
+            {% if lote.observacoes %}
+            <div class="small mt-2"><strong>Observações do Lote:</strong> {{ lote.observacoes }}</div>
+            {% endif %}
+
+            <footer class="recibo-rodape">
+                <div>{{ empresa_nome }} · Folha de Bancada {{ lote.codigo }} · Gerado em {{ emitido_em | data_hora }}</div>
+            </footer>
+        </article>
+    </div>
+</body>
+</html>

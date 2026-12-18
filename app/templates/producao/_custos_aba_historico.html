@@ -1,0 +1,171 @@
+<!-- Bloco 1: Fotos (Snapshots) e Comparador -->
+<div class="row g-3 mb-3">
+    <div class="col-12 col-lg-4">
+        <div class="card h-100">
+            <div class="card-header fw-bold small text-uppercase text-muted">
+                <i class="bi bi-camera me-1"></i>Fotos de Custo (Snapshots)
+            </div>
+            <div class="card-body">
+                <form hx-post="/producao/custos/snapshots" hx-swap="none" class="mb-3">
+                    <label class="form-label small fw-medium mb-1">Salvar "print" dos custos de hoje</label>
+                    <input name="titulo" class="form-control form-control-sm mb-2" placeholder="Ex.: Antes do reajuste de vidros">
+                    <input name="observacao" class="form-control form-control-sm mb-2" placeholder="Observação (opcional)">
+                    <button type="submit" class="btn btn-primary btn-sm w-100">
+                        <i class="bi bi-camera me-1"></i>Salvar foto agora
+                    </button>
+                </form>
+
+                <div class="list-group list-group-flush border-top">
+                    {% for s in snapshots %}
+                    <div class="list-group-item px-0 py-2 d-flex justify-content-between align-items-center gap-2 small">
+                        <a href="/producao/custos?aba=historico&snap_a={{ s.id }}" class="text-decoration-none text-truncate {{ 'fw-bold texto-vinho' if snap_a_id == s.id else 'text-body' }}">
+                            <div>{{ s.titulo }}</div>
+                            <div class="text-muted" style="font-size: 0.72rem;">{{ s.criado_em | data_hora }}</div>
+                        </a>
+                        <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" title="Remover foto"
+                                data-confirmar-titulo="Remover foto '{{ s.titulo }}'?"
+                                data-confirmar-texto="Esta foto de comparação será excluída permanentemente."
+                                data-confirmar-botao="Remover"
+                                data-confirmar-url="/producao/custos/snapshots/{{ s.id }}/excluir"
+                                data-confirmar-metodo="POST">
+                            <i class="bi bi-x"></i>
+                        </button>
+                    </div>
+                    {% else %}
+                    <div class="text-muted small text-center py-3">Nenhuma foto salva ainda. Clique acima para registrar o ponto de partida!</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-8">
+        <div class="card h-100">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span class="fw-bold small text-uppercase text-muted"><i class="bi bi-arrows-angle-expand me-1"></i>Comparar custos</span>
+                {% if snapshots %}
+                <form method="get" action="/producao/custos" class="d-flex flex-wrap align-items-center gap-1">
+                    <input type="hidden" name="aba" value="historico">
+                    <select name="snap_a" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+                        {% for s in snapshots %}<option value="{{ s.id }}" {{ 'selected' if snap_a_id == s.id else '' }}>{{ s.titulo }}</option>{% endfor %}
+                    </select>
+                    <span class="small text-muted px-1">→</span>
+                    <select name="snap_b" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+                        <option value="" {{ 'selected' if not snap_b_id else '' }}>Atual (hoje)</option>
+                        {% for s in snapshots %}<option value="{{ s.id }}" {{ 'selected' if snap_b_id == s.id else '' }}>{{ s.titulo }}</option>{% endfor %}
+                    </select>
+                </form>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                {% if comparacao %}
+                <div class="d-flex flex-column gap-3">
+                    <div>
+                        <div class="small fw-bold text-uppercase text-muted mb-2">Impacto nos tamanhos</div>
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle mb-0 small">
+                                <thead><tr><th>Tamanho</th><th class="num text-nowrap">Antes</th><th class="num text-nowrap">Depois</th><th class="num text-nowrap">Dif.</th></tr></thead>
+                                <tbody>
+                                    {% for d in comparacao.dif_formatos %}
+                                    <tr>
+                                        <td class="text-nowrap">{{ d.nome }}</td>
+                                        <td class="num text-muted text-nowrap">{{ d.antes_cent | brl }}</td>
+                                        <td class="num fw-semibold text-nowrap">{{ d.depois_cent | brl }}</td>
+                                        <td class="num fw-semibold text-nowrap {{ 'text-danger' if d.delta_cent > 0 else ('text-success' if d.delta_cent < 0 else 'text-muted') }}">
+                                            {% if d.delta_cent == 0 %}—{% else %}
+                                                {{ '+' if d.delta_cent > 0 else '' }}{{ d.delta_cent | brl }}
+                                                {% if d.delta_pct is not none %}<span style="font-size: 0.72rem;">({{ '+' if d.delta_pct > 0 else '' }}{{ '%.1f' | format(d.delta_pct) }}%)</span>{% endif %}
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="border-top pt-3">
+                        <div class="small fw-bold text-uppercase text-muted mb-2">Itens que mudaram</div>
+                        {% if comparacao.dif_itens %}
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle mb-0 small">
+                                <thead><tr><th>Item</th><th class="num text-nowrap">Antes</th><th class="num text-nowrap">Depois</th><th class="num text-nowrap">Var.</th></tr></thead>
+                                <tbody>
+                                    {% for it in comparacao.dif_itens %}
+                                    <tr>
+                                        <td>{{ it.nome }} <span class="text-muted text-nowrap" style="font-size: 0.72rem;">/{{ it.ref_txt }}</span></td>
+                                        <td class="num text-muted text-nowrap">{{ it.antes_cent | brl }}</td>
+                                        <td class="num fw-semibold text-nowrap">{{ it.depois_cent | brl }}</td>
+                                        <td class="num fw-semibold text-nowrap {{ 'text-danger' if it.delta_cent > 0 else 'text-success' }}">
+                                            {{ '+' if (it.delta_pct or 0) > 0 else '' }}{{ ('%.1f%%' | format(it.delta_pct)) if it.delta_pct is not none else 'Novo' }}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="text-muted small py-3 text-center">Nenhum item mudou de preço entre <strong>{{ comparacao.rotulo_a }}</strong> e <strong>{{ comparacao.rotulo_b }}</strong>.</div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% else %}
+                <div class="text-muted small text-center py-5">Salve sua primeira foto ao lado para comparar o que subiu ou caiu ao longo do tempo.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bloco 2: Linha do Tempo Automática de Reajustes -->
+<div class="card">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="fw-bold small text-uppercase text-muted"><i class="bi bi-list-ul me-1"></i>Histórico automático de alterações de preço</span>
+        <div class="btn-group btn-group-sm">
+            <a href="/producao/custos?aba=historico" class="btn {{ 'btn-primary' if not tipo_hist else 'btn-outline-secondary' }}">Todos</a>
+            <a href="/producao/custos?aba=historico&tipo_hist=INSUMO" class="btn {{ 'btn-primary' if tipo_hist == 'INSUMO' else 'btn-outline-secondary' }}">Insumos</a>
+            <a href="/producao/custos?aba=historico&tipo_hist=ESSENCIA" class="btn {{ 'btn-primary' if tipo_hist == 'ESSENCIA' else 'btn-outline-secondary' }}">Essências</a>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0 small">
+            <thead>
+                <tr>
+                    <th>Data / Hora</th>
+                    <th>Item / Fragrância</th>
+                    <th class="num">Anterior</th>
+                    <th class="num">Novo</th>
+                    <th class="num">Variação</th>
+                    <th>Obs.</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for h in historico %}
+                {% set ref = 1000 if (h.unidade == 'ML' and h.custo_novo_mil_cent < 10000) else (10 if h.entidade_tipo == 'ESSENCIA' else (100 if h.unidade in ('ML','G') else 1)) %}
+                {% set ant_c = ((h.custo_anterior_mil_cent * ref) / 1000) | round | int %}
+                {% set nov_c = ((h.custo_novo_mil_cent * ref) / 1000) | round | int %}
+                <tr>
+                    <td class="text-muted text-nowrap">{{ h.criado_em | data_hora }}</td>
+                    <td class="fw-medium">
+                        {{ h.referencia_nome }}
+                        <span class="text-muted" style="font-size: 0.72rem;">(por {{ ref }} {{ h.unidade | lower }})</span>
+                    </td>
+                    <td class="num text-muted">{{ (ant_c | brl) if h.custo_anterior_mil_cent > 0 else '—' }}</td>
+                    <td class="num fw-semibold">{{ nov_c | brl }}</td>
+                    <td class="num">
+                        {% if h.variacao_pct is none %}
+                            <span class="badge text-bg-secondary">Novo</span>
+                        {% elif h.variacao_pct > 0 %}
+                            <span class="badge bg-danger-subtle text-danger-emphasis">+{{ '%.1f' | format(h.variacao_pct) }}%</span>
+                        {% elif h.variacao_pct < 0 %}
+                            <span class="badge bg-success-subtle text-success-emphasis">{{ '%.1f' | format(h.variacao_pct) }}%</span>
+                        {% else %}—{% endif %}
+                    </td>
+                    <td class="text-muted">{{ h.motivo or '—' }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-muted py-4">Nenhuma alteração de preço registrada ainda. Toda mudança feita na Matriz ou em Fragrâncias aparece aqui automaticamente.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>

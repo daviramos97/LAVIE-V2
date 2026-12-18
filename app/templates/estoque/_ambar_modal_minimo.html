@@ -1,0 +1,30 @@
+<div class="modal-header">
+    <h5 class="modal-title fw-bold">
+        <i class="bi bi-sliders2 me-2 texto-vinho"></i>Definir mínimo em lote (ml)
+    </h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+</div>
+<form hx-post="/estoque/ambar/minimo-lote" hx-swap="none">
+    <div class="modal-body">
+        <p class="small text-muted">Atualiza o alerta de estoque mínimo de vários itens de uma vez. Você continua podendo alterar 1 por 1 clicando no <strong>+</strong> da linha.</p>
+        <div class="row g-2">
+            <div class="col-md-5">
+                <label class="form-label small fw-medium">Novo mínimo (ml) *</label>
+                <input name="minimo_ml" type="number" step="any" min="0" value="50" required class="form-control form-control-sm num">
+            </div>
+            <div class="col-md-7">
+                <label class="form-label small fw-medium">Aplicar em</label>
+                <select name="colecao" class="form-select form-select-sm">
+                    <option value="">Todos os itens ({{ total }})</option>
+                    {% for col in colecoes %}
+                        <option value="{{ col }}">Coleção {{ col }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-lg me-1"></i>Aplicar mínimo</button>
+    </div>
+</form>

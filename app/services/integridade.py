@@ -28,6 +28,9 @@ _TABELAS_CONTAGEM: tuple[tuple[str, str], ...] = (
     ("contas_bancarias", "Contas bancárias"),
     ("cartoes_credito", "Cartões de crédito"),
     ("categorias_despesa", "Categorias de despesa"),
+    ("insumos", "Insumos e embalagens"),
+    ("formulas", "Fórmulas cadastradas"),
+    ("lotes_producao", "Lotes de produção"),
 )
 
 _MAX_DETALHES = 20
@@ -281,6 +284,28 @@ def _checar_proximo_numero_pedido(conn: sqlite3.Connection) -> ItemVerificacao:
     )
 
 
+def _checar_estoque_insumos(conn: sqlite3.Connection) -> ItemVerificacao:
+    linhas = conn.execute(
+        "SELECT i.id, i.codigo, i.nome, i.estoque_atual, "
+        "       ROUND(COALESCE(SUM(m.quantidade), 0), 4) AS soma_mov "
+        "FROM insumos i LEFT JOIN movimentos_insumos m ON m.insumo_id = i.id "
+        "GROUP BY i.id HAVING ABS(i.estoque_atual - ROUND(COALESCE(SUM(m.quantidade), 0), 4)) > 0.001 "
+        "ORDER BY i.id"
+    ).fetchall()
+    ok = len(linhas) == 0
+    detalhes = [
+        f"Insumo #{r['id']} ({r['codigo']} · {r['nome']}): cache={r['estoque_atual']}, mov={r['soma_mov']}"
+        for r in linhas[:_MAX_DETALHES]
+    ]
+    return ItemVerificacao(
+        codigo="estoque_insumos",
+        titulo="Reconciliação de insumos (cache igual à soma dos movimentos)",
+        ok=ok,
+        resumo="Todos os insumos batem exatamente com os movimentos." if ok else f"{len(linhas)} insumo(s) divergente(s).",
+        detalhes=detalhes,
+    )
+
+
 def _coletar_contagens(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     contagens: list[dict[str, Any]] = []
     for tabela, rotulo in _TABELAS_CONTAGEM:
@@ -304,6 +329,7 @@ def verificar_integridade(caminho_db: str | Path) -> RelatorioIntegridade:
             _checar_integrity_check(conn),
             _checar_foreign_keys(conn),
             _checar_estoque_produtos(conn),
+            _checar_estoque_insumos(conn),
             _checar_parcelas_vendas(conn),
             _checar_parcelas_despesas(conn),
             _checar_consistencia_cancelamento(conn),

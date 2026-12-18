@@ -1,0 +1,377 @@
+{% extends "base.html" %}
+
+{% block titulo %}Fórmula {{ fragrancia_nome }} — La Vie en Parfum{% endblock %}
+{% block titulo_pagina %}Fórmula · {{ fragrancia_nome }}{% endblock %}
+
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+        <a href="/producao/formulas" class="small text-decoration-none text-muted">
+            <i class="bi bi-arrow-left me-1"></i>Voltar às Fórmulas
+        </a>
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+            <h2 class="h4 fw-bold mb-0 texto-vinho">{{ fragrancia_nome }}</h2>
+            {% if colecao %}<span class="{{ classe_colecao(colecao, genero) }}">{{ colecao }}</span>{% endif %}
+            {% if ativa %}<span class="badge text-bg-success">v{{ ativa.versao }}</span>{% else %}<span class="badge text-bg-secondary">Nova</span>{% endif %}
+        </div>
+        <p class="text-muted small mb-0 mt-1">
+            {{ genero | rotulo }}{% if inspiracao %} · Inspiração: <em>{{ inspiracao }}</em>{% endif %}
+        </p>
+    </div>
+    <div>
+        <button type="button" class="btn btn-sm {{ 'btn-outline-primary' if ess_personalizada else 'btn-outline-secondary' }}"
+                hx-get="/producao/custos/essencia/form?fragrancia={{ fragrancia_nome | urlencode }}"
+                hx-target="#modal-conteudo"
+                hx-on::after-request="window.LaVie.abrirModal()">
+            <i class="bi bi-droplet-fill me-1"></i>
+            Essência: <strong class="num">{{ ess_10ml_cent | brl }}/10ml</strong>
+            <span class="ms-1 small">({{ 'Real' if ess_personalizada else 'Padrão' }})</span>
+        </button>
+    </div>
+</div>
+
+{% if request.query_params.get('salvo') %}
+<div class="alert alert-success py-2 px-3 small mb-3">
+    <i class="bi bi-check-circle me-1"></i>Fórmula salva com sucesso ({{ request.query_params.get('salvo') }})!
+</div>
+{% endif %}
+
+<form method="post" action="/producao/formulas/salvar"
+      @submit.prevent
+      x-data="{
+          st: {{ estado_json }},
+          ins: {{ insumos_json }},
+          enhLista: {{ enhancers_lista_json }},
+          tpls: {{ templates_json }},
+          formatos: {{ formatos_prev_json }},
+          escalaPrev: {{ formatos_prev[-1].volume_ml if formatos_prev else 50 }},
+          init() { if (this.st.escala_inicial) this.escalaPrev = this.st.escala_inicial; },
+          buscaQuim: '',
+          acAberto: false,
+          acIdx: 0,
+          n(v) { return parseFloat(String(v || 0).replace(',', '.')) || 0; },
+          getIns(id) { return this.ins[String(id)] || null; },
+          quimFiltrados() {
+              const q = (this.buscaQuim || '').trim().toLowerCase();
+              const usados = new Set(this.st.itens.map(x => String(x.insumo_id)));
+              const base = this.enhLista.filter(x => !usados.has(String(x.id)));
+              if (!q) return base.slice(0, 12);
+              return base.filter(x => (x.nome + ' ' + x.codigo + ' ' + x.obs).toLowerCase().includes(q)).slice(0, 18);
+          },
+          moverAc(d) {
+              const lst = this.quimFiltrados();
+              if (!lst.length) return;
+              this.acAberto = true;
+              this.acIdx = (this.acIdx + d + lst.length) % lst.length;
+          },
+          escolherQuim(q) {
+              if (!q) return;
+              const ex = this.st.itens.find(x => String(x.insumo_id) === String(q.id));
+              if (!ex) {
+                  this.st.itens.push({ insumo_id: q.id, unidade_entrada: 'ML', quantidade_entrada: 0.25 });
+              }
+              this.buscaQuim = '';
+              this.acAberto = false;
+              this.acIdx = 0;
+          },
+          confirmarAc() {
+              const lst = this.quimFiltrados();
+              if (this.acAberto && lst[this.acIdx]) this.escolherQuim(lst[this.acIdx]);
+          },
+          rotuloQuim(id) {
+              const m = this.getIns(id);
+              return m ? m.nome : ('Insumo #' + id);
+          },
+          itemCalc(it) {
+              const m = this.getIns(it.insumo_id);
+              if (!m) return { ml: 0, g: 0, gotas: 0, custo: 0 };
+              const q = this.n(it.quantidade_entrada);
+              let ml = 0, g = 0, gotas = 0;
+              if (it.unidade_entrada === 'ML') { ml = q; g = ml * m.densidade; gotas = ml * m.gotas_por_ml; }
+              else if (it.unidade_entrada === 'G') { g = q; ml = g / m.densidade; gotas = ml * m.gotas_por_ml; }
+              else { gotas = q; ml = gotas / m.gotas_por_ml; g = ml * m.densidade; }
+              const custo = (m.unidade_estoque === 'G' ? g : ml) * m.custo_reais;
+              return { ml, g, gotas, custo };
+          },
+          enhancersMl() { return this.st.itens.reduce((a, it) => a + this.itemCalc(it).ml, 0); },
+          alcoolMl() {
+              return this.n(this.st.volume_base_ml) - (this.n(this.st.essencia_ml) + this.n(this.st.propileno_ml) + this.n(this.st.agua_ml) + this.enhancersMl());
+          },
+          alcoolG() {
+              const m = this.getIns(this.st.solvente_insumo_id);
+              return Math.max(0, this.alcoolMl()) * (m ? m.densidade : 0.808);
+          },
+          cargaPct() {
+              const vol = Math.max(1, this.n(this.st.volume_base_ml));
+              return ((this.n(this.st.essencia_ml) + this.enhancersMl()) / vol) * 100;
+          },
+          aguaTotalPct() {
+              const vol = Math.max(1, this.n(this.st.volume_base_ml));
+              return ((this.n(this.st.agua_ml) + Math.max(0, this.alcoolMl()) * 0.04) / vol) * 100;
+          },
+          custoEssenciaPorMl() {
+              const usaPadrao = String(this.st.essencia_insumo_id) === String(this.st.essencia_padrao_id);
+              if (usaPadrao && this.st.essencia_real_reais !== null && this.st.essencia_real_reais !== undefined) {
+                  return this.n(this.st.essencia_real_reais);
+              }
+              const m = this.getIns(this.st.essencia_insumo_id);
+              return m ? m.custo_reais : 0;
+          },
+          custoLiquidoBase() {
+              const c = (id, ml) => { const m = this.getIns(id); return m ? ml * m.custo_reais : 0; };
+              let tot = c(this.st.solvente_insumo_id, Math.max(0, this.alcoolMl()))
+                      + this.custoEssenciaPorMl() * this.n(this.st.essencia_ml)
+                      + c(this.st.propileno_insumo_id, this.n(this.st.propileno_ml))
+                      + c(this.st.agua_insumo_id, this.n(this.st.agua_ml));
+              for (const it of this.st.itens) tot += this.itemCalc(it).custo;
+              return tot;
+          },
+          fator() { return this.escalaPrev / Math.max(1, this.n(this.st.volume_base_ml)); },
+          custoLiquidoEscala() { return this.custoLiquidoBase() * this.fator(); },
+          custoEmbEscala() {
+              const f = this.formatos.find(x => Math.abs(x.volume_ml - this.escalaPrev) < 0.05);
+              return f ? f.emb_reais : 0;
+          },
+          custoTotalEscala() { return this.custoLiquidoEscala() + this.custoEmbEscala(); },
+          fmtR(v) { return 'R$ ' + Number(v || 0).toFixed(2).replace('.', ','); },
+          rmEnh(i) { this.st.itens.splice(i, 1); },
+          aplicarTpl(tid) {
+              const t = this.tpls.find(x => x.id === tid);
+              if (!t) return;
+              this.st.volume_base_ml = t.volume_base_ml;
+              this.st.essencia_ml = t.essencia_ml;
+              this.st.propileno_ml = t.propileno_ml;
+              this.st.agua_ml = t.agua_ml;
+              this.st.dias_maceracao = t.dias_maceracao;
+              this.st.itens = t.itens.map(x => ({ ...x }));
+          }
+      }">
+    <input type="hidden" name="fragrancia_nome" :value="st.fragrancia_nome">
+    <input type="hidden" name="colecao" :value="st.colecao">
+    <input type="hidden" name="genero" :value="st.genero">
+    <input type="hidden" name="itens_json" :value="JSON.stringify(st.itens)">
+
+    <div class="row g-3">
+        <!-- Esquerda: Editor de Base + Químicos -->
+        <div class="col-12 col-lg-7">
+            <div class="card mb-3">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span class="fw-bold small text-uppercase text-muted">1. Base &amp; Templates Rápidos</span>
+                    <div class="d-flex flex-wrap gap-1">
+                        <template x-for="t in tpls" :key="t.id">
+                            <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" @click="aplicarTpl(t.id)" :title="t.descricao" x-text="t.nome.replace('DNA La Vie — ', '')"></button>
+                        </template>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="row g-2 mb-3">
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small fw-medium">Volume Base (ml)</label>
+                            <input name="volume_base_ml" x-model="st.volume_base_ml" type="number" step="any" min="5" class="form-control form-control-sm num">
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small fw-medium">Essência (ml)</label>
+                            <input name="essencia_ml" x-model="st.essencia_ml" type="number" step="any" min="0" class="form-control form-control-sm num">
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small fw-medium">Propileno (ml)</label>
+                            <input name="propileno_ml" x-model="st.propileno_ml" type="number" step="any" min="0" class="form-control form-control-sm num">
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small fw-medium">Água Deion. (ml)</label>
+                            <input name="agua_ml" x-model="st.agua_ml" type="number" step="any" min="0" class="form-control form-control-sm num">
+                        </div>
+                        <div class="col-12 col-md-5">
+                            <label class="form-label small fw-medium">Essência no estoque</label>
+                            <select name="essencia_insumo_id" x-model="st.essencia_insumo_id" class="form-select form-select-sm">
+                                {% for e in essencias_disp %}<option value="{{ e.id }}">{{ e.nome }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-8 col-md-4">
+                            <label class="form-label small fw-medium">Solvente (auto-compensado)</label>
+                            <select name="solvente_insumo_id" x-model="st.solvente_insumo_id" class="form-select form-select-sm">
+                                {% for s in solventes_disp %}<option value="{{ s.id }}">{{ s.nome }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-4 col-md-3">
+                            <label class="form-label small fw-medium">Maceração (dias)</label>
+                            <input name="dias_maceracao" x-model="st.dias_maceracao" type="number" min="0" max="120" class="form-control form-control-sm num">
+                        </div>
+                        <input type="hidden" name="propileno_insumo_id" :value="st.propileno_insumo_id">
+                        <input type="hidden" name="agua_insumo_id" :value="st.agua_insumo_id">
+                    </div>
+
+                    <!-- Autocomplete escalável para 100+ químicos -->
+                    <div class="pt-3 border-top mb-2">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div>
+                                <span class="fw-bold small text-uppercase text-muted">2. Químicos Aromáticos &amp; Óleos</span>
+                                <span class="badge text-bg-light border ms-2" x-text="'Total: ' + enhancersMl().toFixed(2) + ' ml'"></span>
+                            </div>
+                            <span class="small text-muted" x-text="enhLista.length + ' cadastrado(s)'"></span>
+                        </div>
+                        <div class="lavie-ac-wrapper mb-2" @click.outside="acAberto = false">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                                <input type="text" class="form-control"
+                                       placeholder="Buscar químico aromático ou óleo por nome, código ou nota... (Enter inclui)"
+                                       autocomplete="off"
+                                       x-model="buscaQuim"
+                                       @focus="acAberto = true; acIdx = 0"
+                                       @input="acAberto = true; acIdx = 0"
+                                       @keydown.arrow-down.prevent="moverAc(1)"
+                                       @keydown.arrow-up.prevent="moverAc(-1)"
+                                       @keydown.enter.prevent="confirmarAc()"
+                                       @keydown.escape.prevent="acAberto = false; buscaQuim = ''">
+                            </div>
+                            <ul class="lavie-ac-dropdown" x-show="acAberto" x-cloak>
+                                <template x-if="quimFiltrados().length === 0">
+                                    <li class="px-3 py-2 text-muted small">Nenhum químico encontrado.</li>
+                                </template>
+                                <template x-for="(q, i) in quimFiltrados()" :key="q.id">
+                                    <li>
+                                        <button type="button" class="lavie-ac-item" :class="{ ativo: i === acIdx }"
+                                                @mouseenter="acIdx = i" @click="escolherQuim(q)">
+                                            <div>
+                                                <div class="fw-medium" x-text="q.nome"></div>
+                                                <div class="text-muted" style="font-size: 0.72rem;" x-text="'[' + q.codigo + '] ' + (q.obs || '')"></div>
+                                            </div>
+                                            <div class="text-end text-nowrap">
+                                                <span x-show="!q.disponivel" class="badge text-bg-secondary ms-1">Em breve</span>
+                                            </div>
+                                        </button>
+                                    </li>
+                                </template>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive mb-3">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Material</th>
+                                    <th style="width: 100px;">Qtd</th>
+                                    <th style="width: 90px;">Unidade</th>
+                                    <th class="num" style="width: 135px;">Conversão</th>
+                                    <th style="width: 34px;"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="(it, idx) in st.itens" :key="it.insumo_id + '-' + idx">
+                                    <tr>
+                                        <td class="small fw-medium">
+                                            <span x-text="rotuloQuim(it.insumo_id)"></span>
+                                            <span x-show="getIns(it.insumo_id) && !getIns(it.insumo_id).disponivel" class="badge text-bg-secondary ms-1">Em breve</span>
+                                        </td>
+                                        <td><input type="number" step="any" min="0.001" class="form-control form-control-sm num" x-model="it.quantidade_entrada" required></td>
+                                        <td>
+                                            <select class="form-select form-select-sm" x-model="it.unidade_entrada">
+                                                <option value="ML">ml</option>
+                                                <option value="G">g</option>
+                                                <option value="GOTAS">gotas</option>
+                                            </select>
+                                        </td>
+                                        <td class="num small">
+                                            <div x-text="itemCalc(it).ml.toFixed(2) + ' ml · ' + itemCalc(it).g.toFixed(2) + ' g'"></div>
+                                            <div class="text-muted" style="font-size: 0.72rem;" x-text="Math.round(itemCalc(it).gotas) + ' gotas'"></div>
+                                        </td>
+                                        <td><button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" @click="rmEnh(idx)"><i class="bi bi-x"></i></button></td>
+                                    </tr>
+                                </template>
+                                <tr x-show="st.itens.length === 0">
+                                    <td colspan="5" class="text-center text-muted small py-3">Nenhum químico adicionado (apenas base pura). Use a busca acima ou aplique um template.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="row g-2">
+                        <div class="col-md-9">
+                            <label class="form-label small fw-medium">Notas do perfumista / Diário da versão</label>
+                            <textarea name="notas_perfumista" x-model="st.notas_perfumista" rows="2" class="form-control form-control-sm" placeholder="Anote ajustes, projeção, fixação e percepções desta versão..."></textarea>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-medium">Nota (1 a 5)</label>
+                            <select name="avaliacao" x-model="st.avaliacao" class="form-select form-select-sm">
+                                <option value="">Sem nota</option>
+                                {% for n in [5,4,3,2,1] %}<option value="{{ n }}">{{ n }} ★</option>{% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div class="form-check form-switch mb-0">
+                        <input id="chk-nova-v" name="forcar_nova_versao" value="1" type="checkbox" class="form-check-input">
+                        <label class="form-check-label small" for="chk-nova-v">Salvar como nova versão (manter histórico anterior)</label>
+                    </div>
+                    <button type="button" class="btn btn-primary btn-sm" :disabled="alcoolMl() <= 0"
+                            @click="if (alcoolMl() > 0 && $el.closest('form').reportValidity()) $el.closest('form').submit()">
+                        <i class="bi bi-check-lg me-1"></i>Salvar fórmula
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Direita: Balanço em Tempo Real + Alertas + Versões -->
+        <div class="col-12 col-lg-5">
+            <div class="card mb-3">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span class="fw-bold small text-uppercase text-muted">Balanço ao vivo</span>
+                    <div class="btn-group btn-group-sm flex-wrap">
+                        <template x-for="f in formatos" :key="f.volume_ml">
+                            <button type="button" class="btn"
+                                    :class="Math.abs(escalaPrev - f.volume_ml) < 0.05 ? 'btn-primary' : 'btn-outline-secondary'"
+                                    @click="escalaPrev = f.volume_ml"
+                                    x-text="f.volume_ml + 'ml'"></button>
+                        </template>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-danger py-2 px-3 small mb-2" x-show="alcoolMl() <= 0" x-cloak>
+                        <i class="bi bi-x-octagon me-1"></i>A soma excede o volume total! Reduza algum componente.
+                    </div>
+                    <div class="alert alert-warning py-2 px-3 small mb-2" x-show="aguaTotalPct() > 6.5 && cargaPct() >= 18" x-cloak>
+                        <i class="bi bi-exclamation-triangle me-1"></i>Água total estimada em <strong x-text="aguaTotalPct().toFixed(1) + '%'"></strong>: atenção a turvação em cítricos/resinas.
+                    </div>
+
+                    <div class="row g-2 text-center mb-3">
+                        <div class="col-4">
+                            <div class="p-2 rounded border bg-body-tertiary">
+                                <div class="small text-muted">Solvente</div>
+                                <div class="fw-bold texto-vinho num" x-text="(Math.max(0, alcoolMl()) * fator()).toFixed(2) + ' ml'"></div>
+                                <div class="text-muted num" style="font-size: 0.72rem;" x-text="(alcoolG() * fator()).toFixed(2) + ' g'"></div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="p-2 rounded border bg-body-tertiary">
+                                <div class="small text-muted">Carga Arom.</div>
+                                <div class="fw-bold num" x-text="cargaPct().toFixed(1) + '%'"></div>
+                                <div class="text-muted num" style="font-size: 0.72rem;" x-text="'Água ' + aguaTotalPct().toFixed(1) + '%'"></div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="p-2 rounded border bg-body-tertiary">
+                                <div class="small text-muted" x-text="'Custo ' + escalaPrev + ' ml'"></div>
+                                <div class="fw-bold text-success num" x-text="fmtR(custoTotalEscala())"></div>
+                                <div class="text-muted num" style="font-size: 0.68rem;" x-text="'Líq ' + fmtR(custoLiquidoEscala()) + ' · Emb ' + fmtR(custoEmbEscala())"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="small text-muted">
+                        <strong>Ordem na bancada (<span x-text="escalaPrev + ' ml'"></span>):</strong>
+                        1º Solvente (<span x-text="(Math.max(0, alcoolMl()) * fator()).toFixed(2)"></span> ml) →
+                        2º Essência (<span x-text="(n(st.essencia_ml) * fator()).toFixed(2)"></span> ml) →
+                        3º Químicos (<span x-text="(enhancersMl() * fator()).toFixed(2)"></span> ml) →
+                        4º Propileno (<span x-text="(n(st.propileno_ml) * fator()).toFixed(2)"></span> ml) →
+                        5º Água (<span x-text="(n(st.agua_ml) * fator()).toFixed(2)"></span> ml).
+                    </div>
+                </div>
+            </div>
+
+            {% include "producao/_formula_versoes.html" %}
+        </div>
+    </div>
+</form>
+{% endblock %}

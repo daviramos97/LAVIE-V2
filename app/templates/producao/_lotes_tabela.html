@@ -1,0 +1,53 @@
+{% from "_macros.html" import badge_status %}
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Lote</th>
+                    <th>Data / Maceração</th>
+                    <th>Fragrâncias</th>
+                    <th class="num">Unidades / Vol.</th>
+                    <th class="num">Custo Est.</th>
+                    <th>Status</th>
+                    <th class="text-end">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in lotes %}
+                {% set lt = item.lote %}
+                <tr>
+                    <td class="text-nowrap">
+                        <a href="/producao/lotes/{{ lt.id }}" class="fw-bold texto-vinho text-decoration-none">{{ lt.codigo }}</a>
+                    </td>
+                    <td class="small text-nowrap">
+                        <div>{{ lt.data_producao | data }}</div>
+                        {% if lt.data_fim_maceracao %}
+                            <div class="text-muted" style="font-size: 0.72rem;">Fim mac.: {{ lt.data_fim_maceracao | data }}</div>
+                        {% endif %}
+                    </td>
+                    <td class="small">{{ item.fragrancias_resumo or '—' }}</td>
+                    <td class="num small">
+                        <div class="fw-semibold">{{ item.total_unidades }} un.</div>
+                        <div class="text-muted">{{ '%.0f' | format(item.total_ml) }} ml</div>
+                    </td>
+                    <td class="num fw-medium">{{ lt.custo_total_cent | brl }}</td>
+                    <td>{{ badge_status(lt.status) }}</td>
+                    <td class="text-end text-nowrap">
+                        <div class="btn-group btn-group-sm">
+                            <a href="/producao/lotes/{{ lt.id }}" class="btn btn-outline-secondary" title="Abrir lote">
+                                <i class="bi bi-eye"></i>
+                            </a>
+                            <a href="/producao/lotes/{{ lt.id }}/imprimir" target="_blank" class="btn btn-outline-primary" title="Folha A4 de bancada">
+                                <i class="bi bi-printer"></i>
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="text-center text-muted py-4">Nenhum lote de produção registrado ainda. Clique em "Novo lote de produção" para começar!</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>

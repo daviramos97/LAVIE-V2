@@ -1,0 +1,44 @@
+<div class="modal-header">
+    <div>
+        <h5 class="modal-title fw-bold texto-vinho">
+            <i class="bi bi-clock-history me-2"></i>Histórico de Preços
+        </h5>
+        <div class="small text-muted">{{ ins.nome if ins else 'Item' }}</div>
+    </div>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+</div>
+<div class="modal-body p-0">
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 small">
+            <thead>
+                <tr>
+                    <th class="ps-3">Data</th>
+                    <th class="num">Anterior</th>
+                    <th class="num">Novo</th>
+                    <th class="num pe-3">Variação</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for h in registros %}
+                {% set ref = 1000 if (h.unidade == 'ML' and h.custo_novo_mil_cent < 10000) else (100 if h.unidade in ('ML','G') else 1) %}
+                <tr>
+                    <td class="ps-3 text-muted">{{ h.criado_em | data_hora }}</td>
+                    <td class="num text-muted">{{ (((h.custo_anterior_mil_cent * ref) / 1000) | round | int | brl) if h.custo_anterior_mil_cent > 0 else '—' }}</td>
+                    <td class="num fw-semibold">{{ (((h.custo_novo_mil_cent * ref) / 1000) | round | int | brl) }} <span class="text-muted" style="font-size: 0.7rem;">/{{ ref }}{{ h.unidade | lower }}</span></td>
+                    <td class="num pe-3">
+                        {% if h.variacao_pct is none %}<span class="badge text-bg-secondary">Novo</span>
+                        {% elif h.variacao_pct > 0 %}<span class="badge bg-danger-subtle text-danger-emphasis">+{{ '%.1f' | format(h.variacao_pct) }}%</span>
+                        {% elif h.variacao_pct < 0 %}<span class="badge bg-success-subtle text-success-emphasis">{{ '%.1f' | format(h.variacao_pct) }}%</span>
+                        {% else %}—{% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="text-center text-muted py-4">Nenhuma alteração registrada ainda para este item.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+<div class="modal-footer">
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Fechar</button>
+</div>

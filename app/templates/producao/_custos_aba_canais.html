@@ -1,0 +1,76 @@
+<div class="row g-3">
+    <div class="col-12 col-lg-7">
+        <div class="card">
+            <div class="card-header fw-bold small text-uppercase text-muted">
+                <i class="bi bi-shop me-1"></i>Canais de Venda cadastrados
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Canal</th>
+                            <th class="num">Taxa (%)</th>
+                            <th class="num">Comissão (%)</th>
+                            <th class="num">Fixo (R$)</th>
+                            <th style="width: 44px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in canais_todos %}
+                        <tr>
+                            <td class="fw-medium small">
+                                <span class="custo-legenda-dot me-2" style="background: {{ c.cor }};"></span>{{ c.nome }}
+                            </td>
+                            <td class="num small">{{ '%g' | format(c.taxa_pct) }}%</td>
+                            <td class="num small">{{ '%g' | format(c.comissao_pct) }}%</td>
+                            <td class="num small">{{ (c.taxa_fixa_cent | brl) if c.taxa_fixa_cent else '—' }}</td>
+                            <td class="text-end">
+                                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1"
+                                        data-confirmar-titulo="Remover canal {{ c.nome }}?"
+                                        data-confirmar-texto="Este canal deixará de aparecer nas simulações de margem."
+                                        data-confirmar-botao="Remover"
+                                        data-confirmar-url="/producao/custos/canal/{{ c.id }}/excluir"
+                                        data-confirmar-metodo="POST">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-5">
+        <div class="card">
+            <div class="card-header fw-bold small text-uppercase text-muted">
+                <i class="bi bi-plus-circle me-1"></i>Novo canal de venda
+            </div>
+            <div class="card-body">
+                <form hx-post="/producao/custos/canal" hx-swap="none" class="row g-2">
+                    <div class="col-12">
+                        <label class="form-label small fw-medium mb-1">Nome do canal</label>
+                        <input name="nome" required class="form-control form-control-sm" placeholder="Ex.: Shopee, Mercado Livre, Atacado...">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small mb-1">Taxa (%)</label>
+                        <input name="taxa_pct" type="text" value="0" class="form-control form-control-sm num">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small mb-1">Comissão (%)</label>
+                        <input name="comissao_pct" type="text" value="0" class="form-control form-control-sm num">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small mb-1">Fixo (R$)</label>
+                        <input name="taxa_fixa" type="text" value="0,00" class="form-control form-control-sm num">
+                    </div>
+                    <div class="col-12 mt-2">
+                        <button type="submit" class="btn btn-primary btn-sm w-100">
+                            <i class="bi bi-plus-lg me-1"></i>Adicionar canal
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

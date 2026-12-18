@@ -1,7 +1,7 @@
 {% from "_macros.html" import estado_vazio %}
 
 <div class="row g-3 mb-3">
-    <div class="col-6 col-lg-3">
+    <div class="col-12 col-md-4">
         <div class="card h-100 border-start border-4 border-danger">
             <div class="card-body py-2 px-3">
                 <div class="text-muted small text-uppercase fw-semibold">Total vencido</div>
@@ -10,7 +10,7 @@
             </div>
         </div>
     </div>
-    <div class="col-6 col-lg-3">
+    <div class="col-12 col-md-4">
         <div class="card h-100 border-start border-4 border-warning">
             <div class="card-body py-2 px-3">
                 <div class="text-muted small text-uppercase fw-semibold">Próximos 7 dias</div>
@@ -19,23 +19,12 @@
             </div>
         </div>
     </div>
-    <div class="col-6 col-lg-3">
+    <div class="col-12 col-md-4">
         <div class="card h-100 border-start border-4 border-primary">
             <div class="card-body py-2 px-3">
                 <div class="text-muted small text-uppercase fw-semibold">Em aberto no período</div>
                 <div class="fs-5 fw-bold num">{{ resumo.total_aberto_cent | brl }}</div>
                 <div class="small text-muted">{{ resumo.qtd_abertas }} parcela(s)</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-lg-3">
-        <div class="card h-100 border-start border-4 border-success">
-            <div class="card-body py-2 px-3">
-                <div class="text-muted small text-uppercase fw-semibold">
-                    {{ 'Recebido no período' if tipo_tela == 'RECEBER' else 'Pago no período' }}
-                </div>
-                <div class="fs-5 fw-bold num text-success">{{ resumo.total_pago_cent | brl }}</div>
-                <div class="small text-muted">{{ resumo.qtd_pagas }} parcela(s)</div>
             </div>
         </div>
     </div>

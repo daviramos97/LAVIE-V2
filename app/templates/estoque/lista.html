@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-{% from "_macros.html" import barra_filtros %}
 
 {% block titulo %}Estoque — La Vie en Parfum{% endblock %}
 {% block titulo_pagina %}Estoque{% endblock %}
@@ -8,47 +7,24 @@
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <div>
         <h2 class="h4 fw-bold mb-0 texto-vinho">
-            <i class="bi bi-boxes me-2"></i>Movimentação de estoque
+            <i class="bi bi-droplet-half me-2"></i>Estoque (ml)
         </h2>
-        <p class="text-muted small mb-0">Entradas em lote, ajustes manuais e histórico completo de movimentos.</p>
+        <p class="text-muted small mb-0">Saldo em ml por fragrância e hidratante — abatido automaticamente nas vendas.</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
-        <button type="button"
-                class="btn btn-outline-primary btn-sm"
-                hx-get="/estoque/ajuste"
-                hx-target="#modal-conteudo">
-            <i class="bi bi-sliders2 me-1"></i>Ajuste de estoque
+        <a href="/?aba=estoque" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-pie-chart me-1"></i>Valor em estoque
+        </a>
+        <button type="button" class="btn btn-outline-secondary btn-sm" hx-get="/estoque/ambar/minimo-lote" hx-target="#modal-conteudo">
+            <i class="bi bi-sliders2 me-1"></i>Mínimo em lote
         </button>
-        <button type="button"
-                class="btn btn-primary btn-sm"
-                hx-get="/estoque/entrada"
-                hx-target="#modal-conteudo">
-            <i class="bi bi-plus-lg me-1"></i>Registrar entrada
+        <button type="button" class="btn btn-primary btn-sm" hx-get="/estoque/ambar/entrada" hx-target="#modal-conteudo">
+            <i class="bi bi-plus-lg me-1"></i>Lançar entrada
         </button>
     </div>
 </div>
 
-{% call barra_filtros('/estoque', '#conteudo-estoque', busca=filtros.q, placeholder='Buscar por produto, código ou observação...') %}
-    <div class="col-6 col-md-2">
-        <label class="form-label small text-muted mb-1" for="filtro-motivo">Motivo</label>
-        <select id="filtro-motivo" name="motivo" class="form-select form-select-sm">
-            <option value="">Todos</option>
-            {% for val, texto in opcoes_select(MotivoEstoque) %}
-                <option value="{{ val }}"{% if filtros.motivo == val %} selected{% endif %}>{{ texto }}</option>
-            {% endfor %}
-        </select>
-    </div>
-    <div class="col-6 col-md-3">
-        <label class="form-label small text-muted mb-1" for="filtro-data-inicio">De</label>
-        <input id="filtro-data-inicio" type="date" name="data_inicio" value="{{ filtros.data_inicio }}" class="form-control form-control-sm">
-    </div>
-    <div class="col-6 col-md-3">
-        <label class="form-label small text-muted mb-1" for="filtro-data-fim">Até</label>
-        <input id="filtro-data-fim" type="date" name="data_fim" value="{{ filtros.data_fim }}" class="form-control form-control-sm">
-    </div>
-{% endcall %}
-
-<div id="conteudo-estoque">
-    {% include "estoque/_conteudo.html" %}
+<div id="conteudo-ambar">
+    {% include "estoque/_ambar_conteudo.html" %}
 </div>
 {% endblock %}

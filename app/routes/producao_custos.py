@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.erros import RegraNegocioError
+from app.routes._producao_custos_matriz import matriz_router
 from app.services.custos_config import (
     CanalEntrada,
     FormatoEntrada,
@@ -31,6 +32,12 @@ from app.services.custos_config import (
     salvar_formato,
     salvar_itens_kit,
 )
+from app.services.custos_matriz import (
+    comparar_snapshots,
+    listar_historico_precos,
+    listar_snapshots,
+    montar_matriz_bom,
+)
 from app.services.custos_producao import (
     calcular_painel_formatos,
     calcular_rentabilidade_fragrancias,
@@ -40,6 +47,7 @@ from app.util.dinheiro import para_centavos
 from app.web import adicionar_hx_trigger, fechar_modal, fechar_offcanvas, render, toast
 
 router = APIRouter(prefix="/producao/custos", tags=["producao-custos"])
+router.include_router(matriz_router)
 
 
 def _f(raw: str | None, default: float = 0.0) -> float:
@@ -86,11 +94,15 @@ def pagina_custos(
     formato_id: str = Query(default=""),
     q: str = Query(default=""),
     colecao: str = Query(default=""),
-    ordenar: str = Query(default="margem_asc"),
+    ordenar: str = Query(default="nome"),
     incluir_inativos: str = Query(default=""),
+    snap_a: str = Query(default=""),
+    snap_b: str = Query(default=""),
+    tipo_hist: str = Query(default=""),
     db: Session = Depends(get_db),
 ) -> Response:
-    aba_ativa = aba if aba in ("formatos", "fragrancias", "config") else "formatos"
+    aba_norm = "matriz" if aba == "config" else aba
+    aba_ativa = aba_norm if aba_norm in ("formatos", "matriz", "fragrancias", "historico", "canais") else "formatos"
     ctx: dict[str, Any] = {
         "titulo_pagina": "Engenharia de Custos",
         "aba": aba_ativa,
@@ -102,6 +114,10 @@ def pagina_custos(
             db, genero=genero, canal_id=_opt_int(canal_id), incluir_inativos=(incluir_inativos == "1")
         )
         parcial = "producao/_custos_aba_formatos.html"
+    elif aba_ativa == "matriz":
+        ctx["matriz"] = montar_matriz_bom(db, genero=genero, q=q)
+        ctx["q"] = q
+        parcial = "producao/_custos_aba_matriz.html"
     elif aba_ativa == "fragrancias":
         ctx["rent"] = calcular_rentabilidade_fragrancias(
             db, formato_id=_opt_int(formato_id), canal_id=_opt_int(canal_id),
@@ -111,12 +127,22 @@ def pagina_custos(
         ctx["colecao"] = colecao
         ctx["ordenar"] = ordenar
         parcial = "producao/_custos_aba_fragrancias.html"
+    elif aba_ativa == "historico":
+        snaps = listar_snapshots(db)
+        ids_ok = {s.id for s in snaps}
+        sa_raw, sb_raw = _opt_int(snap_a), _opt_int(snap_b)
+        sa_id = sa_raw if sa_raw in ids_ok else (snaps[0].id if snaps else None)
+        sb_id = sb_raw if sb_raw in ids_ok else None
+        ctx["snapshots"] = snaps
+        ctx["snap_a_id"] = sa_id
+        ctx["snap_b_id"] = sb_id
+        ctx["comparacao"] = comparar_snapshots(db, sa_id, sb_id) if sa_id else None
+        ctx["historico"] = listar_historico_precos(db, entidade_tipo=tipo_hist.upper(), limite=120)
+        ctx["tipo_hist"] = tipo_hist.upper()
+        parcial = "producao/_custos_aba_historico.html"
     else:
         ctx["canais_todos"] = listar_canais(db, apenas_ativos=False)
-        ins_todos = listar_insumos_ativos(db)
-        ctx["insumos_base"] = [i for i in ins_todos if i.tipo in ("SOLVENTE", "ADITIVO_BASE", "ESSENCIA")]
-        ctx["insumos_emb"] = [i for i in ins_todos if i.tipo == "EMBALAGEM"]
-        parcial = "producao/_custos_aba_config.html"
+        parcial = "producao/_custos_aba_canais.html"
 
     return render(request, "producao/custos.html", ctx, parcial=parcial)
 
@@ -303,25 +329,17 @@ def salvar_essencia_custo_route(
     observacao: str = Form(default=""),
     db: Session = Depends(get_db),
 ) -> Response:
-    reg = salvar_custo_essencia_fragrancia(
-        db,
-        fragrancia_nome=fragrancia_nome,
-        valor_ref_cent=para_centavos(valor_ref),
-        modo_entrada=modo_entrada,
-        volume_ref_ml=_f(volume_ref_ml, 10.0),
-        observacao=observacao,
-    )
+    reg = salvar_custo_essencia_fragrancia(db, fragrancia_nome=fragrancia_nome, valor_ref_cent=para_centavos(valor_ref), modo_entrada=modo_entrada, volume_ref_ml=_f(volume_ref_ml, 10.0), observacao=observacao)
+    sincronizar_custos_produtos(db, usar_essencia_individual=True)
     resp = fechar_modal(mensagem=f"Custo da essência de {reg.fragrancia_nome} atualizado!")
     resp.headers["HX-Refresh"] = "true"
     return resp
 
 
 @router.post("/essencia/remover")
-def remover_essencia_custo_route(
-    fragrancia_nome: str = Form(...),
-    db: Session = Depends(get_db),
-) -> Response:
+def remover_essencia_custo_route(fragrancia_nome: str = Form(...), db: Session = Depends(get_db)) -> Response:
     remover_custo_essencia_fragrancia(db, fragrancia_nome)
+    sincronizar_custos_produtos(db, usar_essencia_individual=True)
     resp = fechar_modal(mensagem=f"{fragrancia_nome.upper()} voltou para o custo padrão de essência.")
     resp.headers["HX-Refresh"] = "true"
     return resp

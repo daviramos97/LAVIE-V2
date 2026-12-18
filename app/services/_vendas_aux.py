@@ -24,6 +24,7 @@ from app.models import (
     vw_situacao_venda,
 )
 from app.services._vendas_modelos import ItemCalculado, ItemVendaEntrada, TotaisVenda, VendaEntrada
+from app.services.estoque_ambar import movimentar_ambar_por_produto
 from app.services.parcelas import ParcelaItem, gerar_parcelas, status_pagamento_exibicao, validar_parcelas
 from app.util.datas import agora, formatar_pedido
 from app.util.texto import normalizar
@@ -205,6 +206,8 @@ def lancar_movimentos_itens(
                 observacao=observacao,
             )
         )
+        mot_a = "VENDA" if motivo == MotivoEstoque.VENDA else "ESTORNO"
+        movimentar_ambar_por_produto(db, it.produto_nome, sinal * it.quantidade, mot_a, venda_id=venda_id, observacao=observacao or "")
 
 
 def validar_bloqueio_comissao_edicao(
@@ -245,8 +248,14 @@ def ajustar_estoque_edicao(db: Session, venda: Venda, novos_itens: Sequence[Item
         delta = qtd_depois[pid] - qtd_antes[pid]
         if delta > 0:
             db.add(MovimentoEstoque(produto_id=pid, quantidade=-delta, motivo=MotivoEstoque.VENDA.value, venda_id=venda.id))
+            p_ref = db.get(Produto, pid)
+            if p_ref:
+                movimentar_ambar_por_produto(db, p_ref.nome, -delta, "VENDA", venda_id=venda.id)
         elif delta < 0:
             db.add(MovimentoEstoque(produto_id=pid, quantidade=-delta, motivo=MotivoEstoque.ESTORNO.value, venda_id=venda.id))
+            p_ref = db.get(Produto, pid)
+            if p_ref:
+                movimentar_ambar_por_produto(db, p_ref.nome, -delta, "ESTORNO", venda_id=venda.id)
 
 
 def substituir_itens_venda(
@@ -354,6 +363,7 @@ def persistir_itens_parcelas_criacao(
                 motivo=MotivoEstoque.VENDA.value, venda_id=venda_id,
             )
         )
+        movimentar_ambar_por_produto(db, prod.nome, -it.quantidade, "VENDA", venda_id=venda_id)
 
     total_n = len(parcelas_planejadas)
     for idx, parc in enumerate(parcelas_planejadas, start=1):

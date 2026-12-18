@@ -1,0 +1,90 @@
+<div class="modal-header">
+    <h5 class="modal-title fw-bold">{{ 'Editar insumo' if insumo else 'Novo insumo' }}</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+</div>
+<form hx-post="{{ ('/producao/insumos/' ~ insumo.id) if insumo else '/producao/insumos' }}" hx-swap="none"
+      x-data="{
+          tipo: '{{ insumo.tipo if insumo else 'QUIMICO_AROMATICO' }}',
+          un: '{{ insumo.unidade_estoque if insumo else 'ML' }}'
+      }">
+    <div class="modal-body">
+        <div class="row g-3">
+            <div class="col-md-8">
+                <label class="form-label small fw-medium">Nome *</label>
+                <input name="nome" class="form-control form-control-sm" value="{{ insumo.nome if insumo else '' }}" required placeholder="Ex.: Hedione, Iso E Super, Vidro 50ml">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-medium">Código <span class="text-muted fw-normal">(opcional)</span></label>
+                <input name="codigo" class="form-control form-control-sm text-uppercase" value="{{ insumo.codigo if insumo else '' }}" placeholder="Auto">
+            </div>
+
+            <div class="col-md-5">
+                <label class="form-label small fw-medium">Tipo</label>
+                <select name="tipo" x-model="tipo" class="form-select form-select-sm">
+                    {% for val, txt in opcoes_select(TipoInsumo) %}
+                        <option value="{{ val }}">{{ txt }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-medium">Unidade</label>
+                <select name="unidade_estoque" x-model="un" class="form-select form-select-sm">
+                    {% for val, txt in opcoes_select(UnidadeInsumo) %}
+                        <option value="{{ val }}">{{ txt }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4" x-show="tipo === 'EMBALAGEM'" x-cloak>
+                <label class="form-label small fw-medium">Grupo</label>
+                <select name="subgrupo" class="form-select form-select-sm">
+                    <option value="FRASCO" {{ 'selected' if insumo and insumo.subgrupo == 'FRASCO' else '' }}>Frasco &amp; Acabamento</option>
+                    <option value="EMBALAGEM" {{ 'selected' if not insumo or insumo.subgrupo != 'FRASCO' else '' }}>Embalagem Final</option>
+                </select>
+            </div>
+            <div class="col-md-4" x-show="tipo !== 'EMBALAGEM' && un === 'ML'">
+                <label class="form-label small fw-medium">Gotas por ml</label>
+                <input name="gotas_por_ml" type="number" step="any" min="1" class="form-control form-control-sm num" value="{{ ('%g' | format(insumo.gotas_por_ml)) if insumo else '25' }}">
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label small fw-medium">Preço (R$ / por quantidade)</label>
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text">R$</span>
+                    <input name="valor_ref" class="form-control num" value="{{ ref_val }}" placeholder="0,00">
+                    <span class="input-group-text">/</span>
+                    <input name="por_quantidade" type="number" step="any" min="0.001" class="form-control num" style="max-width: 82px;" value="{{ ref_qtd }}">
+                    <span class="input-group-text" x-text="un.toLowerCase()"></span>
+                </div>
+                <div class="form-text">Ex.: 40,00 / 100 ml ou 2,40 / 1 un.</div>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-medium">Estoque mínimo</label>
+                <input name="estoque_minimo" type="number" step="any" min="0" class="form-control form-control-sm num" value="{{ ('%g' | format(insumo.estoque_minimo)) if insumo else '0' }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-medium">Fornecedor</label>
+                <select name="fornecedor_id" class="form-select form-select-sm">
+                    <option value="">Opcional...</option>
+                    {% for f in fornecedores %}
+                        <option value="{{ f.id }}"{% if insumo and insumo.fornecedor_id == f.id %} selected{% endif %}>{{ f.nome }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-12">
+                <div class="form-check form-switch">
+                    <input id="chk-disp" name="disponivel" value="1" type="checkbox" class="form-check-input" {% if not insumo or insumo.disponivel %}checked{% endif %}>
+                    <label class="form-check-label small" for="chk-disp">Disponível hoje na bancada</label>
+                </div>
+            </div>
+            <div class="col-12">
+                <label class="form-label small fw-medium">Observações <span class="text-muted fw-normal">(opcional)</span></label>
+                <textarea name="observacoes" rows="2" class="form-control form-control-sm">{{ insumo.observacoes if (insumo and insumo.observacoes) else '' }}</textarea>
+            </div>
+        </div>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-lg me-1"></i>Salvar</button>
+    </div>
+</form>

@@ -210,6 +210,9 @@ def kpis_gerais(
 
     a_receber, a_pagar = _totais_pendentes_globais(db, ref.isoformat())
     est = resumo_estoque(db)
+    from app.services.estoque_ambar import resumo_ambar
+
+    amb = resumo_ambar(db)
     return {
         "regime": reg,
         "receitas_cent": rec,
@@ -238,6 +241,8 @@ def kpis_gerais(
             "alertas": est["produtos_estoque_baixo"],
             "negativos": est["produtos_negativos"],
             "valor_custo_cent": est["valor_custo_cent"],
+            "ambar_ml": amb["total_ml"],
+            "ambar_alertas": amb["abaixo_minimo"],
         },
     }
 
@@ -333,6 +338,10 @@ def carregar_dashboard(
         dados_aba = aba_despesas(db, d_ini, d_fim, prev_ini, prev_fim, data_ref=data_ref)
     elif aba_norm == "resultado":
         dados_aba = aba_resultado(db, d_ini, d_fim, regime_norm)
+    elif aba_norm == "estoque":
+        from app.services._dashboard_estoque import aba_estoque
+
+        dados_aba = aba_estoque(db)
     else:
         dados_aba = aba_vendas(db, d_ini, d_fim, prev_ini, prev_fim)
 

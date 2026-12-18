@@ -1,0 +1,130 @@
+{% if aba == 'KITS' %}
+<div class="row g-3">
+    {% for k in kits %}
+    <div class="col-12 col-lg-6">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="fw-bold">{{ k.kit.nome }}</span>
+                    <span class="badge text-bg-secondary ms-2">{{ '%g' | format(k.kit.volume_ml) }} ml</span>
+                </div>
+                <span class="fw-bold texto-vinho num">{{ k.custo_total_cent | brl }}</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead>
+                        <tr>
+                            <th>Item do kit</th>
+                            <th class="num">Qtd</th>
+                            <th class="num">Custo</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for it in k.itens %}
+                        <tr>
+                            <td>{{ it.insumo.nome }}</td>
+                            <td class="num">{{ '%g' | format(it.item.quantidade) }} {{ it.insumo.unidade_estoque | lower }}</td>
+                            <td class="num">{{ it.custo_cent | brl }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card mb-3">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Código / Insumo</th>
+                    <th>Tipo</th>
+                    <th class="num">Custo unit.</th>
+                    <th class="num">Saldo</th>
+                    <th class="text-end">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ins in insumos %}
+                {% set baixo = ins.estoque_minimo > 0 and ins.estoque_atual <= ins.estoque_minimo %}
+                <tr class="{% if not ins.disponivel %}opacity-75{% endif %}">
+                    <td>
+                        <div class="fw-semibold">
+                            <span class="text-muted small">[{{ ins.codigo }}]</span> {{ ins.nome }}
+                            {% if not ins.disponivel %}
+                                <span class="badge text-bg-secondary ms-1">Em breve</span>
+                            {% endif %}
+                        </div>
+                        {% if ins.observacoes %}
+                            <div class="small text-muted">{{ ins.observacoes }}</div>
+                        {% endif %}
+                    </td>
+                    <td class="small">
+                        {{ ins.tipo | rotulo }}
+                        {% if ins.tipo == 'EMBALAGEM' %}<div class="text-muted" style="font-size: 0.72rem;">{{ ins.subgrupo | rotulo }}</div>{% endif %}
+                    </td>
+                    <td class="num fw-medium">{{ ins.custo_por_mil_cent | custo_unit(ins.unidade_estoque) }}</td>
+                    <td class="num">
+                        <span class="fw-bold {{ 'text-danger' if baixo else '' }}">
+                            {{ '%.2f' | format(ins.estoque_atual) if ins.unidade_estoque != 'UN' else ('%g' | format(ins.estoque_atual)) }}
+                            {{ ins.unidade_estoque | lower }}
+                        </span>
+                        {% if ins.estoque_minimo > 0 %}
+                            <div class="small text-muted">mín {{ '%g' | format(ins.estoque_minimo) }}</div>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <button type="button"
+                                class="btn btn-outline-secondary btn-sm"
+                                title="Editar insumo"
+                                hx-get="/producao/insumos/{{ ins.id }}/editar"
+                                hx-target="#modal-conteudo">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="text-center text-muted py-4">Nenhum insumo encontrado.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if movimentos %}
+<div class="card">
+    <div class="card-header fw-semibold small text-uppercase text-muted">
+        <i class="bi bi-clock-history me-1"></i>Últimas movimentações de insumos
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0">
+            <thead>
+                <tr>
+                    <th>Data</th>
+                    <th>Insumo</th>
+                    <th>Motivo</th>
+                    <th class="num">Quantidade</th>
+                    <th>Observação</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in movimentos %}
+                <tr>
+                    <td class="small text-nowrap">{{ m.mov.criado_em | data_hora }}</td>
+                    <td class="small fw-medium">{{ m.insumo_nome }}</td>
+                    <td class="small">{{ m.mov.motivo | rotulo }}</td>
+                    <td class="num fw-semibold {{ 'text-success' if m.mov.quantidade > 0 else 'text-danger' }}">
+                        {{ '%+.2f' | format(m.mov.quantidade) }} {{ m.unidade | lower }}
+                    </td>
+                    <td class="small text-muted">{{ m.mov.observacao or '—' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endif %}

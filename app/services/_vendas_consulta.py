@@ -36,6 +36,7 @@ def normalizar_filtros_vendas(filtros: VendasFiltro | dict[str, Any] | None) -> 
     fim = str(filtros.get("fim") or "").strip()
     st_pgto = str(filtros.get("status_pagamento") or "TODOS").strip().upper() or "TODOS"
     st_ent = str(filtros.get("status_entrega") or "TODOS").strip().upper() or "TODOS"
+    st_prod = str(filtros.get("status_producao") or "TODOS").strip().upper() or "TODOS"
     canal = str(filtros.get("canal") or "TODOS").strip().upper() or "TODOS"
     vend_raw = filtros.get("vendedor_id")
     vendedor_id: int | None = None
@@ -51,6 +52,7 @@ def normalizar_filtros_vendas(filtros: VendasFiltro | dict[str, Any] | None) -> 
         fim=fim,
         status_pagamento=st_pgto,
         status_entrega=st_ent,
+        status_producao=st_prod,
         vendedor_id=vendedor_id,
         canal=canal,
     )
@@ -108,6 +110,10 @@ def _aplicar_filtros(stmt: Any, filtros: VendasFiltro, hoje_iso: str) -> Any:
     st_ent = (filtros.status_entrega or "TODOS").strip().upper()
     if st_ent in ("A_ENTREGAR", "ENTREGUE"):
         stmt = stmt.where(Venda.status_entrega == st_ent)
+
+    st_prod = (filtros.status_producao or "TODOS").strip().upper()
+    if st_prod in ("PRONTO", "A_PRODUZIR", "EM_PRODUCAO"):
+        stmt = stmt.where(Venda.status_producao == st_prod)
 
     if filtros.vendedor_id is not None:
         if filtros.vendedor_id == 0:
@@ -357,8 +363,14 @@ def obter_venda_detalhada(db: Session, venda_id: int) -> dict[str, Any]:
     }
 
 
-def obter_lista_producao(db: Session) -> dict[str, Any]:
-    """Consolida produtos e pedidos ativos ainda pendentes de entrega (A_ENTREGAR) para produção."""
+def obter_lista_producao(db: Session, somente_a_produzir: bool = False) -> dict[str, Any]:
+    """Consolida produtos e pedidos ativos pendentes (A_ENTREGAR ou apenas A_PRODUZIR)."""
+    conds = [
+        Venda.status == StatusVenda.ATIVA.value,
+        Venda.status_entrega == StatusEntrega.A_ENTREGAR.value,
+    ]
+    if somente_a_produzir:
+        conds.append(Venda.status_producao == "A_PRODUZIR")
     rows = db.execute(
         select(
             Venda.id.label("venda_id"),
@@ -377,10 +389,7 @@ def obter_lista_producao(db: Session) -> dict[str, Any]:
         .join(VendaItem, VendaItem.venda_id == Venda.id)
         .outerjoin(Cliente, Cliente.id == Venda.cliente_id)
         .outerjoin(Produto, Produto.id == VendaItem.produto_id)
-        .where(
-            Venda.status == StatusVenda.ATIVA.value,
-            Venda.status_entrega == StatusEntrega.A_ENTREGAR.value,
-        )
+        .where(*conds)
         .order_by(Venda.data_venda.asc(), Venda.numero.asc(), VendaItem.id.asc())
     ).all()
 

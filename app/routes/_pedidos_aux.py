@@ -33,6 +33,13 @@ OPCOES_STATUS_ENTREGA: list[tuple[str, str]] = [
     ("ENTREGUE", "Entregue"),
 ]
 
+OPCOES_STATUS_PRODUCAO: list[tuple[str, str]] = [
+    ("TODOS", "Produção: Todos"),
+    ("A_PRODUZIR", "A produzir"),
+    ("EM_PRODUCAO", "Em produção"),
+    ("PRONTO", "Pronto"),
+]
+
 OPCOES_CANAL: list[tuple[str, str]] = [
     ("TODOS", "Canal: Todos"),
     ("PRESENCIAL", "Presencial"),
@@ -62,6 +69,7 @@ def url_proxima_pagina(filtros: VendasFiltro, offset: int, total: int) -> str | 
         "fim": filtros.fim,
         "status_pagamento": filtros.status_pagamento if filtros.status_pagamento != "TODOS" else "",
         "status_entrega": filtros.status_entrega if filtros.status_entrega != "TODOS" else "",
+        "status_producao": filtros.status_producao if filtros.status_producao != "TODOS" else "",
         "vendedor_id": "" if filtros.vendedor_id is None else str(filtros.vendedor_id),
         "canal": filtros.canal if filtros.canal != "TODOS" else "",
         "offset": proximo,

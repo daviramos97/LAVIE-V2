@@ -1,0 +1,69 @@
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Fragrância / Inspiração</th>
+                    <th>Coleção</th>
+                    <th>Status Fórmula</th>
+                    <th class="num">Carga Arom.</th>
+                    <th class="num">Custo 50ml (Calc.)</th>
+                    <th class="num">Est. 50ml</th>
+                    <th class="text-end">Ação</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for f in fragrancias %}
+                <tr>
+                    <td>
+                        <div class="fw-bold texto-vinho">{{ f.fragrancia }}</div>
+                        {% if f.inspiracao %}
+                            <div class="small text-muted">Insp.: {{ f.inspiracao }}</div>
+                        {% endif %}
+                    </td>
+                    <td class="small">
+                        {% if f.colecao %}<span class="{{ classe_colecao(f.colecao, f.genero) }}">{{ f.colecao }}</span>{% endif %}
+                        <div class="text-muted mt-1" style="font-size: 0.72rem;">{{ f.genero | rotulo }}</div>
+                    </td>
+                    <td class="small">
+                        {% if f.formula %}
+                            <span class="badge text-bg-success">v{{ f.formula.versao }} ativa</span>
+                            <div class="text-muted" style="font-size: 0.72rem;">
+                                {{ f.formula.itens | length }} químico(s) · {{ f.formula.dias_maceracao }}d mac.
+                            </div>
+                        {% else %}
+                            <span class="badge text-bg-light border text-muted">Base padrão (50 ml)</span>
+                        {% endif %}
+                    </td>
+                    <td class="num small">
+                        {% if f.calc %}
+                            <span class="fw-semibold">{{ '%.1f' | format(f.calc.carga_aromatica_pct) }}%</span>
+                            <div class="text-muted" style="font-size: 0.72rem;">Álc: {{ '%.1f' | format(f.calc.alcool_ml) }} ml</div>
+                        {% else %}
+                            <span class="text-muted">20,0%</span>
+                        {% endif %}
+                    </td>
+                    <td class="num">
+                        {% if f.calc %}
+                            <div class="fw-semibold">{{ f.calc.custo_total_cent | brl }}</div>
+                            <div class="small text-muted">Líq {{ f.calc.custo_liquido_cent | brl }}</div>
+                        {% else %}
+                            <span class="small text-muted">ERP: {{ f.custo_50ml_cent | brl }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="num">
+                        <span class="fw-semibold {{ 'text-danger' if f.estoque_50ml <= 0 else '' }}">{{ f.estoque_50ml }}</span>
+                    </td>
+                    <td class="text-end">
+                        <a href="/producao/formulas/editor?fragrancia={{ f.fragrancia | urlencode }}" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-sliders me-1"></i>{{ 'Editar' if f.formula else 'Construir' }}
+                        </a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="text-center text-muted py-4">Nenhuma fragrância encontrada.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>

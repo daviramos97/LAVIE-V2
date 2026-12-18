@@ -74,6 +74,56 @@ class MotivoEstoque(StrEnum):
     ESTORNO = "ESTORNO"
 
 
+class StatusProducaoPedido(StrEnum):
+    PRONTO = "PRONTO"
+    A_PRODUZIR = "A_PRODUZIR"
+    EM_PRODUCAO = "EM_PRODUCAO"
+
+
+class TipoInsumo(StrEnum):
+    SOLVENTE = "SOLVENTE"
+    ADITIVO_BASE = "ADITIVO_BASE"
+    QUIMICO_AROMATICO = "QUIMICO_AROMATICO"
+    OLEO_ESSENCIAL = "OLEO_ESSENCIAL"
+    ESSENCIA = "ESSENCIA"
+    EMBALAGEM = "EMBALAGEM"
+
+
+class SubgrupoInsumo(StrEnum):
+    LIQUIDO = "LIQUIDO"
+    FRASCO = "FRASCO"
+    EMBALAGEM = "EMBALAGEM"
+
+
+class UnidadeInsumo(StrEnum):
+    ML = "ML"
+    G = "G"
+    UN = "UN"
+
+
+class UnidadeMedidaFormula(StrEnum):
+    ML = "ML"
+    G = "G"
+    GOTAS = "GOTAS"
+
+
+class MotivoMovInsumo(StrEnum):
+    SALDO_INICIAL = "SALDO_INICIAL"
+    COMPRA = "COMPRA"
+    ENTRADA = "ENTRADA"
+    CONSUMO_LOTE = "CONSUMO_LOTE"
+    DILUICAO = "DILUICAO"
+    AJUSTE = "AJUSTE"
+    ESTORNO_LOTE = "ESTORNO_LOTE"
+
+
+class StatusLote(StrEnum):
+    RASCUNHO = "RASCUNHO"
+    EM_MACERACAO = "EM_MACERACAO"
+    CONCLUIDO = "CONCLUIDO"
+    CANCELADO = "CANCELADO"
+
+
 ROTULOS: dict[type[StrEnum], dict[StrEnum, str]] = {
     Genero: {
         Genero.FEMININO: "Feminino",
@@ -133,6 +183,49 @@ ROTULOS: dict[type[StrEnum], dict[StrEnum, str]] = {
         MotivoEstoque.AJUSTE: "Ajuste",
         MotivoEstoque.VENDA: "Venda",
         MotivoEstoque.ESTORNO: "Estorno",
+    },
+    StatusProducaoPedido: {
+        StatusProducaoPedido.PRONTO: "Pronto",
+        StatusProducaoPedido.A_PRODUZIR: "A produzir",
+        StatusProducaoPedido.EM_PRODUCAO: "Em produção",
+    },
+    TipoInsumo: {
+        TipoInsumo.SOLVENTE: "Solvente",
+        TipoInsumo.ADITIVO_BASE: "Aditivo de base",
+        TipoInsumo.QUIMICO_AROMATICO: "Químico aromático",
+        TipoInsumo.OLEO_ESSENCIAL: "Óleo essencial",
+        TipoInsumo.ESSENCIA: "Essência",
+        TipoInsumo.EMBALAGEM: "Embalagem / Frasco",
+    },
+    SubgrupoInsumo: {
+        SubgrupoInsumo.LIQUIDO: "Líquido / Formulação",
+        SubgrupoInsumo.FRASCO: "Frasco & Acabamento",
+        SubgrupoInsumo.EMBALAGEM: "Embalagem Final",
+    },
+    UnidadeInsumo: {
+        UnidadeInsumo.ML: "ml",
+        UnidadeInsumo.G: "g",
+        UnidadeInsumo.UN: "un",
+    },
+    UnidadeMedidaFormula: {
+        UnidadeMedidaFormula.ML: "ml",
+        UnidadeMedidaFormula.G: "g",
+        UnidadeMedidaFormula.GOTAS: "gotas",
+    },
+    MotivoMovInsumo: {
+        MotivoMovInsumo.SALDO_INICIAL: "Saldo inicial",
+        MotivoMovInsumo.COMPRA: "Compra",
+        MotivoMovInsumo.ENTRADA: "Entrada",
+        MotivoMovInsumo.CONSUMO_LOTE: "Consumo em lote",
+        MotivoMovInsumo.DILUICAO: "Diluição",
+        MotivoMovInsumo.AJUSTE: "Ajuste",
+        MotivoMovInsumo.ESTORNO_LOTE: "Estorno de lote",
+    },
+    StatusLote: {
+        StatusLote.RASCUNHO: "Rascunho",
+        StatusLote.EM_MACERACAO: "Em maceração",
+        StatusLote.CONCLUIDO: "Concluído",
+        StatusLote.CANCELADO: "Cancelado",
     },
 }
 

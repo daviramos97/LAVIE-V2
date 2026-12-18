@@ -12,6 +12,7 @@ from app.models import Produto
 from app.models_producao import (
     CanalVendaCusto,
     FormatoFrasco,
+    Formula,
     Insumo,
     KitEmbalagem,
 )
@@ -221,7 +222,7 @@ def calcular_rentabilidade_fragrancias(
     canal_id: int | None = None,
     q: str = "",
     colecao: str = "",
-    ordenar: str = "margem_asc",
+    ordenar: str = "nome",
 ) -> dict[str, Any]:
     """Calcula custo real e margem de cada fragrância com seu próprio custo de essência."""
     formatos = listar_formatos(db, apenas_ativos=True)
@@ -241,6 +242,10 @@ def calcular_rentabilidade_fragrancias(
     enh_pm = _custo_medio_enhancer_por_mil(ins_lista)
     ess_padrao_pm = base_ins["essencia"].custo_por_mil_cent if base_ins["essencia"] else 280000
     ess_map = mapa_custos_essencia(db)
+    formulas_ativas = {
+        f.fragrancia_nome.upper(): f
+        for f in db.execute(select(Formula).where(Formula.ativa == 1)).scalars()
+    }
 
     prods = list(db.execute(select(Produto).where(Produto.ativo == 1).order_by(func.norm(Produto.nome))).scalars())
     agrupado: dict[str, dict[str, Any]] = {}
@@ -279,6 +284,7 @@ def calcular_rentabilidade_fragrancias(
                 "colecao": ent["colecao"],
                 "genero": ent["genero"],
                 "inspiracao": ent["inspiracao"],
+                "tem_formula": base in formulas_ativas,
                 "ess_personalizada": reg_ess is not None,
                 "ess_por_10ml_cent": int(round(ess_pm / 100.0)),
                 "ess_por_mil_cent": ess_pm,
@@ -298,7 +304,7 @@ def calcular_rentabilidade_fragrancias(
         "custo_asc": lambda x: (x["custo_total_cent"], x["fragrancia"]),
         "nome": lambda x: x["fragrancia"],
     }
-    linhas.sort(key=chaves_ord.get(ordenar, chaves_ord["margem_asc"]))
+    linhas.sort(key=chaves_ord.get(ordenar, chaves_ord["nome"]))
     colecoes = sorted({e["colecao"] for e in agrupado.values() if e["colecao"]})
     media_margem = round(sum(x["margem_pct"] for x in linhas) / len(linhas), 1) if linhas else 0.0
     qtd_custom = sum(1 for x in linhas if x["ess_personalizada"])

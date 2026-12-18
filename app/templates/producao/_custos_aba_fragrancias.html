@@ -53,11 +53,11 @@
             </div>
             <div class="col-6 col-md-2">
                 <select name="ordenar" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="nome" {{ 'selected' if ordenar == 'nome' else '' }}>A → Z</option>
                     <option value="margem_asc" {{ 'selected' if ordenar == 'margem_asc' else '' }}>Menor margem</option>
                     <option value="margem_desc" {{ 'selected' if ordenar == 'margem_desc' else '' }}>Maior margem</option>
                     <option value="custo_desc" {{ 'selected' if ordenar == 'custo_desc' else '' }}>Maior custo</option>
                     <option value="custo_asc" {{ 'selected' if ordenar == 'custo_asc' else '' }}>Menor custo</option>
-                    <option value="nome" {{ 'selected' if ordenar == 'nome' else '' }}>A → Z</option>
                 </select>
             </div>
         </div>
@@ -75,6 +75,7 @@
                     <th class="num">Preço</th>
                     <th class="num">Lucro líq.</th>
                     <th class="num">Margem</th>
+                    <th style="width: 48px;"></th>
                 </tr>
             </thead>
             <tbody>
@@ -107,9 +108,15 @@
                             {{ '%.1f' | format(ln.margem_pct) }}%
                         </span>
                     </td>
+                    <td class="text-end">
+                        <a href="/producao/formulas/editor?fragrancia={{ ln.fragrancia | urlencode }}"
+                           class="btn btn-sm btn-link text-muted p-1" title="Abrir fórmula">
+                            <i class="bi bi-eyedropper"></i>
+                        </a>
+                    </td>
                 </tr>
                 {% else %}
-                <tr><td colspan="6" class="text-center text-muted py-4">Nenhuma fragrância encontrada para este filtro.</td></tr>
+                <tr><td colspan="7" class="text-center text-muted py-4">Nenhuma fragrância encontrada para este filtro.</td></tr>
                 {% endfor %}
             </tbody>
         </table>

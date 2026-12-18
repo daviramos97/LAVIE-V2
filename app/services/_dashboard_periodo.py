@@ -33,6 +33,7 @@ ABAS_DASHBOARD: tuple[tuple[str, str], ...] = (
     ("vendas", "Vendas"),
     ("despesas", "Despesas"),
     ("resultado", "Resultado"),
+    ("estoque", "Estoque"),
 )
 _ABAS_VALIDAS = frozenset(chave for chave, _ in ABAS_DASHBOARD)
 

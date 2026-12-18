@@ -1,0 +1,163 @@
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3">
+        <div class="card h-100 border-start border-4 border-primary">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small text-uppercase fw-semibold">Total em estoque</div>
+                <div class="fs-5 fw-bold num">{{ '%g' | format(resumo_ambar.total_ml) }} ml</div>
+                <div class="small text-muted">{{ resumo_ambar.com_saldo }} com saldo</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card h-100 border-start border-4 border-secondary">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small text-uppercase fw-semibold">Itens</div>
+                <div class="fs-5 fw-bold num">{{ resumo_ambar.total_fragrancias }}</div>
+                <div class="small text-muted">Fragrâncias e hidratante</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card h-100 border-start border-4 border-warning">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small text-uppercase fw-semibold">Abaixo do mínimo</div>
+                <div class="fs-5 fw-bold num text-warning-emphasis">{{ resumo_ambar.abaixo_minimo }}</div>
+                <div class="small text-muted">Precisa produzir</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card h-100 border-start border-4 border-danger">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small text-uppercase fw-semibold">Zerados</div>
+                <div class="fs-5 fw-bold num text-danger">{{ resumo_ambar.zerados }}</div>
+                <div class="small text-muted">0 ml ou negativo</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body py-2 px-3">
+        <form class="row g-2 align-items-center"
+              hx-get="/estoque"
+              hx-target="#conteudo-ambar"
+              hx-trigger="submit, input changed delay:250ms from:find input[type='search']">
+            <input type="hidden" name="filtro" value="{{ filtro }}">
+            <div class="col-12 col-md-4">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                    <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Buscar fragrância, hidratante ou inspiração...">
+                </div>
+            </div>
+            <div class="col-12 col-md-8 d-flex flex-wrap gap-1 justify-content-md-end">
+                {% for cod, rot in [('TODOS','Todos'),('COM_SALDO','Com saldo'),('BAIXO','Abaixo do mínimo'),('ZERADOS','Zerados')] %}
+                    <a href="/estoque?filtro={{ cod }}{% if q %}&q={{ q | urlencode }}{% endif %}"
+                       class="btn btn-sm {{ 'btn-primary' if filtro == cod else 'btn-outline-secondary' }}">{{ rot }}</a>
+                {% endfor %}
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card overflow-hidden mb-3">
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Item</th>
+                    <th>Coleção</th>
+                    <th class="num" style="width: 140px;">Saldo atual</th>
+                    <th class="num" style="width: 120px;">Mínimo</th>
+                    <th class="text-end" style="width: 110px;"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ln in ambares %}
+                {% set a = ln.ambar %}
+                {% set baixo = a.minimo_ml > 0 and a.saldo_ml <= a.minimo_ml %}
+                <tr>
+                    <td>
+                        <div class="fw-semibold small">{{ a.fragrancia_nome }}</div>
+                        {% if ln.inspiracao %}<div class="text-muted" style="font-size: 0.72rem;">{{ ln.inspiracao }}</div>{% endif %}
+                    </td>
+                    <td>
+                        {% if ln.colecao %}
+                            <span class="{{ classe_colecao(ln.colecao, ln.genero) }}">{{ ln.colecao }}</span>
+                        {% else %}
+                            <span class="text-muted small">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="num">
+                        <span class="fw-bold {{ 'text-danger' if a.saldo_ml < 0 else ('text-warning-emphasis' if baixo else 'text-body') }}">
+                            {{ '%g' | format(a.saldo_ml) }} ml
+                        </span>
+                    </td>
+                    <td class="num small text-muted">{{ '%g' | format(a.minimo_ml) }} ml</td>
+                    <td class="text-end">
+                        <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2"
+                                title="Lançar entrada em {{ a.fragrancia_nome }}"
+                                hx-get="/estoque/ambar/entrada?ambar_id={{ a.id }}"
+                                hx-target="#modal-conteudo">
+                            <i class="bi bi-plus-lg"></i>
+                        </button>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="text-center text-muted py-4">Nenhum item encontrado.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if movimentos %}
+{% set rot_mot = {'SALDO_INICIAL':'Saldo inicial','ENTRADA':'Entrada','VENDA':'Venda','ESTORNO':'Estorno','PRODUCAO':'Produção','AJUSTE':'Ajuste'} %}
+<div class="card overflow-hidden">
+    <div class="card-header bg-transparent fw-semibold small text-uppercase text-muted py-2">
+        <i class="bi bi-clock-history me-1"></i>Últimas movimentações (ml)
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0 small">
+            <thead>
+                <tr>
+                    <th>Data</th>
+                    <th>Item</th>
+                    <th>Motivo</th>
+                    <th class="num">Quantidade</th>
+                    <th>Observação</th>
+                    <th style="width: 44px;"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in movimentos %}
+                <tr>
+                    <td class="text-muted text-nowrap">{{ m.mov.criado_em | data_hora }}</td>
+                    <td class="fw-medium">{{ m.nome }}</td>
+                    <td>
+                        <span class="badge text-bg-light border">{{ rot_mot.get(m.mov.motivo, m.mov.motivo) }}</span>
+                        {% if m.venda_numero %}<span class="text-muted ms-1">{{ m.venda_numero | pedido }}</span>{% endif %}
+                    </td>
+                    <td class="num fw-semibold {{ 'text-success' if m.mov.quantidade_ml > 0 else 'text-danger' }}">
+                        {{ '%+g' | format(m.mov.quantidade_ml) }} ml
+                    </td>
+                    <td class="text-muted">{{ m.mov.observacao or '—' }}</td>
+                    <td class="text-end">
+                        {% if m.pode_excluir %}
+                        <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" title="Excluir movimentação"
+                                data-confirmar-titulo="Excluir movimentação?"
+                                data-confirmar-texto="O saldo de {{ m.nome }} será estornado automaticamente."
+                                data-confirmar-botao="Excluir"
+                                data-confirmar-url="/estoque/ambar/movimento/{{ m.mov.id }}/excluir"
+                                data-confirmar-metodo="POST">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}

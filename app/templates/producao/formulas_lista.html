@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% from "_macros.html" import barra_filtros %}
+
+{% block titulo %}Construtor de Fórmulas — La Vie en Parfum{% endblock %}
+{% block titulo_pagina %}Construtor de Fórmulas{% endblock %}
+
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+        <h2 class="h4 fw-bold mb-0 texto-vinho">
+            <i class="bi bi-eyedropper me-2"></i>Construtor de Fórmulas (Base 50 ml)
+        </h2>
+        <p class="text-muted small mb-0">
+            Configure cada fragrância em 1 unidade de 50 ml ({{ total_configuradas }}/{{ total_fragrancias }} com fórmula personalizada; demais usam a base padrão).
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-template-lote">
+            <i class="bi bi-magic me-1"></i>Aplicar template em coleção
+        </button>
+        <a href="/producao/lotes/novo" class="btn btn-primary btn-sm">
+            <i class="bi bi-clipboard2-plus me-1"></i>Gerar lote de produção
+        </a>
+    </div>
+</div>
+
+{% call barra_filtros('/producao/formulas', '#formulas-tabela', busca=q, placeholder='Buscar por fragrância, inspiração ou coleção...') %}
+    <div class="col-6 col-md-3">
+        <label class="form-label small text-muted mb-1" for="filtro-colecao">Coleção</label>
+        <select id="filtro-colecao" name="colecao" class="form-select form-select-sm">
+            <option value="">Todas as coleções</option>
+            {% for col in colecoes %}
+                <option value="{{ col }}"{% if colecao == col %} selected{% endif %}>{{ col }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-6 col-md-3">
+        <label class="form-label small text-muted mb-1" for="filtro-genero">Gênero</label>
+        <select id="filtro-genero" name="genero" class="form-select form-select-sm">
+            <option value="">Todos</option>
+            <option value="MASCULINO"{% if genero == 'MASCULINO' %} selected{% endif %}>Masculino</option>
+            <option value="FEMININO"{% if genero == 'FEMININO' %} selected{% endif %}>Feminino</option>
+        </select>
+    </div>
+{% endcall %}
+
+<div id="formulas-tabela">
+    {% include "producao/_formulas_tabela.html" %}
+</div>
+
+<div class="modal fade" id="modal-template-lote" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold"><i class="bi bi-magic me-2 texto-vinho"></i>Aplicar Template em Lote</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <form hx-post="/producao/formulas/aplicar-template" hx-swap="none" onsubmit="bootstrap.Modal.getInstance(document.getElementById('modal-template-lote')).hide()">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-medium">Template *</label>
+                        <select name="template_id" class="form-select form-select-sm" required>
+                            {% for t in templates %}
+                                <option value="{{ t.id }}">{{ t.nome }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-medium">Filtrar Coleção</label>
+                            <select name="colecao" class="form-select form-select-sm">
+                                <option value="">Todas</option>
+                                {% for col in colecoes %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-medium">Filtrar Gênero</label>
+                            <select name="genero" class="form-select form-select-sm">
+                                <option value="">Todos</option>
+                                <option value="MASCULINO">Masculino</option>
+                                <option value="FEMININO">Feminino</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input id="chk-sem-form" name="apenas_sem_formula" value="1" type="checkbox" class="form-check-input" checked>
+                        <label class="form-check-label small" for="chk-sem-form">Aplicar apenas nas fragrâncias que ainda não têm fórmula (preserva customizações)</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-lg me-1"></i>Aplicar template</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

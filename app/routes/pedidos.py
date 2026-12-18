@@ -11,7 +11,7 @@ from app.enums import StatusEntrega, StatusVenda
 from app.erros import RegraNegocioError
 from app.routes._pdv_parse import ler_payload_pdv, mensagem_erro_validacao, montar_venda_edicao_entrada
 from app.routes._pedidos_aux import (
-    OPCOES_CANAL, OPCOES_STATUS_ENTREGA, OPCOES_STATUS_PAGAMENTO,
+    OPCOES_CANAL, OPCOES_STATUS_ENTREGA, OPCOES_STATUS_PAGAMENTO, OPCOES_STATUS_PRODUCAO,
     calcular_taxa_do_form, contexto_detalhe_inicial, erro_json_htmx, listar_vendedores_filtro,
     montar_contexto_canal_taxa, montar_contexto_edicao, parse_vendedor_filtro,
     render_detalhe_com_linha, url_proxima_pagina,
@@ -39,6 +39,7 @@ def _filtros_da_query(
     status_entrega: str,
     vendedor_id: str,
     canal: str = "TODOS",
+    status_producao: str = "TODOS",
 ) -> VendasFiltro:
     termo = (q or busca or "").strip()
     return VendasFiltro(
@@ -47,6 +48,7 @@ def _filtros_da_query(
         fim=(fim or "").strip(),
         status_pagamento=(status_pagamento or "TODOS").strip().upper() or "TODOS",
         status_entrega=(status_entrega or "TODOS").strip().upper() or "TODOS",
+        status_producao=(status_producao or "TODOS").strip().upper() or "TODOS",
         vendedor_id=parse_vendedor_filtro(vendedor_id),
         canal=(canal or "TODOS").strip().upper() or "TODOS",
     )
@@ -71,12 +73,13 @@ def listar_pedidos(
     fim: str = Query(default=""),
     status_pagamento: str = Query(default="TODOS"),
     status_entrega: str = Query(default="TODOS"),
+    status_producao: str = Query(default="TODOS"),
     vendedor_id: str = Query(default=""),
     canal: str = Query(default="TODOS"),
     selecionado: str = Query(default=""),
     db: Session = Depends(get_db),
 ) -> Response:
-    filtros = _filtros_da_query(q, busca, inicio, fim, status_pagamento, status_entrega, vendedor_id, canal)
+    filtros = _filtros_da_query(q, busca, inicio, fim, status_pagamento, status_entrega, vendedor_id, canal, status_producao)
     itens, resumo = listar_vendas(db, filtros, offset=0, limite=LIMITE_PADRAO)
     ctx_det = {"selecionado_id": parse_vendedor_filtro(selecionado)} if request.headers.get("HX-Request") == "true" else contexto_detalhe_inicial(db, itens, selecionado)
     return render(
@@ -90,6 +93,7 @@ def listar_pedidos(
             "vendedores": listar_vendedores_filtro(db),
             "opcoes_pagamento": OPCOES_STATUS_PAGAMENTO,
             "opcoes_entrega": OPCOES_STATUS_ENTREGA,
+            "opcoes_producao": OPCOES_STATUS_PRODUCAO,
             "opcoes_canal": OPCOES_CANAL,
             "url_proxima": url_proxima_pagina(filtros, 0, resumo.total_pedidos),
             **ctx_det,
@@ -107,12 +111,13 @@ def linhas_pedidos(
     fim: str = Query(default=""),
     status_pagamento: str = Query(default="TODOS"),
     status_entrega: str = Query(default="TODOS"),
+    status_producao: str = Query(default="TODOS"),
     vendedor_id: str = Query(default=""),
     canal: str = Query(default="TODOS"),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
 ) -> Response:
-    filtros = _filtros_da_query(q, busca, inicio, fim, status_pagamento, status_entrega, vendedor_id, canal)
+    filtros = _filtros_da_query(q, busca, inicio, fim, status_pagamento, status_entrega, vendedor_id, canal, status_producao)
     itens, resumo = listar_vendas(db, filtros, offset=offset, limite=LIMITE_PADRAO)
     return render(
         request,
@@ -125,16 +130,10 @@ def linhas_pedidos(
 
 
 @router.get("/lista-producao")
-def lista_producao(request: Request, db: Session = Depends(get_db)) -> Response:
-    """Página HTML limpa para impressão da Lista de Produção (pedidos ativos ainda não entregues)."""
-    dados = obter_lista_producao(db)
-    return render(
-        request,
-        "pedidos/lista_producao.html",
-        {
-            "dados": dados,
-        },
-    )
+def lista_producao(request: Request, somente_a_produzir: int = Query(default=0), db: Session = Depends(get_db)) -> Response:
+    """Página HTML limpa para impressão da Lista de Produção (A entregar ou só A produzir)."""
+    dados = obter_lista_producao(db, somente_a_produzir=bool(somente_a_produzir))
+    return render(request, "pedidos/lista_producao.html", {"dados": dados})
 
 
 @router.get("/{venda_id}/recibo")

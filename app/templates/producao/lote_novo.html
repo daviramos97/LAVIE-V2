@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+
+{% block titulo %}Novo Lote de Produção — La Vie en Parfum{% endblock %}
+{% block titulo_pagina %}Novo Lote de Produção{% endblock %}
+
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+        <a href="/producao/lotes" class="small text-decoration-none text-muted">
+            <i class="bi bi-arrow-left me-1"></i>Voltar aos Lotes
+        </a>
+        <h2 class="h4 fw-bold mb-0 texto-vinho mt-1">
+            <i class="bi bi-clipboard2-plus me-2"></i>Montar Lote de Produção
+        </h2>
+        <p class="text-muted small mb-0">
+            Lotes são independentes de vendas — os botões ao lado são apenas atalhos opcionais.
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="/producao/lotes/novo?origem=a_produzir" class="btn btn-sm {{ 'btn-primary' if origem == 'a_produzir' else 'btn-outline-primary' }}">
+            <i class="bi bi-lightning-charge me-1"></i>Importar "A produzir"
+        </a>
+        <a href="/producao/lotes/novo?origem=estoque_baixo" class="btn btn-sm {{ 'btn-secondary' if origem == 'estoque_baixo' else 'btn-outline-secondary' }}">
+            <i class="bi bi-box-arrow-in-down me-1"></i>Repor estoque baixo
+        </a>
+    </div>
+</div>
+
+{% if aviso_origem %}
+<div class="alert alert-info alert-dismissible fade show py-2 px-3 small mb-3 d-flex align-items-center gap-2" role="alert">
+    <i class="bi bi-info-circle-fill"></i>
+    <span>{{ aviso_origem }}</span>
+    <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Fechar"></button>
+</div>
+{% endif %}
+
+<form method="post" action="/producao/lotes"
+      @submit.prevent
+      x-data="{
+          produtos: {{ produtos_json }},
+          itens: {{ iniciais_json }}.map(x => ({ ...x, incluir_embalagem: true })),
+          busca: '',
+          acAberto: false,
+          acIdx: 0,
+          filtrados() {
+              const q = (this.busca || '').trim().toLowerCase();
+              if (!q) return this.produtos.slice(0, 14);
+              return this.produtos.filter(p =>
+                  (p.nome + ' ' + p.codigo + ' ' + p.inspiracao + ' ' + p.colecao).toLowerCase().includes(q)
+              ).slice(0, 20);
+          },
+          mover(d) {
+              const lst = this.filtrados();
+              if (!lst.length) return;
+              this.acAberto = true;
+              this.acIdx = (this.acIdx + d + lst.length) % lst.length;
+          },
+          adicionar(p) {
+              if (!p) return;
+              const ex = this.itens.find(i => String(i.produto_id) === String(p.id));
+              if (ex) { ex.quantidade = (parseInt(ex.quantidade) || 0) + 1; }
+              else {
+                  this.itens.push({
+                      produto_id: p.id, codigo: p.codigo, nome: p.nome,
+                      fragrancia: p.fragrancia, volume_ml: p.volume_ml,
+                      genero: p.genero, colecao: p.colecao || '', classe_col: p.classe_col || '',
+                      quantidade: 1, incluir_embalagem: true
+                  });
+              }
+              this.busca = '';
+              this.acAberto = false;
+              this.acIdx = 0;
+              this.$nextTick(() => this.$refs.inputBusca && this.$refs.inputBusca.focus());
+          },
+          confirmar() {
+              const lst = this.filtrados();
+              if (this.acAberto && lst[this.acIdx]) this.adicionar(lst[this.acIdx]);
+          },
+          remover(i) { this.itens.splice(i, 1); },
+          totalUn() { return this.itens.reduce((a, x) => a + (parseInt(x.quantidade) || 0), 0); },
+          totalMl() { return this.itens.reduce((a, x) => a + ((parseInt(x.quantidade) || 0) * (parseFloat(x.volume_ml) || 0)), 0); }
+      }">
+    <input type="hidden" name="itens_json" :value="JSON.stringify(itens)">
+
+    <div class="row g-3">
+        <div class="col-12 col-lg-8">
+            <div class="card mb-3">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span class="fw-bold small text-uppercase text-muted">1. Adicionar perfumes ao lote</span>
+                    <span class="small text-muted d-none d-sm-inline"><kbd>↑↓</kbd> + <kbd>Enter</kbd> incluir (qtd padrão: 1)</span>
+                </div>
+                <div class="card-body">
+                    <!-- Barra única de busca com autocomplete (padrão PDV) -->
+                    <div class="lavie-ac-wrapper mb-3" @click.outside="acAberto = false">
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-search"></i></span>
+                            <input type="text"
+                                   x-ref="inputBusca"
+                                   class="form-control"
+                                   placeholder="Digite código, nome do perfume, inspiração ou coleção..."
+                                   autocomplete="off"
+                                   x-model="busca"
+                                   @click="acAberto = true; acIdx = 0"
+                                   @input="acAberto = true; acIdx = 0"
+                                   @keydown.arrow-down.prevent="mover(1)"
+                                   @keydown.arrow-up.prevent="mover(-1)"
+                                   @keydown.enter.prevent.stop="confirmar()"
+                                   @keydown.escape.prevent="acAberto = false; busca = ''">
+                            <button type="button" class="btn btn-outline-secondary"
+                                    x-show="busca.length > 0" @click="busca = ''; acAberto = false">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </div>
+                        <ul class="lavie-ac-dropdown" x-show="acAberto" x-cloak role="listbox">
+                            <template x-if="filtrados().length === 0">
+                                <li class="px-3 py-2 text-muted small">Nenhum perfume encontrado.</li>
+                            </template>
+                            <template x-for="(p, i) in filtrados()" :key="p.id">
+                                <li>
+                                    <button type="button" class="lavie-ac-item" :class="{ ativo: i === acIdx }"
+                                            @mouseenter="acIdx = i" @click="adicionar(p)">
+                                        <div class="text-truncate">
+                                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                                <span class="fw-semibold" x-text="p.nome"></span>
+                                                <span x-show="p.colecao" :class="p.classe_col" x-text="p.colecao"></span>
+                                            </div>
+                                            <div class="text-muted" style="font-size: 0.74rem;"
+                                                 x-text="'[' + p.codigo + ']' + (p.inspiracao ? ' · ' + p.inspiracao : '')"></div>
+                                        </div>
+                                        <span class="small num text-nowrap" :class="p.estoque <= 0 ? 'text-danger fw-semibold' : 'text-muted'"
+                                              x-text="'Est: ' + p.estoque"></span>
+                                    </button>
+                                </li>
+                            </template>
+                        </ul>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Perfume</th>
+                                    <th style="width: 90px;">Vol. (ml)</th>
+                                    <th style="width: 90px;">Frascos</th>
+                                    <th class="num" style="width: 90px;">Total ml</th>
+                                    <th style="width: 85px;">Kit Emb.</th>
+                                    <th style="width: 34px;"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="(it, idx) in itens" :key="idx">
+                                    <tr>
+                                        <td>
+                                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                                <span class="fw-semibold" x-text="it.nome || it.fragrancia"></span>
+                                                <span x-show="it.colecao" :class="it.classe_col" x-text="it.colecao"></span>
+                                            </div>
+                                            <div class="small text-muted" x-text="(it.codigo ? '[' + it.codigo + '] ' : '') + it.fragrancia"></div>
+                                        </td>
+                                        <td><input type="number" step="1" min="1" class="form-control form-control-sm num" x-model="it.volume_ml"></td>
+                                        <td><input type="number" min="1" class="form-control form-control-sm num" x-model="it.quantidade"></td>
+                                        <td class="num fw-semibold" x-text="((parseInt(it.quantidade)||0) * (parseFloat(it.volume_ml)||0)).toFixed(0) + ' ml'"></td>
+                                        <td>
+                                            <div class="form-check form-switch mb-0">
+                                                <input type="checkbox" class="form-check-input" x-model="it.incluir_embalagem">
+                                            </div>
+                                        </td>
+                                        <td><button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" @click="remover(idx)"><i class="bi bi-x"></i></button></td>
+                                    </tr>
+                                </template>
+                                <tr x-show="itens.length === 0">
+                                    <td colspan="6" class="text-center text-muted small py-4">
+                                        Nenhum perfume adicionado. Digite na barra acima e pressione <kbd>Enter</kbd> para incluir.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-4">
+            <div class="card">
+                <div class="card-header fw-bold small text-uppercase text-muted">2. Parâmetros do Lote</div>
+                <div class="card-body">
+                    <div class="mb-2">
+                        <label class="form-label small fw-medium">Data de produção</label>
+                        <input type="date" name="data_producao" value="{{ hoje }}" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-medium">Margem perda (%)</label>
+                            <input type="number" name="margem_perda_pct" value="0" step="0.5" min="0" max="25" class="form-control form-control-sm num">
+                            <div class="form-text">Ex.: 2% p/ seringa/béquer</div>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-medium">Maceração (dias)</label>
+                            <input type="number" name="dias_maceracao" placeholder="Auto (fórmula)" min="0" max="120" class="form-control form-control-sm num">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-medium">Observações da bancada</label>
+                        <textarea name="observacoes" rows="2" class="form-control form-control-sm" placeholder="Ex.: Reposição semanal de prateleira..."></textarea>
+                    </div>
+
+                    <div class="p-2 rounded border bg-body-tertiary mb-3 small">
+                        <div class="d-flex justify-content-between"><span>Perfumes:</span><strong x-text="itens.length"></strong></div>
+                        <div class="d-flex justify-content-between"><span>Total de frascos:</span><strong x-text="totalUn() + ' un.'"></strong></div>
+                        <div class="d-flex justify-content-between"><span>Volume líquido:</span><strong class="texto-vinho" x-text="totalMl().toFixed(0) + ' ml'"></strong></div>
+                    </div>
+
+                    <button type="button" class="btn btn-primary w-100" :disabled="itens.length === 0"
+                            @click="if (itens.length > 0) $el.closest('form').submit()">
+                        <i class="bi bi-check-lg me-1"></i>Gerar Lote &amp; Calcular Bancada
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+{% endblock %}

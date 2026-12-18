@@ -289,6 +289,9 @@ class Venda(Base):
     taxa_despesa_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("despesas.id", ondelete="SET NULL"), nullable=True
     )
+    status_producao: Mapped[str] = mapped_column(
+        Text, nullable=False, default="PRONTO", server_default=text("'PRONTO'")
+    )
 
     itens: Mapped[list[VendaItem]] = relationship(
         back_populates="venda", passive_deletes=True

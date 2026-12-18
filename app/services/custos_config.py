@@ -325,10 +325,13 @@ def salvar_custo_essencia_fragrancia(
     val = max(0, int(valor_ref_cent))
     custo_por_mil = int(round((val / vol) * 1000.0))
 
+    from app.services.custos_matriz import registrar_historico_preco
+
     with transacao(db):
         reg = db.execute(
             select(FragranciaCustoEssencia).where(func.upper(FragranciaCustoEssencia.fragrancia_nome) == nome)
         ).scalar_one_or_none()
+        anterior = int(reg.custo_por_mil_cent) if reg is not None else 0
         if reg is None:
             reg = FragranciaCustoEssencia(
                 fragrancia_nome=nome, custo_por_mil_cent=custo_por_mil,
@@ -343,6 +346,11 @@ def salvar_custo_essencia_fragrancia(
             reg.volume_ref_ml = round(vol, 3)
             reg.observacao = (observacao or "").strip() or None
             reg.atualizado_em = agora()
+        registrar_historico_preco(
+            db, entidade_tipo="ESSENCIA", referencia_nome=f"Essência {nome}",
+            unidade="ML", custo_anterior_mil_cent=anterior, custo_novo_mil_cent=custo_por_mil,
+            motivo=observacao,
+        )
         db.flush()
         rid = reg.id
     db.expire_all()

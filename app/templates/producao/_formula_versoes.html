@@ -1,0 +1,29 @@
+{% if versoes %}
+<div class="card">
+    <div class="card-header fw-bold small text-uppercase text-muted">
+        <i class="bi bi-clock-history me-1"></i>Histórico de versões ({{ versoes | length }})
+    </div>
+    <div class="list-group list-group-flush">
+        {% for v in versoes %}
+        <div class="list-group-item d-flex justify-content-between align-items-start gap-2">
+            <div class="small">
+                <span class="fw-bold">v{{ v.versao }}</span>
+                {% if v.ativa %}<span class="badge text-bg-success ms-1">Ativa</span>{% endif %}
+                <span class="text-muted ms-1">{{ v.criado_em | data }}</span>
+                {% if v.avaliacao %}<span class="ms-1 text-warning">{{ '★' * v.avaliacao }}</span>{% endif %}
+                <div class="text-muted">Ess {{ '%g' | format(v.essencia_ml) }}ml · PG {{ '%g' | format(v.propileno_ml) }}ml · Água {{ '%g' | format(v.agua_ml) }}ml · {{ v.itens | length }} químico(s)</div>
+                {% if v.notas_perfumista %}<div class="fst-italic mt-1">{{ v.notas_perfumista }}</div>{% endif %}
+            </div>
+            {% if not v.ativa %}
+            <button type="button" class="btn btn-outline-secondary btn-sm"
+                    data-confirmar-titulo="Restaurar versão v{{ v.versao }}?"
+                    data-confirmar-texto="A versão v{{ v.versao }} passará a ser a fórmula ativa de {{ fragrancia_nome }}."
+                    data-confirmar-botao="Restaurar"
+                    data-confirmar-url="/producao/formulas/{{ v.id }}/restaurar"
+                    data-confirmar-metodo="POST">Restaurar</button>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}

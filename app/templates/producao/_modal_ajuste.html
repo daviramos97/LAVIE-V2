@@ -1,0 +1,40 @@
+<div class="modal-header">
+    <h5 class="modal-title fw-bold"><i class="bi bi-sliders2 me-2 texto-vinho"></i>Ajuste / Saldo Inicial (sem financeiro)</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+</div>
+<form hx-post="/producao/insumos/ajuste" hx-swap="none">
+    <div class="modal-body">
+        <p class="small text-muted">Use para lançar o saldo físico inicial que você já tem na bancada ou corrigir perdas/quebras sem duplicar despesas no caixa.</p>
+        <div class="mb-3">
+            <label class="form-label small fw-medium">Insumo / Embalagem *</label>
+            <select name="insumo_id" class="form-select form-select-sm" required>
+                <option value="">Selecione...</option>
+                {% for ins in insumos %}
+                    <option value="{{ ins.id }}">[{{ ins.codigo }}] {{ ins.nome }} (saldo: {{ '%g' | format(ins.estoque_atual) }} {{ ins.unidade_estoque | lower }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="row g-2 mb-3">
+            <div class="col-md-6">
+                <label class="form-label small fw-medium">Quantidade (+ entra / - sai) *</label>
+                <input name="quantidade" class="form-control form-control-sm num" required placeholder="Ex.: 500 ou -10">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small fw-medium">Motivo</label>
+                <select name="motivo" class="form-select form-select-sm">
+                    <option value="SALDO_INICIAL">Saldo inicial (inventário)</option>
+                    <option value="ENTRADA">Entrada avulsa</option>
+                    <option value="AJUSTE">Ajuste / Perda</option>
+                </select>
+            </div>
+        </div>
+        <div class="mb-0">
+            <label class="form-label small fw-medium">Observação</label>
+            <input name="observacao" class="form-control form-control-sm" placeholder="Ex.: Contagem da bancada em 17/12">
+        </div>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-lg me-1"></i>Lançar ajuste</button>
+    </div>
+</form>
