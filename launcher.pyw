@@ -30,6 +30,7 @@ if str(RAIZ_PROJETO) not in sys.path:
 
 from app._launcher_dialogos import mostrar_alerta, perguntar_conflito, perguntar_trava_ativa
 from app.config import Settings, carregar_settings
+from app.services.atualizacao import consumir_flag_reinicio
 from app.sync import (
     StatusInicio,
     adquirir_trava,
@@ -383,6 +384,13 @@ def main() -> int:
                 liberar_trava(cfg.data_dir)
             except OSError:
                 logger.warning("Não foi possível liberar lavie.lock no encerramento do launcher.")
+        if consumir_flag_reinicio(cfg):
+            logger.info("Reiniciando launcher após atualização automática.")
+            subprocess.Popen(
+                [sys.executable, str(Path(__file__).resolve())],
+                cwd=str(RAIZ_PROJETO),
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
 
 
 if __name__ == "__main__":

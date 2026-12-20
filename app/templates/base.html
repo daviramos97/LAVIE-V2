@@ -108,6 +108,14 @@
                 </div>
 
                 <div class="d-flex align-items-center gap-2">
+                    <!-- Indicador discreto de atualização disponível (GitHub) -->
+                    <div id="indicador-atualizacao"
+                         class="d-inline-flex align-items-center"
+                         hx-get="/sistema/atualizacao/status"
+                         hx-trigger="load, every 900s"
+                         hx-swap="innerHTML"
+                         hx-disinherit="hx-indicator"></div>
+
                     <!-- Indicador de sincronização com o Google Drive (Parte 10) -->
                     <div id="indicador-sync"
                          class="d-inline-flex align-items-center"

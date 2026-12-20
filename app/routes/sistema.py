@@ -18,6 +18,11 @@ from starlette.background import BackgroundTask
 import app.config
 from app.db import get_db
 from app.routes._sistema_demo import demo_router
+from app.services.atualizacao import (
+    aplicar_atualizacao,
+    gravar_flag_reinicio,
+    obter_status_atualizacao,
+)
 from app.services.integridade import ler_logs_recentes, verificar_integridade
 from app.sync import EstadoSync, ler_metadados_sync
 from app.web import eh_htmx, render, toast
@@ -176,4 +181,86 @@ def encerrar_sistema(request: Request) -> JSONResponse:
     return JSONResponse(
         {"ok": True, "sync": resultado_sync},
         background=BackgroundTask(_solicitar_encerramento_servidor, request.app),
+    )
+
+
+def _eh_sessao_launcher(request: Request) -> bool:
+    return bool(
+        str(getattr(request.app.state, "launcher_token", "") or os.getenv("LAUNCHER_TOKEN", "")).strip()
+    )
+
+
+def _encerrar_para_reinicio(fastapi_app: Any) -> None:
+    gerenciador = getattr(fastapi_app.state, "sync_manager", None)
+    if gerenciador is not None:
+        try:
+            gerenciador.encerrar()
+        except Exception:
+            logger.exception("Falha ao encerrar SyncManager antes do reinício.")
+    _solicitar_encerramento_servidor(fastapi_app)
+
+
+@router.get("/atualizacao/status")
+def atualizacao_status(request: Request) -> Response:
+    """Retorna o botão discreto no topo quando houver atualização no GitHub."""
+    att = obter_status_atualizacao(forcar=False, assincrono=True)
+    return render(request, "sistema/_atualizacao_status.html", {"att": att})
+
+
+@router.get("/atualizacao/modal")
+def atualizacao_modal(
+    request: Request,
+    forcar: bool = Query(default=False),
+) -> Response:
+    """Exibe detalhes da atualização disponível e o botão de aplicar."""
+    att = obter_status_atualizacao(forcar=forcar, assincrono=False)
+    return render(
+        request,
+        "sistema/_atualizacao_modal.html",
+        {"att": att, "resultado": None, "reiniciando": False, "sob_launcher": _eh_sessao_launcher(request)},
+    )
+
+
+@router.post("/atualizacao/aplicar")
+def atualizacao_aplicar(request: Request) -> Response:
+    """Sincroniza Drive, aplica git pull --ff-only e agenda reinício automático."""
+    gerenciador = getattr(request.app.state, "sync_manager", None)
+    if app.config.settings.modo == "prod" and gerenciador is not None:
+        res_sync = gerenciador.sincronizar_agora()
+        if not res_sync.get("ok"):
+            att = obter_status_atualizacao(forcar=False, assincrono=False)
+            return render(
+                request,
+                "sistema/_atualizacao_modal.html",
+                {
+                    "att": att,
+                    "resultado": {
+                        "ok": False,
+                        "atualizado": False,
+                        "mensagem": f"Atualização cancelada: não foi possível sincronizar o banco no Drive ({res_sync.get('mensagem') or 'erro'}).",
+                    },
+                    "reiniciando": False,
+                    "sob_launcher": _eh_sessao_launcher(request),
+                },
+            )
+
+    resultado = aplicar_atualizacao()
+    sob_launcher = _eh_sessao_launcher(request)
+    reiniciando = bool(resultado.get("ok") and resultado.get("atualizado") and sob_launcher)
+
+    if reiniciando:
+        gravar_flag_reinicio(app.config.settings)
+        resp = render(
+            request,
+            "sistema/_atualizacao_modal.html",
+            {"att": None, "resultado": resultado, "reiniciando": True, "sob_launcher": True},
+        )
+        resp.background = BackgroundTask(_encerrar_para_reinicio, request.app)
+        return resp
+
+    att = obter_status_atualizacao(forcar=False, assincrono=False)
+    return render(
+        request,
+        "sistema/_atualizacao_modal.html",
+        {"att": att, "resultado": resultado, "reiniciando": False, "sob_launcher": sob_launcher},
     )

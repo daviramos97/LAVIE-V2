@@ -1,0 +1,19 @@
+{% if att.disponivel %}
+<button type="button"
+        class="btn btn-sm btn-warning d-inline-flex align-items-center gap-1 fw-medium"
+        title="Há {{ att.quantidade }} atualização(ões) disponível(is) no GitHub"
+        hx-get="/sistema/atualizacao/modal"
+        hx-target="#modal-conteudo"
+        hx-on::after-request="window.LaVie.abrirModal()">
+    <i class="bi bi-arrow-down-circle-fill" aria-hidden="true"></i>
+    <span class="d-none d-lg-inline">Atualização disponível</span>
+    <span class="badge text-bg-dark rounded-pill">{{ att.quantidade }}</span>
+</button>
+{% elif att.verificando %}
+<span class="d-none"
+      hx-get="/sistema/atualizacao/status"
+      hx-target="#indicador-atualizacao"
+      hx-swap="innerHTML"
+      hx-trigger="load delay:4s"
+      hx-disinherit="hx-indicator"></span>
+{% endif %}
