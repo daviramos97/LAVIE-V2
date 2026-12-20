@@ -262,8 +262,34 @@ def listar_fragrancias_catalogo(
         f.fragrancia_nome.upper(): f
         for f in db.execute(select(Formula).options(selectinload(Formula.itens)).where(Formula.ativa == 1)).scalars()
     }
+    from app.models_producao import KitEmbalagem
+    from app.services._custos_helpers import calcular_custo_liquido_formula, custo_quantidade_cent
     from app.services.custos_config import mapa_custos_essencia
+    from app.services.custos_producao import _resolver_insumos_base
+
     ess_map = mapa_custos_essencia(db)
+    ins_todos = list(db.execute(select(Insumo)).scalars())
+    ins_por_id = {i.id: i for i in ins_todos}
+    base_ins = _resolver_insumos_base(ins_todos)
+    kits_ativos = list(
+        db.execute(select(KitEmbalagem).options(selectinload(KitEmbalagem.itens)).where(KitEmbalagem.ativo == 1)).scalars()
+    )
+
+    def _custo_kit_mem(vol_ml: float, gen_raw: str | None) -> int:
+        g = (gen_raw or "MASCULINO").upper()
+        if g not in ("MASCULINO", "FEMININO"):
+            g = "MASCULINO"
+        kit = next((k for k in kits_ativos if abs(k.volume_ml - vol_ml) < 0.5 and k.genero == g), None)
+        if kit is None:
+            kit = next((k for k in kits_ativos if abs(k.volume_ml - vol_ml) < 0.5), None)
+        if kit is None:
+            return 0
+        return sum(
+            custo_quantidade_cent(ins_por_id[ki.insumo_id].custo_por_mil_cent, ki.quantidade)
+            for ki in kit.itens
+            if ki.insumo_id in ins_por_id
+        )
+
     agrupado: dict[str, dict[str, Any]] = {}
     for p in prods:
         if "HIDRATANTE" in p.nome.upper():
@@ -307,12 +333,19 @@ def listar_fragrancias_catalogo(
         ent["ess_personalizada"] = reg_ess is not None
         form = formulas_ativas.get(base)
         if form is not None:
-            enh_list = [EnhancerEntrada(i.insumo_id, i.unidade_entrada, i.quantidade_entrada) for i in form.itens]
-            ent["calc"] = calcular_composicao(
-                db, form.volume_base_ml, form.essencia_ml, form.propileno_ml, form.agua_ml, enh_list,
-                form.essencia_insumo_id, form.solvente_insumo_id, form.propileno_insumo_id, form.agua_insumo_id, ent["genero"],
-                custo_essencia_por_mil_override=(reg_ess.custo_por_mil_cent if reg_ess else None),
+            vol_b = float(form.volume_base_ml or 50.0)
+            liq = calcular_custo_liquido_formula(
+                form, vol_b, ins_por_id, base_ins,
+                essencia_por_mil_override=(reg_ess.custo_por_mil_cent if reg_ess else None),
             )
+            c_emb = _custo_kit_mem(vol_b, ent["genero"])
+            ent["calc"] = {
+                "alcool_ml": round(liq["alc_ml"], 2),
+                "carga_aromatica_pct": round(((liq["ess_ml"] + liq["enh_ml"]) / max(1.0, vol_b)) * 100.0, 2),
+                "custo_liquido_cent": liq["c_liquido"],
+                "custo_embalagem_cent": c_emb,
+                "custo_total_cent": liq["c_liquido"] + c_emb,
+            }
             ent["formula"] = form
         else:
             ent["formula"], ent["calc"] = None, None

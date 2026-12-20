@@ -68,7 +68,9 @@ def pagina_formulas(
 ) -> Response:
     frags = listar_fragrancias_catalogo(db, q=q, colecao=colecao, genero=genero)
     templates_lista = listar_templates(db)
-    colecoes = sorted({f["colecao"] for f in listar_fragrancias_catalogo(db) if f["colecao"]})
+    colecoes = sorted(
+        c for c in db.execute(select(Produto.colecao).where(Produto.ativo == 1).distinct()).scalars() if c
+    )
     configuradas = sum(1 for f in frags if f["formula"] is not None)
     ctx = {
         "titulo_pagina": "Construtor de Fórmulas",

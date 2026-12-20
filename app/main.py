@@ -239,11 +239,15 @@ app.add_middleware(_AutenticacaoMiddleware)
 app.add_middleware(_SessaoBancoMiddleware, fastapi_app=app)
 
 class _StaticFilesAtualizados(StaticFiles):
-    """Evita cache heurístico obsoleto em JS/CSS próprios do app (mantém vendor em cache)."""
+    """Cache agressivo para vendor e assets versionados (?v=mtime); sem cache nos demais."""
 
     async def get_response(self, path: str, scope: Scope) -> Response:
         resp = await super().get_response(path, scope)
-        if not path.startswith("vendor/"):
+        norm = path.replace("\\", "/").lstrip("/")
+        qs = (scope.get("query_string") or b"").decode("ascii", errors="ignore")
+        if norm.startswith("vendor/") or "v=" in qs:
+            resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
             resp.headers["Cache-Control"] = "no-cache"
         return resp
 

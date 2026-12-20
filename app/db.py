@@ -70,6 +70,8 @@ def criar_engine(caminho: str | Path) -> Engine:
             cursor.execute("PRAGMA journal_mode=WAL")
             cursor.execute("PRAGMA synchronous=NORMAL")
             cursor.execute("PRAGMA busy_timeout=5000")
+            cursor.execute("PRAGMA temp_store=MEMORY")
+            cursor.execute("PRAGMA cache_size=-16000")
         finally:
             cursor.close()
         dbapi_connection.create_function("norm", 1, normalizar, deterministic=True)

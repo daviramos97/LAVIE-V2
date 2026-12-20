@@ -109,28 +109,26 @@
 
                 <div class="d-flex align-items-center gap-2">
                     <!-- Indicador discreto de atualização disponível (GitHub) -->
+                    {% set att = obter_att_inicial() %}
                     <div id="indicador-atualizacao"
                          class="d-inline-flex align-items-center"
                          hx-get="/sistema/atualizacao/status"
-                         hx-trigger="load, every 900s"
+                         hx-trigger="every 900s"
                          hx-swap="innerHTML"
-                         hx-disinherit="hx-indicator"></div>
+                         hx-disinherit="hx-indicator">
+                        {% include "sistema/_atualizacao_status.html" %}
+                    </div>
 
                     <!-- Indicador de sincronização com o Google Drive (Parte 10) -->
+                    {% set sync = obter_sync_inicial(request) %}
                     <div id="indicador-sync"
                          class="d-inline-flex align-items-center"
                          data-sync-slot="true"
                          hx-get="/sistema/sync/status"
-                         hx-trigger="load, every 30s"
+                         hx-trigger="every 30s"
                          hx-swap="innerHTML"
                          hx-disinherit="hx-indicator">
-                        {% if modo_dev() %}
-                            <span class="badge text-bg-secondary fw-normal d-inline-flex align-items-center gap-1"
-                                  title="Ambiente de desenvolvimento (banco local, sem sincronização com o Google Drive)">
-                                <i class="bi bi-laptop" aria-hidden="true"></i>
-                                <span>Modo Dev (local)</span>
-                            </span>
-                        {% endif %}
+                        {% include "sistema/_sync_status.html" %}
                     </div>
 
                     <button type="button"
@@ -181,6 +179,20 @@
     <script src="{{ asset_url('js/componentes/pedido_editar.js') }}"></script>
     <script src="{{ asset_url('js/componentes/despesas.js') }}"></script>
     <script defer src="/static/vendor/alpine/alpine.min.js"></script>
+    <script type="speculationrules">
+        {
+            "prefetch": [{
+                "where": {
+                    "and": [
+                        { "selector_matches": ".lavie-nav-link" },
+                        { "not": { "href_matches": "/sistema/*" } },
+                        { "not": { "href_matches": "/logout" } }
+                    ]
+                },
+                "eagerness": "moderate"
+            }]
+        }
+    </script>
     {% block scripts %}{% endblock %}
 </body>
 </html>

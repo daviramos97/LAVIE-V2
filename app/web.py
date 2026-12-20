@@ -138,6 +138,7 @@ def classe_colecao(colecao: str | None, genero: str | None = None) -> str:
 
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+templates.env.auto_reload = settings.modo == "dev"
 templates.env.filters["brl"] = brl
 templates.env.filters["centavos_input"] = centavos_input
 templates.env.filters["data"] = formatar_data
@@ -157,18 +158,40 @@ def _eh_modo_dev() -> bool:
     return app.config.settings.modo == "dev"
 
 
+_ASSET_URL_CACHE: dict[str, str] = {}
+
+
 def asset_url(caminho: str) -> str:
-    """Retorna /static/<caminho>?v=<mtime> para evitar cache obsoleto no navegador."""
+    """Retorna /static/<caminho>?v=<mtime> (em cache na memória em prod)."""
     limpo = caminho.lstrip("/")
+    if not _eh_modo_dev() and limpo in _ASSET_URL_CACHE:
+        return _ASSET_URL_CACHE[limpo]
     arq = APP_DIR / "static" / limpo
     try:
-        return f"/static/{limpo}?v={int(arq.stat().st_mtime)}"
+        url = f"/static/{limpo}?v={int(arq.stat().st_mtime)}"
     except OSError:
-        return f"/static/{limpo}"
+        url = f"/static/{limpo}"
+    if not _eh_modo_dev():
+        _ASSET_URL_CACHE[limpo] = url
+    return url
+
+
+def _obter_sync_inicial(request: Request) -> dict[str, Any]:
+    from app.routes.sistema import _obter_contexto_sync
+
+    return _obter_contexto_sync(request)
+
+
+def _obter_att_inicial() -> Any:
+    from app.services.atualizacao import obter_status_atualizacao
+
+    return obter_status_atualizacao(forcar=False, assincrono=True)
 
 
 templates.env.globals["modo_dev"] = _eh_modo_dev
 templates.env.globals["asset_url"] = asset_url
+templates.env.globals["obter_sync_inicial"] = _obter_sync_inicial
+templates.env.globals["obter_att_inicial"] = _obter_att_inicial
 
 
 def eh_htmx(request: Request) -> bool:
@@ -209,7 +232,11 @@ def render(
         context=dados,
         status_code=status,
     )
-    resp.headers.setdefault("Cache-Control", "no-store")
+    sec_purpose = request.headers.get("Sec-Purpose", "").lower()
+    if sec_purpose.startswith("prefetch"):
+        resp.headers.setdefault("Cache-Control", "private, max-age=5")
+    else:
+        resp.headers.setdefault("Cache-Control", "no-store")
     return resp
 
 
