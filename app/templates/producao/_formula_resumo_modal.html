@@ -1,0 +1,109 @@
+<div class="modal-header">
+    <div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <h5 class="modal-title fw-bold texto-vinho mb-0">{{ fragrancia_nome }}</h5>
+            {% if colecao %}
+                <span class="{{ classe_colecao(colecao, genero) }}">{{ colecao }}</span>
+            {% endif %}
+            {% if ativa %}
+                <span class="badge text-bg-success">v{{ ativa.versao }} ativa</span>
+            {% else %}
+                <span class="badge text-bg-light border text-muted">Base padrão</span>
+            {% endif %}
+        </div>
+        {% if inspiracao %}
+            <div class="small text-muted mt-1">Inspiração: {{ inspiracao }} · {{ genero | rotulo }}</div>
+        {% endif %}
+    </div>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+</div>
+
+<div class="modal-body">
+    <div class="row g-2 mb-3 text-center">
+        <div class="col-6 col-sm-3">
+            <div class="border rounded p-2 bg-body-tertiary">
+                <div class="text-muted" style="font-size: 0.72rem;">Base</div>
+                <div class="fw-bold num">{{ '%g' | format(calc.volume_base_ml) }} ml</div>
+            </div>
+        </div>
+        <div class="col-6 col-sm-3">
+            <div class="border rounded p-2 bg-body-tertiary">
+                <div class="text-muted" style="font-size: 0.72rem;">Carga arom.</div>
+                <div class="fw-bold num">{{ '%.1f' | format(calc.carga_aromatica_pct) }}%</div>
+            </div>
+        </div>
+        <div class="col-6 col-sm-3">
+            <div class="border rounded p-2 bg-body-tertiary">
+                <div class="text-muted" style="font-size: 0.72rem;">Maceração</div>
+                <div class="fw-bold num">{{ dias_maceracao }} dias</div>
+            </div>
+        </div>
+        <div class="col-6 col-sm-3">
+            <div class="border rounded p-2 bg-body-tertiary">
+                <div class="text-muted" style="font-size: 0.72rem;">Líquido / Total</div>
+                <div class="fw-bold num">{{ calc.custo_liquido_cent | brl }}</div>
+                <div class="text-muted num" style="font-size: 0.7rem;">Total {{ calc.custo_total_cent | brl }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="table-responsive border rounded">
+        <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Ingrediente</th>
+                    <th class="num">ml</th>
+                    <th class="num">g</th>
+                    <th class="num">gotas</th>
+                    <th class="num">Custo</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ln in calc.linhas %}
+                {% set eh_quim = ln.insumo.tipo in ('QUIMICO_AROMATICO', 'OLEO_ESSENCIAL') %}
+                <tr class="{{ 'table-primary-subtle' if eh_quim else '' }}">
+                    <td>
+                        <div class="{{ 'fw-semibold texto-vinho' if eh_quim else 'fw-medium' }}">
+                            {% if ln.insumo.codigo == 'ESSPAD' %}
+                                Essência {{ fragrancia_nome }}
+                            {% else %}
+                                {{ ln.insumo.nome }}
+                            {% endif %}
+                        </div>
+                        <div class="text-muted" style="font-size: 0.72rem;">{{ '%.1f' | format(ln.pct_vol) }}% do volume</div>
+                    </td>
+                    <td class="num fw-semibold">{{ '%.2f' | format(ln.ml) }}</td>
+                    <td class="num text-muted">{{ '%.2f' | format(ln.g) }}</td>
+                    <td class="num text-muted">{% if ln.gotas > 0 %}{{ '%.0f' | format(ln.gotas) }}{% else %}—{% endif %}</td>
+                    <td class="num">{{ ln.custo_cent | brl }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot class="table-light">
+                <tr class="fw-semibold">
+                    <td>Total líquido{% if calc.enhancers_ml > 0 %} <span class="fw-normal text-muted small">(químicos: {{ '%.2f' | format(calc.enhancers_ml) }} ml)</span>{% endif %}</td>
+                    <td class="num">{{ '%.2f' | format(calc.volume_base_ml) }}</td>
+                    <td class="num text-muted">{{ '%.2f' | format(calc.peso_total_g) }}</td>
+                    <td class="num">—</td>
+                    <td class="num">{{ calc.custo_liquido_cent | brl }}</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
+    {% if ativa and ativa.notas_perfumista %}
+    <div class="mt-3 p-2 px-3 rounded bg-body-tertiary border small">
+        <div class="fw-semibold text-muted mb-1" style="font-size: 0.75rem;">
+            <i class="bi bi-journal-text me-1"></i>Nota da fórmula
+        </div>
+        <div>{{ ativa.notas_perfumista }}</div>
+    </div>
+    {% endif %}
+</div>
+
+<div class="modal-footer justify-content-between">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Fechar</button>
+    <a href="/producao/formulas/editor?fragrancia={{ fragrancia_nome | urlencode }}" class="btn btn-sm btn-primary">
+        <i class="bi bi-sliders me-1"></i>{{ 'Editar fórmula' if ativa else 'Construir fórmula' }}
+    </a>
+</div>

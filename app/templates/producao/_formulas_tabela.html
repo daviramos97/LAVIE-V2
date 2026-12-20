@@ -16,7 +16,14 @@
                 {% for f in fragrancias %}
                 <tr>
                     <td>
-                        <div class="fw-bold texto-vinho">{{ f.fragrancia }}</div>
+                        <button type="button"
+                                class="btn btn-link p-0 text-start text-decoration-none fw-bold texto-vinho"
+                                title="Clique para ver o resumo da composição"
+                                hx-get="/producao/formulas/resumo?fragrancia={{ f.fragrancia | urlencode }}"
+                                hx-target="#modal-conteudo"
+                                hx-on::after-request="window.LaVie.abrirModal()">
+                            {{ f.fragrancia }}
+                        </button>
                         {% if f.inspiracao %}
                             <div class="small text-muted">Insp.: {{ f.inspiracao }}</div>
                         {% endif %}
@@ -54,7 +61,15 @@
                     <td class="num">
                         <span class="fw-semibold {{ 'text-danger' if f.estoque_50ml <= 0 else '' }}">{{ f.estoque_50ml }}</span>
                     </td>
-                    <td class="text-end">
+                    <td class="text-end text-nowrap">
+                        <button type="button"
+                                class="btn btn-sm btn-outline-secondary me-1"
+                                title="Visualizar resumo da composição"
+                                hx-get="/producao/formulas/resumo?fragrancia={{ f.fragrancia | urlencode }}"
+                                hx-target="#modal-conteudo"
+                                hx-on::after-request="window.LaVie.abrirModal()">
+                            <i class="bi bi-eye"></i>
+                        </button>
                         <a href="/producao/formulas/editor?fragrancia={{ f.fragrancia | urlencode }}" class="btn btn-sm btn-outline-primary">
                             <i class="bi bi-sliders me-1"></i>{{ 'Editar' if f.formula else 'Construir' }}
                         </a>

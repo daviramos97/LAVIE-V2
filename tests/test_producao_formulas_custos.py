@@ -264,3 +264,10 @@ def test_custo_usa_formula_ativa_e_sync_automatico(db: Session, client_autentica
     db.refresh(p15_a)
     assert p50_a.custo_cent == p50_b.custo_cent
     assert p15_a.custo_cent - custo_15_antes == 24  # 80 * (15/50) = 24 centavos
+
+    # Modal de visualização rápida da composição retorna 200 com ingredientes e custos
+    r_res = client_autenticado.get("/producao/formulas/resumo?fragrancia=FRAG%20A")
+    assert r_res.status_code == 200
+    assert "FRAG A" in r_res.text
+    assert "Iso E Super" in r_res.text
+    assert "Cedro da China" in r_res.text

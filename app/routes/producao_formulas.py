@@ -86,6 +86,61 @@ def pagina_formulas(
     return render(request, "producao/formulas_lista.html", ctx, parcial="producao/_formulas_tabela.html")
 
 
+@router.get("/formulas/resumo")
+def modal_resumo_formula(
+    request: Request,
+    fragrancia: str = Query(default=""),
+    db: Session = Depends(get_db),
+) -> Response:
+    nome = fragrancia.strip().upper()
+    if not nome:
+        raise RegraNegocioError("Informe a fragrância para visualizar.")
+
+    colecao, genero, inspiracao = "", "MASCULINO", ""
+    for p in db.execute(select(Produto).where(Produto.ativo == 1)).scalars():
+        base, _ = extrair_fragrancia_e_volume(p.nome)
+        if base == nome:
+            colecao = p.colecao or colecao
+            genero = p.genero or genero
+            inspiracao = p.inspiracao or inspiracao
+            break
+
+    ativa = obter_formula_ativa(db, nome)
+    if ativa:
+        colecao = ativa.colecao or colecao
+        genero = ativa.genero or genero
+    ess_pm, ess_custom = obter_custo_essencia_por_mil(db, nome)
+    ess_override = ess_pm if ess_custom else None
+
+    if ativa is not None:
+        enh = [EnhancerEntrada(i.insumo_id, i.unidade_entrada, i.quantidade_entrada) for i in ativa.itens]
+        calc = calcular_composicao(
+            db, ativa.volume_base_ml, ativa.essencia_ml, ativa.propileno_ml, ativa.agua_ml, enh,
+            ativa.essencia_insumo_id, ativa.solvente_insumo_id, ativa.propileno_insumo_id, ativa.agua_insumo_id,
+            genero, custo_essencia_por_mil_override=ess_override,
+        )
+        dias_mac = ativa.dias_maceracao
+    else:
+        calc = calcular_composicao(
+            db, 50.0, 10.0, 1.0, 1.0, [], genero=genero, custo_essencia_por_mil_override=ess_override,
+        )
+        dias_mac = 15
+
+    return render(
+        request,
+        "producao/_formula_resumo_modal.html",
+        {
+            "fragrancia_nome": nome,
+            "colecao": colecao,
+            "genero": genero,
+            "inspiracao": inspiracao,
+            "ativa": ativa,
+            "calc": calc,
+            "dias_maceracao": dias_mac,
+        },
+    )
+
+
 @router.get("/formulas/editor")
 def pagina_editor_formula(
     request: Request,
